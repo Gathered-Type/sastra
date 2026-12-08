@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sastra series fundraising prototype</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: var(--foreground, light-dark(#24221f, #f5f2ec));
+    --subtle: var(--muted-foreground, light-dark(#66605a, #bdb6aa));
+    --paper: var(--card, light-dark(#fff, #242321));
+    --quiet: var(--muted, light-dark(#f4f1ea, #2d2b28));
+    --rule: var(--border, light-dark(#ddd7cc, #44413a));
+    --action: var(--primary, light-dark(#a7441e, #f19b75));
+    --on-action: var(--primary-foreground, light-dark(#fff, #23170f));
+    --assigned: var(--chart-2, light-dark(#3e776b, #7dbbad));
+    --held: var(--chart-3, light-dark(#a06d36, #d6a268));
+    --error: var(--destructive, light-dark(#a52323, #ff9a90));
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 14px/1.45 var(--font-sans, system-ui, sans-serif); }
+  [hidden] { display: none !important; }
+  h1, h2, p, dl, dd { margin: 0; }
+  h1 { font: 600 clamp(23px, 4.2vw, 31px)/1.15 Georgia, serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  h2 { font-size: 15px; line-height: 1.35; }
+  small, .muted { color: var(--subtle); }
+  .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  button, input, select { font: inherit; }
+  button, select, input { min-height: 38px; border: 1px solid var(--rule); border-radius: 7px; background: var(--paper); color: var(--ink); padding: 7px 11px; }
+  button { font-weight: 650; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--action); }
+  button:disabled { opacity: .65; cursor: default; }
+  button.primary { background: var(--action); color: var(--on-action); border-color: var(--action); }
+  button.link { background: transparent; border-color: transparent; padding: 4px 0; text-align: left; color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--ring, var(--action)); outline-offset: 3px; }
+  .preview-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0 11px; }
+  .preview-nav > span { padding-right: 7px; color: var(--subtle); font-size: 12px; }
+  .preview-nav button { min-height: 35px; font-size: 12px; }
+  .preview-nav [aria-pressed="true"] { background: var(--quiet); border-color: var(--action); }
+  .screen { display: grid; gap: 12px; margin-bottom: 12px; }
+  .card { padding: 16px; border: 1px solid var(--rule); border-radius: var(--radius, 10px); background: var(--paper); }
+  .crumb { color: var(--subtle); font-size: 12px; margin-bottom: 6px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .summary { display: grid; gap: 12px; }
+  .hero-number { font-size: 28px; font-weight: 650; line-height: 1.1; margin-top: 3px; letter-spacing: -.03em; }
+  .bar { display: flex; overflow: hidden; height: 9px; border-radius: 6px; gap: 2px; background: var(--quiet); }
+  .bar span { min-width: 0; }
+  #bar-assigned, .key-assigned { background: var(--assigned); }
+  #bar-held, .key-held { background: var(--held); }
+  .legend { display: flex; flex-wrap: wrap; gap: 9px 18px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { height: 8px; width: 8px; border-radius: 2px; }
+  .money-details { display: flex; flex-wrap: wrap; gap: 3px 14px; border-top: 1px solid var(--rule); padding-top: 9px; font-size: 12px; }
+  .book-list { list-style: none; padding: 0; margin: 7px 0 0; }
+  .book-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) repeat(3, minmax(76px, 1fr)); gap: 10px; align-items: center; }
+  .col-heading { color: var(--subtle); font-size: 11px; margin: 6px 0; line-height: 1.3; }
+  .col-heading span:not(:first-child), .book-grid dl { text-align: right; }
+  .book-list > li { border-top: 1px solid var(--rule); padding: 9px 0; }
+  .book-list > li:last-child { padding-bottom: 1px; }
+  .book-grid button.link { line-height: 1.25; min-height: 30px; }
+  .book-grid dl dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .scope { display: block; overflow-wrap: anywhere; }
+  .stack { display: grid; gap: 10px; }
+  .rows > div { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+  .rows > div:last-child { border-bottom: 0; }
+  .rows dd { text-align: right; }
+  .source { background: var(--quiet); padding: 9px 11px; border-radius: 7px; }
+  .fields { display: grid; gap: 9px; }
+  .field { display: grid; gap: 4px; font-weight: 600; }
+  .field input, .field select { width: 100%; min-width: 0; font-weight: 400; }
+  .error { color: var(--error); font-weight: 600; }
+  .status { padding: 8px 11px; border-radius: 7px; background: var(--quiet); }
+  dialog { width: min(440px, calc(100% - 24px)); max-height: calc(100% - 20px); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; color: var(--ink); background: var(--paper); }
+  dialog::backdrop { background: rgb(0 0 0 / .4); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 3px; }
+  @media (max-width: 515px) {
+    .preview-nav { gap: 5px; }
+    .preview-nav > span { padding-right: 2px; }
+    .preview-nav button { padding-inline: 8px; }
+    .card { padding: 13px; }
+    .col-heading { display: none; }
+    .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 8px; }
+    .book-grid > :first-child { grid-column: 1 / -1; }
+    .book-grid dl { text-align: left; }
+    .book-grid dl dt { position: static; width: auto; height: auto; clip-path: none; white-space: normal; color: var(--subtle); font-size: 10.5px; }
+    .book-grid dd { font-size: 13px; }
+  }
+  @media (pointer: coarse) {
+    button, input, select, .preview-nav button, .book-grid button.link { min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <nav class="preview-nav" aria-label="Prototype screens">
+    <span>Prototype</span>
+    <button type="button" data-show="series" aria-pressed="true">Series</button>
+    <button type="button" data-show="donation" aria-pressed="false">Donation review</button>
+    <button type="button" data-show="budget" aria-pressed="false">Book budget</button>
+  </nav>
+  <div class="screen" id="series" aria-labelledby="series-title">
+    <section class="card summary">
+      <div>
+        <p class="crumb">Projects / Book series</p>
+        <h1 id="series-title" tabindex="-1">Field Atlas Series</h1>
+      </div>
+      <div class="row">
+        <div>
+          <p class="muted" id="gap-label">Still to raise</p>
+          <p class="hero-number amount" id="gap"></p>
+        </div>
+        <div><p class="muted amount" id="goal"></p><small>After deductions</small></div>
+      </div>
+      <div class="bar" aria-hidden="true"><span id="bar-assigned"></span><span id="bar-held"></span></div>
+      <div class="row" id="balance-row">
+        <div class="legend">
+          <span><i class="key-assigned" aria-hidden="true"></i><b class="amount" id="assigned"></b> assigned</span>
+          <span><i class="key-held" aria-hidden="true"></i><b class="amount" id="held"></b> ready to assign</span>
+        </div>
+        <button type="button" class="primary" id="open-assignment">Assign funds</button>
+      </div>
+      <div class="money-details muted" aria-label="Funding received">
+        <span>Donations <b class="amount" id="gross-detail"></b></span>
+        <span>Deductions <b class="amount" id="deduction-detail"></b></span>
+        <span>Net raised <b class="amount" id="net-detail"></b></span>
+      </div>
+    </section>
+    <section class="card">
+      <div class="row"><h2>Books</h2><button type="button" id="open-add">Add book</button></div>
+      <div class="book-grid col-heading" aria-hidden="true"><span>Book and work covered</span><span>Series goal</span><span>Assigned</span><span>Needs assignment</span></div>
+      <ul class="book-list" id="books"></ul>
+    </section>
+  </div>
+
+  <div class="screen" id="donation" aria-labelledby="donation-title" hidden>
+    <section class="card stack">
+      <div><p class="crumb">Donations / Needs review</p><h1 id="donation-title" tabindex="-1">Review donation</h1></div>
+      <p><strong class="amount">$1,780</strong> · USD · Example donation</p>
+      <p class="source" id="donation-evidence">Matched campaign <strong>Field Atlas Series</strong></p>
+      <form id="donation-form" class="stack review-form">
+        <label class="field">Destination<select id="destination">
+          <option value="series">Series fund · Field Atlas Series</option>
+          <option value="book">Book project · Wind Map Almanac</option>
+        </select></label>
+        <dl class="rows">
+          <div><dt>Gross donation</dt><dd class="amount">$1,780</dd></div>
+          <div><dt>Verified deduction</dt><dd class="amount">$135</dd></div>
+          <div><dt id="destination-net-label">Net to series</dt><dd class="amount"><strong>$1,645</strong></dd></div>
+        </dl>
+        <p class="muted" id="destination-impact"></p>
+        <div class="actions"><button type="submit" class="primary">Confirm allocation</button></div>
+      </form>
+      <div class="stack" id="donation-posted" hidden>
+        <p class="status" id="donation-status" role="status"></p>
+        <div class="actions"><button type="button" id="open-posted-destination">View destination</button></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="screen" id="budget" aria-labelledby="budget-title" hidden>
+    <section class="card stack">
+      <div><p class="crumb" id="budget-crumb"></p><h1 id="budget-title" tabindex="-1">Budget</h1></div>
+      <div class="row">
+        <div><h2>Series funding for this book</h2><button type="button" class="link" data-show="series">Field Atlas Series</button></div>
+        <p class="muted" id="budget-scope"></p>
+      </div>
+      <dl class="rows" id="budget-series-rows"></dl>
+      <p class="muted" id="budget-direct-notice" hidden>New book funding could cover this work. Review the series goal.</p>
+    </section>
+    <section class="card stack">
+      <h2>Project cash flow</h2>
+      <dl class="rows" id="budget-cash-rows"></dl>
+    </section>
+  </div>
+  <p hidden class="status" id="feedback" role="status"></p>
+</main>
+
+<dialog id="assign-dialog" aria-labelledby="assign-title">
+  <form id="assign-form" class="stack">
+    <h2 id="assign-title">Assign series funds</h2>
+    <div class="fields">
+      <label class="field">Book<select id="assignment-book"></select></label>
+      <label class="field">Amount (USD)<input id="assignment-amount" type="number" min="0.01" step="0.01" required aria-describedby="assignment-limit"></label>
+    </div>
+    <p class="muted" id="assignment-limit"></p>
+    <button type="button" class="link" id="use-available">Use available up to the book’s goal</button>
+    <p class="source" id="assignment-impact" aria-live="polite"></p>
+    <p class="error" id="assignment-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" data-close="assign-dialog">Cancel</button>
+      <button type="submit" class="primary">Confirm assignment</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add-form" class="stack">
+    <h2 id="add-title">Add book to series</h2>
+    <div class="fields">
+      <label class="field">Book project<select id="new-book"><option>Moth Cabinet Fieldbook</option></select></label>
+      <label class="field">Work covered<input value="Image clearance and layout" id="new-scope" required></label>
+      <label class="field">Series goal (USD)<input id="new-goal" type="number" min="0" max="99999999" value="4675.50" step="0.01" aria-describedby="new-goal-hint"></label>
+      <small id="new-goal-hint">Leave blank if you still need a quotation.</small>
+    </div>
+    <div class="actions">
+      <button type="button" data-close="add-dialog">Cancel</button>
+      <button type="submit" class="primary">Add book</button>
+    </div>
+  </form>
+</dialog>
+<script>
+  const books = [
+    { name: "Wind Map Almanac", scope: "Translation and editing", goal: 735000, assigned: 382000, direct: 142000, spent: 68500 },
+    { name: "Tidal Meadow Atlas", scope: "Translation and editing", goal: 412500, assigned: 0, direct: 0, spent: 0 },
+    { name: "Stonebridge Tree Survey", scope: "Translation, editing, and print", goal: 688000, assigned: 0, direct: 0, spent: 0 },
+  ];
+  let gross = 688000;
+  let deductions = 48000;
+  let selectedBook = 0;
+  let postedDestination = null;
+  const get = id => document.getElementById(id);
+  const money = cents => usd[cents % 100 === 0 ? 0 : 1].format(cents / 100);
+  const usd = [0, 2].map(digits => new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }));
+  const sum = key => books.reduce((total, book) => total + (book[key] ?? 0), 0);
+  const remaining = book => book.goal === null ? null : book.goal - book.assigned;
+  const balance = () => gross - deductions - sum("assigned");
+
+  function node(tag, content, className = "") {
+    const result = document.createElement(tag);
+    result.textContent = content;
+    result.className = className;
+    return result;
+  }
+
+  function metric(label, value) {
+    const pair = document.createElement("div");
+    pair.append(node("dt", label), node("dd", value, "amount"));
+    return pair;
+  }
+
+  function renderSeries() {
+    const goal = sum("goal");
+    const assigned = sum("assigned");
+    const held = balance();
+    const gap = Math.max(0, goal - assigned - held);
+    const missing = books.filter(book => book.goal === null).length;
+    get("goal").textContent = money(goal) + (missing ? " known goal" : " goal") + " · USD";
+    get("gap-label").textContent = missing ? "Still to raise for books with goals" : "Still to raise";
+    get("gap").textContent = money(gap);
+    get("assigned").textContent = money(assigned);
+    get("held").textContent = money(held);
+    get("bar-assigned").style.width = (goal ? Math.min(assigned / goal, 1) * 100 : 0) + "%";
+    get("bar-held").style.width = (goal ? Math.min(held / goal, 1 - assigned / goal) * 100 : 0) + "%";
+    get("gross-detail").textContent = money(gross);
+    get("deduction-detail").textContent = money(deductions);
+    get("net-detail").textContent = money(gross - deductions);
+    get("open-assignment").disabled = held <= 0 || !books.some(book => remaining(book) > 0);
+    const items = books.map((book, index) => {
+      const item = node("li", "", "book-grid");
+      const titleCell = document.createElement("div");
+      const title = node("button", book.name, "link");
+      title.type = "button";
+      title.addEventListener("click", () => {
+        selectedBook = index;
+        show("budget");
+      });
+      titleCell.append(title, node("small", book.scope, "scope"));
+      item.append(titleCell);
+      const rows = [
+        ["Series goal", book.goal === null ? "Goal needed" : money(book.goal)],
+        ["Assigned", money(book.assigned)],
+        ["Needs assignment", book.goal === null ? "—" : money(remaining(book))],
+      ];
+      for (const [label, value] of rows) {
+        const column = document.createElement("dl");
+        column.append(node("dt", label), node("dd", value, "amount"));
+        item.append(column);
+      }
+      return item;
+    });
+    get("books").replaceChildren(...items);
+  }
+
+  function renderBudget() {
+    const book = books[selectedBook];
+    get("budget-crumb").textContent = "Projects / " + book.name;
+    get("budget-scope").textContent = book.scope + " · USD";
+    get("budget-series-rows").replaceChildren(
+      metric("Series goal for this book", book.goal === null ? "Goal needed" : money(book.goal)),
+      metric("Assigned from series", money(book.assigned)),
+      metric("Still needs an assignment", book.goal === null ? "—" : money(remaining(book))),
+    );
+    get("budget-direct-notice").hidden = selectedBook !== 0 || postedDestination !== "book";
+    get("budget-cash-rows").replaceChildren(
+      metric("Other net funding received", money(book.direct)),
+      metric("From Field Atlas Series", money(book.assigned)),
+      metric("Spent", money(book.spent)),
+      metric("Available to spend", money(book.direct + book.assigned - book.spent)),
+    );
+  }
+
+  function renderDonation() {
+    const series = get("destination").value === "series";
+    get("destination-net-label").textContent = series ? "Net to series" : "Net to Wind Map Almanac";
+    get("destination-impact").textContent = series
+      ? money(balance() + 164500) + " will be ready to assign after posting."
+      : "The book’s available funds will increase by $1,645.";
+  }
+
+  function show(screen) {
+    for (const view of document.querySelectorAll(".screen")) view.hidden = view.id !== screen;
+    for (const button of document.querySelectorAll(".preview-nav button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.show === screen));
+    }
+    get("feedback").hidden = true;
+    if (screen === "budget") renderBudget();
+    if (screen === "donation" && !postedDestination) renderDonation();
+    get(screen + "-title").focus({ preventScroll: true });
+  }
+
+  function announce(message) {
+    get("feedback").hidden = false;
+    get("feedback").textContent = message;
+  }
+
+  function assignmentLimit() {
+    return Math.min(balance(), remaining(books[Number(get("assignment-book").value)]));
+  }
+
+  function updateAssignmentPreview() {
+    const limit = assignmentLimit();
+    const amount = Math.round(get("assignment-amount").valueAsNumber * 100);
+    const book = books[Number(get("assignment-book").value)];
+    get("assignment-limit").textContent = book.scope + " · Up to " + money(limit);
+    get("assignment-error").hidden = true;
+    get("assignment-impact").textContent = amount > 0 && amount <= limit
+      ? money(balance() - amount) + " ready to assign. This book will still need " + money(remaining(book) - amount) + "."
+      : money(balance()) + " ready to assign. This book needs " + money(remaining(book)) + ".";
+  }
+
+  document.querySelectorAll("[data-show]").forEach(button => button.addEventListener("click", () => show(button.dataset.show)));
+  document.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => get(button.dataset.close).close()));
+  get("destination").addEventListener("change", renderDonation);
+  get("donation-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (postedDestination) return;
+    postedDestination = get("destination").value;
+    if (postedDestination === "series") {
+      gross += 178000;
+      deductions += 13500;
+    } else {
+      books[0].direct += 164500;
+    }
+    get("donation-form").hidden = true;
+    get("donation-posted").hidden = false;
+    get("donation-status").textContent = "$1,645 posted to " + (postedDestination === "series" ? "Field Atlas Series." : "Wind Map Almanac.");
+    get("open-posted-destination").focus();
+    renderSeries();
+  });
+  get("open-posted-destination").addEventListener("click", () => {
+    selectedBook = 0;
+    show(postedDestination === "series" ? "series" : "budget");
+  });
+  get("open-assignment").addEventListener("click", () => {
+    get("assign-form").reset();
+    get("assignment-book").replaceChildren(...books.flatMap((book, index) => {
+      if (!(remaining(book) > 0)) return [];
+      return [new Option(book.name, index)];
+    }));
+    updateAssignmentPreview();
+    get("assign-dialog").showModal();
+  });
+  get("assignment-book").addEventListener("change", updateAssignmentPreview);
+  get("assignment-amount").addEventListener("input", updateAssignmentPreview);
+  get("use-available").addEventListener("click", () => {
+    get("assignment-amount").value = (assignmentLimit() / 100).toFixed(2);
+    updateAssignmentPreview();
+  });
+  get("assign-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const amount = Math.round(get("assignment-amount").valueAsNumber * 100);
+    if (!(amount > 0 && amount <= assignmentLimit())) {
+      get("assignment-error").textContent = "Enter an amount up to " + money(assignmentLimit()) + ".";
+      get("assignment-error").hidden = false;
+      get("assignment-amount").focus();
+      return;
+    }
+    const book = books[Number(get("assignment-book").value)];
+    book.assigned += amount;
+    get("assign-dialog").close();
+    renderSeries();
+    announce(money(amount) + " assigned to " + book.name + ".");
+  });
+  get("open-add").addEventListener("click", () => get("add-dialog").showModal());
+  get("add-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const scopeField = get("new-scope");
+    const scope = scopeField.value.trim();
+    if (!scope) {
+      scopeField.value = "";
+      scopeField.reportValidity();
+      return;
+    }
+    const goal = get("new-goal").value === "" ? null : Math.round(get("new-goal").valueAsNumber * 100);
+    const name = get("new-book").value;
+    books.push({ name, scope, goal, assigned: 0, direct: 0, spent: 0 });
+    get("add-dialog").close();
+    get("open-add").disabled = true;
+    renderSeries();
+    get("series-title").focus({ preventScroll: true });
+    announce(name + " added to the series.");
+  });
+  renderSeries();
+</script>
+</body>
+</html>

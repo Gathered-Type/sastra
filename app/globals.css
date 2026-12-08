@@ -1,0 +1,1052 @@
+/* UI SDK injects its behavior CSS into this layer. Declared first so app
+   styles and Tailwind utilities always win over it. */
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@plugin "@tailwindcss/typography";
+
+/* Keep the profile fragment laid out until the native disclosure opens during hydration. */
+@media (scripting: enabled) {
+  details:has(> #email-assistant:target):not([data-fragment-ready])::details-content {
+    content-visibility: visible;
+  }
+}
+
+@custom-variant dark (&:is(.dark *));
+/* UI SDK marks a selected part with a bare `data-selected` attribute. The
+   shadcn preset only matches `data-selected="true"`, so widen it. */
+@custom-variant data-selected (&:where([data-selected]:not([data-selected="false"])));
+/* Devices with little memory or few cores (lib/ui/device-tier.ts). Use it to
+   swap an expensive effect, such as a backdrop blur, for a plain one. */
+@custom-variant low-power (&:is([data-low-power] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-heading);
+  --color-brand-mark: var(--brand-mark);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-text: var(--warning-text);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --ease-settle: var(--motion-ease);
+}
+
+:root {
+  --motion-press: 130ms;
+  --motion-state: 190ms;
+  --motion-layout: 280ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --brand-orange: oklch(0.61 0.17 40);
+  --brand-coral: oklch(0.69 0.14 35);
+  --brand-violet: oklch(0.36 0.09 292);
+  --brand-mark: var(--brand-violet);
+  --brand-paper: oklch(0.96 0.01 85);
+  --background: oklch(0.982 0.008 83);
+  --foreground: oklch(0.22 0.035 292);
+  --card: oklch(0.997 0.003 83);
+  --card-foreground: oklch(0.22 0.035 292);
+  --popover: oklch(0.997 0.003 83);
+  --popover-foreground: oklch(0.22 0.035 292);
+  --primary: var(--brand-orange);
+  --primary-foreground: oklch(0.17 0.035 292);
+  --secondary: oklch(0.94 0.018 83);
+  --secondary-foreground: oklch(0.27 0.055 292);
+  --muted: oklch(0.94 0.018 83);
+  --muted-foreground: oklch(0.52 0.04 292);
+  --accent: oklch(0.93 0.035 39);
+  --accent-foreground: oklch(0.34 0.09 40);
+  --destructive: oklch(0.57 0.21 29);
+  --destructive-foreground: oklch(0.985 0.006 83);
+  --success: oklch(0.55 0.13 152);
+  --success-foreground: oklch(0.985 0.006 83);
+  --warning: oklch(0.74 0.13 73);
+  --warning-foreground: oklch(0.24 0.035 73);
+  --warning-text: oklch(0.39 0.07 73);
+  --info: var(--brand-violet);
+  --info-foreground: oklch(0.985 0.006 83);
+  --border: oklch(0.85 0.022 83);
+  --input: oklch(0.85 0.022 83);
+  --ring: var(--brand-coral);
+  --chart-1: var(--brand-orange);
+  --chart-2: var(--brand-violet);
+  --chart-3: var(--brand-coral);
+  --chart-4: oklch(0.56 0.12 152);
+  --chart-5: oklch(0.72 0.12 73);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.97 0.012 83);
+  --sidebar-foreground: oklch(0.24 0.045 292);
+  --sidebar-primary: var(--brand-violet);
+  --sidebar-primary-foreground: oklch(0.985 0.006 83);
+  --sidebar-accent: oklch(0.925 0.025 83);
+  --sidebar-accent-foreground: oklch(0.27 0.055 292);
+  --sidebar-border: oklch(0.86 0.02 83);
+  --sidebar-ring: var(--brand-coral);
+}
+
+.dark {
+  --brand-mark: oklch(0.88 0.05 292);
+  --background: oklch(0.18 0.035 292);
+  --foreground: oklch(0.965 0.008 83);
+  --card: oklch(0.24 0.045 292);
+  --card-foreground: oklch(0.965 0.008 83);
+  --popover: oklch(0.24 0.045 292);
+  --popover-foreground: oklch(0.965 0.008 83);
+  --primary: var(--brand-coral);
+  --primary-foreground: oklch(0.17 0.035 292);
+  --secondary: oklch(0.29 0.045 292);
+  --secondary-foreground: oklch(0.94 0.014 83);
+  --muted: oklch(0.29 0.045 292);
+  --muted-foreground: oklch(0.76 0.035 292);
+  --accent: oklch(0.33 0.07 292);
+  --accent-foreground: oklch(0.97 0.008 83);
+  --destructive: oklch(0.69 0.18 29);
+  --destructive-foreground: oklch(0.17 0.035 292);
+  --success: oklch(0.68 0.14 152);
+  --success-foreground: oklch(0.17 0.035 292);
+  --warning: oklch(0.82 0.13 73);
+  --warning-foreground: oklch(0.17 0.035 292);
+  --warning-text: oklch(0.87 0.10 73);
+  --info: oklch(0.74 0.085 292);
+  --info-foreground: oklch(0.17 0.035 292);
+  --border: oklch(0.98 0.008 83 / 13%);
+  --input: oklch(0.98 0.008 83 / 18%);
+  --ring: var(--brand-coral);
+  --chart-1: var(--brand-coral);
+  --chart-2: oklch(0.74 0.085 292);
+  --chart-3: var(--brand-orange);
+  --chart-4: oklch(0.68 0.14 152);
+  --chart-5: oklch(0.82 0.13 73);
+  --sidebar: oklch(0.145 0.04 292);
+  --sidebar-foreground: oklch(0.93 0.012 83);
+  --sidebar-primary: var(--brand-coral);
+  --sidebar-primary-foreground: oklch(0.17 0.035 292);
+  --sidebar-accent: oklch(0.24 0.045 292);
+  --sidebar-accent-foreground: oklch(0.965 0.008 83);
+  --sidebar-border: oklch(0.98 0.008 83 / 12%);
+  --sidebar-ring: var(--brand-coral);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    /* The fallback keeps text sans-serif if the font variables ever fail to
+       resolve; without it the browser drops to its default serif. Preflight
+       already clears the tap highlight. */
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  }
+  h1, h2, h3, h4 {
+    @apply text-balance;
+  }
+  /* Controls never need double-tap zoom, so taps fire without the browser
+     waiting for a second one. In the base layer so `touch-none` drag handles
+     and other touch utilities still win. Pinch zoom is unaffected. */
+  a,
+  button,
+  summary,
+  label,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  /* Keep inactive budget panels in the shared grid so their unsaved fields
+     and invalid-field reveal survive. Keep this in base so it overrides
+     Preflight's important hidden rule within the same layer. Base UI keeps
+     inactive panels inert; data-hidden hides them and removes their height. */
+  [data-budget-section][hidden] {
+    display: block !important;
+  }
+}
+
+/* Share the app's field colors and indicator across native dropdowns. Keep
+   native listboxes and the platform's touch picker behavior. */
+select:not([multiple], [size]) {
+  appearance: none;
+  color-scheme: light;
+  min-block-size: 2.5rem;
+  max-inline-size: 100%;
+  padding-inline-start: 0.625rem;
+  padding-inline-end: 2rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  color: var(--foreground);
+  background-color: color-mix(in oklch, var(--input) 14%, var(--card));
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position: right 1rem center, right 0.75rem center;
+  background-size: 0.25rem 0.25rem;
+  background-repeat: no-repeat;
+}
+
+.dark select:not([multiple], [size]) {
+  color-scheme: dark;
+  background-color: color-mix(in oklch, var(--input) 30%, var(--card));
+}
+
+:dir(rtl) select:not([multiple], [size]) {
+  background-position: left 0.75rem center, left 1rem center;
+}
+
+select:not([multiple], [size]):focus-visible {
+  border-color: var(--ring);
+  outline: 2px solid color-mix(in oklch, var(--ring) 55%, transparent);
+  outline-offset: 1px;
+}
+
+select:not([multiple], [size])[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+select:not([multiple], [size]):disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (pointer: fine) and (forced-colors: none) {
+  @supports (appearance: base-select) and selector(select::picker(select)) {
+    select:not([multiple], [size]),
+    select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+
+    select:not([multiple], [size]) {
+      padding-inline-end: 0.625rem;
+      background-image: none;
+    }
+
+    select:not([multiple], [size])::picker-icon {
+      color: var(--muted-foreground);
+    }
+
+    select:not([multiple], [size])::picker(select) {
+      max-block-size: min(20rem, 70dvh);
+      max-inline-size: calc(100vw - 2rem);
+      margin-block-start: 0.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--popover);
+      color: var(--popover-foreground);
+      box-shadow: 0 4px 12px oklch(0 0 0 / 14%);
+    }
+
+    select:not([multiple], [size]) option {
+      min-block-size: 2rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: var(--radius-sm);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    select:not([multiple], [size]) option:checked {
+      font-weight: 600;
+    }
+
+    select:not([multiple], [size]) option:not(:disabled):is(:hover, :focus-visible) {
+      background: var(--accent);
+      color: var(--accent-foreground);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  select:not([multiple], [size]) {
+    appearance: auto;
+    padding-inline-end: 0.625rem;
+    background-image: none;
+  }
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  html:has([data-mobile-conversation]),
+  body:has([data-mobile-conversation]) {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+@layer utilities {
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .surface-shadow {
+    box-shadow:
+      0 1px 0 oklch(1 0 0 / 0.58) inset,
+      0 2px 8px oklch(0.14 0.04 292 / 0.08);
+  }
+
+  .dark .surface-shadow {
+    box-shadow:
+      0 1px 0 oklch(1 0 0 / 0.06) inset,
+      0 2px 8px oklch(0.08 0.035 292 / 0.24);
+  }
+
+  /* View Transitions are opt-in. Prevent the browser root crossfade from
+     animating unrelated links while the Projects continuity pilot is enabled. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  /* The one opt-in: `settle()` in lib/ui/settle.ts closes a tall surface and
+     moves to the result in a single step, so the two states crossfade rather
+     than jump. Opacity only, inside the state budget. */
+  html[data-settle-transition]::view-transition-old(root) {
+    animation: settle-fade-out var(--motion-state) cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  html[data-settle-transition]::view-transition-new(root) {
+    animation: settle-fade-in var(--motion-layout) cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes settle-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes settle-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  ::view-transition-group(.project-mark-morph),
+  ::view-transition-group(.project-title-morph) {
+    animation-duration: var(--motion-layout);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-image-pair(.project-mark-morph) {
+    animation-name: project-morph-blur;
+  }
+
+  ::view-transition-old(.project-title-morph) {
+    display: none;
+  }
+
+  ::view-transition-new(.project-title-morph) {
+    animation: none;
+    object-fit: none;
+    object-position: left top;
+  }
+
+  @keyframes project-morph-blur {
+    30% {
+      filter: blur(2px);
+    }
+  }
+
+  @keyframes chat-project-channel-panel-in {
+    from {
+      grid-template-rows: 0fr;
+      max-height: 0;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.985);
+    }
+    to {
+      grid-template-rows: 1fr;
+      max-height: 18rem;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes chat-project-channel-item-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes optimistic-item-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .optimistic-item-in {
+    animation: optimistic-item-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* The result of a finished action, tinted for a moment so the eye finds it
+     (set by lib/ui/settle.ts). The tint is an overlay that only changes
+     opacity; `:where` keeps `relative` from overriding a positioned target. */
+  :where([data-settled]) {
+    position: relative;
+  }
+
+  [data-settled]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: color-mix(in oklch, var(--success), transparent 86%);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--success), transparent 50%);
+    animation: settle-flash 1400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes settle-flash {
+    0% {
+      opacity: 0;
+    }
+    12%,
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* A check that draws once when an action is confirmed. */
+  .done-check {
+    animation: done-check-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .done-check path {
+    stroke-dasharray: 1;
+    animation: done-check-draw 260ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+  }
+
+  @keyframes done-check-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+
+  @keyframes done-check-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  .chat-project-channel-panel {
+    grid-template-rows: 1fr;
+    max-height: 18rem;
+    transform-origin: top;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .chat-project-channel-panel[data-state="opening"] {
+      animation: chat-project-channel-panel-in 280ms
+        cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .chat-project-channel-panel[data-state="opening"] .chat-project-channel-item {
+      animation: chat-project-channel-item-in 220ms
+        cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+}
+
+/* Secondary actions reserve their space. Reveal them for the whole focused row,
+   and keep them visible on devices that cannot hover, regardless of width. */
+@media (hover: hover) and (pointer: fine) {
+  [data-hover-actions]:not(:hover):not(:focus-within) [data-hover-action]:not([aria-expanded="true"]):not(:has([aria-expanded="true"])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-slot="button"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="select-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  select:not([multiple], [size]) {
+    min-block-size: 2.75rem;
+  }
+
+  /* iOS zooms the page when a field under 16px takes focus and does not zoom
+     back. Unlayered on purpose so it also covers native fields that set a
+     smaller text utility. */
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+
+  /* The browser tap highlight is off, so tappable elements without their own
+     pressed style still acknowledge the touch. Buttons scale instead. */
+  :where(a[href], button, summary, [role="button"]):not([data-slot="button"]):not(:disabled):active {
+    opacity: 0.72;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    /* Transitions keep their timing but lose movement and resizing: position
+       and size changes apply at once, while opacity and color still fade. */
+    transition-property: opacity, color, background-color, border-color,
+      text-decoration-color, fill, stroke, box-shadow !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  /* Keep the confirmation without the fade: a still tint until it is removed. */
+  [data-settled]::after {
+    animation: none;
+  }
+}
+
+/* Private wiki reading and authoring surfaces. */
+.wiki-reader-paper,
+.wiki-editor-paper {
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 2px oklch(0.22 0.035 292 / 0.04),
+    0 14px 35px oklch(0.22 0.035 292 / 0.05);
+}
+
+.wiki-editor-content {
+  padding: 2rem 1rem 4rem;
+}
+
+.wiki-file-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.wiki-file-attachment:hover { background: var(--muted); }
+.wiki-file-attachment:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.wiki-prose {
+  min-width: 0;
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.wiki-prose > * + * {
+  margin-top: 1.1rem;
+}
+
+.wiki-prose > :where(p, ul, ol, blockquote, h2, h3, .wiki-callout) {
+  max-inline-size: 75ch;
+}
+
+.wiki-prose h2,
+.wiki-prose h3 {
+  scroll-margin-top: 5rem;
+  color: var(--foreground);
+  font-family: var(--font-heading);
+  font-weight: 650;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.wiki-prose h2 {
+  margin-top: 2.8rem;
+  font-size: 1.65rem;
+}
+
+.wiki-prose h3 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+
+.wiki-prose a {
+  color: var(--primary);
+  font-weight: 520;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--primary), transparent 55%);
+  text-underline-offset: 0.2em;
+}
+
+.wiki-prose ul:not(.wiki-task-list),
+.wiki-prose ol {
+  padding-left: 1.5rem;
+}
+
+.wiki-prose ul:not(.wiki-task-list) {
+  list-style: disc;
+}
+
+.wiki-prose ol {
+  list-style: decimal;
+}
+
+.wiki-prose li + li {
+  margin-top: 0.35rem;
+}
+
+.wiki-prose blockquote {
+  border: 1px solid color-mix(in oklch, var(--primary), transparent 72%);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklch, var(--primary), transparent 94%);
+  padding: 0.9rem 1rem;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.wiki-prose code:not(pre code) {
+  border-radius: 0.35rem;
+  background: var(--muted);
+  padding: 0.12rem 0.34rem;
+  font-size: 0.9em;
+}
+
+.wiki-prose pre {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: oklch(0.2 0.025 292);
+  padding: 1rem;
+  color: oklch(0.95 0.01 83);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.wiki-prose hr {
+  margin-block: 2rem;
+  border-color: var(--border);
+}
+
+.wiki-callout {
+  display: flex;
+  gap: 0.75rem;
+  border: 1px solid color-mix(in oklch, var(--info), transparent 70%);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklch, var(--info), transparent 91%);
+  padding: 0.9rem 1rem;
+}
+
+.wiki-callout > div > :first-child {
+  margin-top: 0;
+}
+
+.wiki-callout-tip {
+  border-color: color-mix(in oklch, var(--success), transparent 70%);
+  background: color-mix(in oklch, var(--success), transparent 91%);
+}
+
+.wiki-callout-warning {
+  border-color: color-mix(in oklch, var(--warning), transparent 65%);
+  background: color-mix(in oklch, var(--warning), transparent 89%);
+}
+
+.wiki-task-list {
+  display: grid;
+  gap: 0.55rem;
+  padding-left: 0;
+  list-style: none;
+}
+
+.wiki-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.wiki-task-item input {
+  margin-top: 0.35rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--primary);
+}
+
+.wiki-media-frame {
+  margin-block: 1.75rem;
+}
+
+.wiki-media-frame figcaption {
+  margin-top: 0.6rem;
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.wiki-editor-image {
+  margin-inline: auto;
+  max-block-size: 42rem;
+  max-inline-size: 100%;
+  border-radius: var(--radius-lg);
+  object-fit: contain;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.wiki-editor-media-placeholder {
+  display: grid;
+  min-block-size: 10rem;
+  place-items: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklch, var(--muted), transparent 55%);
+  padding: 1.5rem;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.wiki-editor-embed-placeholder {
+  gap: 1.25rem;
+}
+
+.wiki-editor-embed-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.wiki-editor-embed-summary > svg {
+  inline-size: 2rem;
+  block-size: 2rem;
+  color: var(--primary);
+}
+
+.wiki-editor-embed-provider,
+.wiki-editor-embed-hint {
+  margin: 0;
+}
+
+.wiki-editor-embed-provider {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.wiki-editor-embed-hint {
+  font-size: 0.82rem;
+}
+
+.wiki-editor-embed.ProseMirror-selectednode .wiki-editor-media-placeholder {
+  outline: 2px solid color-mix(in oklch, var(--primary), transparent 35%);
+  outline-offset: 2px;
+}
+
+.wiki-editor-content > :first-child,
+.wiki-prose > :first-child {
+  margin-top: 0;
+}
+
+@media (min-width: 640px) {
+  .wiki-editor-content {
+    padding-inline: 2rem;
+  }
+}
+
+/* Project conversations keep their composer inside the available viewport. */
+.project-chat-frame .project-header { padding-block: 0.5rem !important; }
+.project-chat-frame .project-header > div:last-child { margin-top: 0.5rem; }
+.project-chat-frame .project-secondary { display: none; }
+.project-chat-frame .project-header > div:nth-child(2) { gap: 0.5rem; }
+
+/* Conversations track the visible viewport, including mobile keyboard changes. */
+.conversation-overlay {
+  top: var(--conversation-top, 0px);
+  bottom: auto;
+  height: var(--conversation-height, 100dvh);
+}
+@media (max-width: 1023px) {
+  body:has([data-mobile-conversation]) [data-app-topbar],
+  body:has([data-mobile-conversation]) [data-assistant-launcher] { display: none; }
+  body:has([data-mobile-conversation]) [data-app-main] { padding: 0; }
+  .conversation-route {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--conversation-top, 0px);
+    height: var(--conversation-height, 100dvh);
+    z-index: 20;
+  }
+  .conversation-header {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+  .project-chat-frame { gap: 0; }
+  .project-chat-frame > :not(.project-content) { display: none; }
+  .conversation-transcript { border: 0; border-radius: 0; background: var(--background); }
+}
+.conversation-composer {
+  flex-shrink: 0;
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+}
+.conversation-composer textarea { min-inline-size: 0; }
+.conversation-composer textarea:placeholder-shown { field-sizing: fixed; }
+.conversation-composer textarea::placeholder { white-space: nowrap; }
+@media (pointer: coarse) {
+  .conversation-composer textarea { font-size: 1rem; }
+}
+
+.conversation-composer[data-followed-by-actions] { padding-bottom: 0.5rem; }
+.conversation-footer { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+
+/* Keep message surfaces distinct from primary actions in both themes. */
+.conversation-route, .conversation-overlay {
+  --conversation-primary: color-mix(in oklch, var(--primary) 90%, black);
+  --conversation-outgoing: color-mix(in oklch, var(--primary) 18%, var(--card));
+  --conversation-outgoing-border: color-mix(in oklch, var(--primary) 24%, var(--border));
+}
+.dark .conversation-route, .dark .conversation-overlay {
+  --conversation-primary: var(--primary);
+  --conversation-outgoing: color-mix(in oklch, var(--primary) 24%, var(--card));
+  --conversation-outgoing-border: color-mix(in oklch, var(--primary) 24%, var(--card));
+}
+.conversation-own-bubble {
+  background-color: var(--conversation-outgoing, var(--secondary));
+  color: var(--foreground);
+  border-color: var(--conversation-outgoing-border, var(--border));
+}
+.conversation-incoming-bubble {
+  background-color: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.conversation-mention {
+  background-color: color-mix(in oklch, var(--primary) 18%, transparent);
+  color: inherit;
+  padding-inline: 0.2em;
+}
+.conversation-mention[data-mention-self] {
+  background-color: color-mix(in oklch, var(--primary) 24%, transparent);
+}
+.conversation-route [data-slot="button"].bg-primary,
+.conversation-overlay [data-slot="button"].bg-primary {
+  background-color: var(--conversation-primary, var(--primary));
+}
+.conversation-composer .conversation-send {
+  border-radius: 9999px;
+}
+.conversation-composer .conversation-send:disabled {
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+[data-message-press-surface][data-message-selected] {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.conversation-message-quick { display: none; }
+.conversation-message-menu[data-layout="compact"],
+.conversation-message-menu[data-layout="split"] > * {
+  background: var(--popover);
+  box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
+  border-radius: 1rem;
+}
+.conversation-message-menu[data-layout="split"] { pointer-events: none; }
+.conversation-message-menu > * { pointer-events: auto; }
+/* Use actual hover capability so a phone never gets a sticky hover toolbar. */
+@media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+  .conversation-transcript [data-slot="message"][data-align="end"] { padding-left: 7rem; }
+  .conversation-transcript [data-slot="message"][data-align="start"] { padding-right: 7rem; }
+  .conversation-message-quick { display: inline-flex; opacity: 0; pointer-events: none; }
+  .conversation-message-more { width: 2rem; height: 2rem; }
+  .conversation-message-tools { gap: .125rem; }
+  .conversation-message-tools > *, .conversation-message-quick { transition: opacity 120ms ease-out; }
+  [data-message-press-surface]:is(:hover, :focus-within, [data-message-selected]) .conversation-message-quick {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-message-tools > *, .conversation-message-quick { transition: none; }
+}
+/* One summary overlaps by 8px while its 44px target stays in flow. */
+.conversation-transcript { --conversation-surface: var(--card); }
+@media (width < 64rem) {
+  .conversation-transcript { --conversation-surface: var(--background); }
+}
+.conversation-reaction-badge {
+  background: var(--card);
+  box-shadow: 0 0 0 2px var(--conversation-surface, var(--background));
+}
+.conversation-reaction[data-has-mine] .conversation-reaction-badge {
+  background: color-mix(in oklch, var(--primary) 20%, var(--card));
+  border-color: var(--conversation-primary, var(--primary));
+}
+@media (hover: hover) {
+  .conversation-reaction:hover .conversation-reaction-badge { border-color: var(--conversation-primary, var(--primary)); }
+}
+.conversation-reaction:active .conversation-reaction-badge { border-color: var(--conversation-primary, var(--primary)); }
+@media (pointer: coarse) {
+  [data-message-press-surface] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+.conversation-emoji-picker em-emoji-picker {
+  --border-radius: 0;
+  --shadow: none;
+  --font-family: var(--font-sans);
+  height: 100%;
+  min-height: 0;
+}
+.conversation-reaction-sheet {
+  max-height: min(42rem, calc(var(--reaction-viewport-height, 100dvh) * .9));
+}
+.conversation-emoji-picker {
+  height: min(435px, calc(var(--reaction-viewport-height, 100dvh) * .9 - 5rem));
+}
+.conversation-reaction-sheet[data-compact-reactions] [aria-label="Frequent reactions"] { display: none; }
+@media (width >= 40rem) {
+  .conversation-reaction-details { bottom: 1.5rem; }
+}
+@media (pointer: coarse) {
+  .conversation-route [data-slot="button"],
+  .conversation-overlay [data-slot="button"] {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
+}
+
+
+:root { --pwa-titlebar-height: 0px; }
+.pwa-titlebar { display: none; }
+
+@media (display-mode: window-controls-overlay) {
+  :root { --pwa-titlebar-height: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 32px)); }
+  body { padding-top: var(--pwa-titlebar-height); }
+  .pwa-titlebar {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--pwa-titlebar-height);
+    z-index: 50;
+    background: var(--background);
+    border-bottom: 1px solid var(--border);
+    user-select: none;
+  }
+  .pwa-titlebar-content {
+    position: absolute;
+    left: env(titlebar-area-x, 0px);
+    top: env(titlebar-area-y, 0px);
+    width: env(titlebar-area-width, 100%);
+    height: env(titlebar-area-height, 32px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+    overflow: hidden;
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .pwa-titlebar :is(button, a, input, [role="button"]) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+  [data-app-topbar], [data-app-sidebar] { top: var(--pwa-titlebar-height); }
+  [data-app-sidebar] { height: calc(100dvh - var(--pwa-titlebar-height)); }
+  [data-sonner-toaster][data-y-position="top"] {
+    top: calc(var(--pwa-titlebar-height) + var(--offset-top, 24px));
+  }
+  [data-slot="sheet-content"][data-side="top"],
+  [data-slot="sheet-content"][data-side="left"],
+  [data-slot="sheet-content"][data-side="right"] {
+    top: var(--pwa-titlebar-height);
+    max-height: calc(100dvh - var(--pwa-titlebar-height));
+  }
+}
+
+/* Keep the clock, stop button and navigation reachable together on narrow phones. */
+@media (max-width: 26rem) {
+  [data-app-topbar]:has([data-running-timer]) > div {
+    gap: 0;
+    padding-inline: 0.5rem;
+  }
+  [data-app-topbar]:has([data-running-timer]) [data-topbar-home] {
+    display: none;
+  }
+  [data-topbar-actions]:has([data-running-timer]) {
+    gap: 0;
+  }
+}

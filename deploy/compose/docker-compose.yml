@@ -1,0 +1,136 @@
+# Production Compose bundle for Sastra.
+#
+#   cp .env.example .env   # fill in the values
+#   docker compose up -d
+#
+# Services: the app, Postgres with pgvector, a one-shot migrate step, a
+# scheduler that calls the cron tick every minute, and (optional profile)
+# MinIO for file storage when you have no S3-compatible bucket elsewhere.
+# The app image is published at ghcr.io/gathered-type/sastra; pin a version tag.
+
+x-app-env: &app-env
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://sastra:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/sastra
+
+services:
+  postgres:
+    # PostgreSQL 18.6 + pgvector 0.8.6, pinned for amd64 and arm64.
+    image: pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sastra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: sastra
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - pgdata18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sastra -d sastra"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Applies migrations and the baseline workspace bootstrap, then exits.
+  # Runs before the app so the app container can start without MIGRATE_ON_START.
+  # No env_file: backup credentials in .env must not reach this container.
+  migrate:
+    image: ghcr.io/gathered-type/sastra:${SASTRA_TAG:-0.9.2}
+    command: ["sh", "-c", "node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs"]
+    environment:
+      DATABASE_URL: postgres://sastra:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/sastra
+      DATABASE_MIGRATION_URL: postgres://sastra:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/sastra
+      INITIAL_SUPER_ADMIN_EMAIL: ${INITIAL_SUPER_ADMIN_EMAIL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: ghcr.io/gathered-type/sastra:${SASTRA_TAG:-0.9.2}
+    <<: *app-env
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://sastra:${POSTGRES_PASSWORD}@postgres:5432/sastra
+      MIGRATE_ON_START: "false"
+      # Optional. Blank values leave database backups off. Not the file bucket.
+      # These stay on the app service only. Migrate and the scheduler do not receive them.
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
+    ports:
+      - "${SASTRA_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  # Calls the cron tick once a minute; the app decides which jobs are due.
+  scheduler:
+    image: curlimages/curl:8.12.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET in .env}
+    depends_on:
+      app:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          curl -fsS -m 300 -X POST http://app:3000/api/cron/tick \
+            -H "Authorization: Bearer $$CRON_SECRET" >/dev/null || echo "tick failed";
+          sleep 60;
+        done
+
+  # Optional: bundled S3-compatible storage. Start with `--profile minio` and
+  # configure browser access and matching R2_* settings (see the Compose guide).
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    profiles: [minio]
+    restart: unless-stopped
+    # Check at runtime: Compose interpolates even when this profile is disabled.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env before enabling the minio profile}"
+        exec /usr/bin/docker-entrypoint.sh "$$@"
+      - --
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-sastra}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes:
+      - minio:/data
+    ports:
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    profiles: [minio]
+    depends_on:
+      - minio
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env before enabling the minio profile}"
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do sleep 1; done
+        exec mc mb -p "local/$$R2_BUCKET"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-sastra}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+      R2_BUCKET: ${R2_BUCKET:-sastra-files}
+
+volumes:
+  pgdata18:
+  minio:

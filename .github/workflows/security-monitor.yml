@@ -1,0 +1,101 @@
+name: Daily dependency security check
+
+# Audits production dependencies on main and the three newest release tags,
+# publishes the results as security-status.json on the `security-status`
+# branch (read by every installation's Security page), and optionally reports
+# main's result to one instance's webhook.
+on:
+  schedule:
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Audit main and the newest release tags
+        id: audit
+        shell: bash
+        run: |
+          set -u
+          refs=(main)
+          # An empty tag list is normal before the first release.
+          tags="$(git tag --list 'v*.*.*' --sort=-version:refname | sed -n '1,3p')"
+          while IFS= read -r tag; do
+            if [[ -n "$tag" ]]; then refs+=("$tag"); fi
+          done <<< "$tags"
+          latest="${refs[1]-}"
+          out="$RUNNER_TEMP/security-status.json"
+          echo '{}' > "$RUNNER_TEMP/refs.json"
+          main_status=passed
+          for ref in "${refs[@]}"; do
+            if [[ "$ref" != main ]]; then
+              git checkout -q --detach "refs/tags/$ref"
+            fi
+            commit="$(git rev-parse HEAD)"
+            # pnpm audit reads this ref's lockfile; no dependency install is needed.
+            if pnpm audit --prod --audit-level=high; then status=passed; else status=failed; fi
+            [ "$ref" = "main" ] && main_status="$status"
+            checked_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            node -e '
+              const fs=require("fs"); const [file, ref, status, checkedAt, commit]=process.argv.slice(1);
+              const refs=JSON.parse(fs.readFileSync(file,"utf8")); refs[ref]={status, checkedAt, commit};
+              fs.writeFileSync(file, JSON.stringify(refs));
+            ' "$RUNNER_TEMP/refs.json" "$ref" "$status" "$checked_at" "$commit"
+            echo "$ref: $status"
+          done
+          git checkout -q main
+          node -e '
+            const fs=require("fs"); const [file, out, repo, latest]=process.argv.slice(1);
+            const refs=JSON.parse(fs.readFileSync(file,"utf8"));
+            fs.writeFileSync(out, JSON.stringify({ schemaVersion: 1, repository: repo, checkedAt: new Date().toISOString(), refs, latestRelease: latest || null }, null, 2) + "\n");
+          ' "$RUNNER_TEMP/refs.json" "$out" "$GITHUB_REPOSITORY" "$latest"
+          cat "$out"
+          echo "main_status=$main_status" >> "$GITHUB_OUTPUT"
+
+      - name: Publish security-status.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan security-status
+          git rm -rfq .
+          cp "$RUNNER_TEMP/security-status.json" security-status.json
+          git add security-status.json
+          git commit -qm "Dependency audit results $(date -u +%Y-%m-%d)"
+          git push --force origin security-status
+
+      - name: Report main's result to one instance's webhook (optional)
+        if: vars.SECURITY_STATUS_WEBHOOK_URL != ''
+        env:
+          STATUS_URL: ${{ vars.SECURITY_STATUS_WEBHOOK_URL }}
+          STATUS_SECRET: ${{ secrets.SECURITY_STATUS_WEBHOOK_SECRET }}
+          AUDIT_STATUS: ${{ steps.audit.outputs.main_status }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "$STATUS_URL" \
+            -H "Authorization: Bearer $STATUS_SECRET" \
+            -H "Content-Type: application/json" \
+            --data "{\"status\":\"$AUDIT_STATUS\",\"checkedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"

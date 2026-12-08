@@ -1,0 +1,57 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local sample documents (real signed MOUs/licenses — not committed)
+/mou-license
+
+# local printer invoice fixtures + golden files for `pnpm eval` (real invoices —
+# not committed). Layout: printer-quotes/<name>.pdf + printer-quotes/golden/<name>.json
+/printer-quotes
+
+# Local package cache is not source or runtime data.
+.pnpm-store/
+
+# Real-browser suite output (pnpm test:browser, pnpm test:browser:performance)
+/test-results/
+/playwright-report/
+/browser-performance-report/
