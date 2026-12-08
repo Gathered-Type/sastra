@@ -152,6 +152,24 @@ immediately. Set the variables only when the private bucket is ready. Rebuild
 the image so `pg_dump` is present (`PG_CLIENT_VERSION`, default 18). The
 migration runs on container start when `MIGRATE_ON_START` is not `false`.
 
+# Working copy and public repository
+
+This project lives in two repositories. Maintainers develop in a private working
+copy, which also runs one live installation. The open source project at
+`https://github.com/Gathered-Type/sastra` is generated from that working copy by
+an export, so each update arrives there as a snapshot. Run
+`git remote get-url origin` to see which one you are in.
+
+- Write each feature or fix once, in the working copy, in a form that is safe to
+  publish: no installation-specific names, addresses or data in shared code, and
+  invented examples in tests, fixtures, help text and comments. Invent an
+  example outright instead of altering a real value.
+- Do not develop in a checkout of the public repository. The next export
+  replaces its tracked files, so a change made only there is lost. Make the
+  change in the working copy and publish it from there.
+- This describes how the maintainers work. In your own installation or fork,
+  change the code freely.
+
 # GitHub handoff / deployment verification
 
 When the user asks to commit, merge, push, or get changes onto GitHub for
