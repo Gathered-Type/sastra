@@ -10,6 +10,7 @@
  *   pnpm eval:reply-tracking                      # last 45 days, $0.50 cap
  *   pnpm eval:reply-tracking --thread <uuid>      # one thread (repeatable)
  *   pnpm eval:reply-tracking --max-usd 1 --days 60 --show-text
+ *   pnpm --silent eval:reply-tracking --json-report  # replay report on stdout
  *   pnpm eval:reply-tracking --check-open         # addressee checks on open asks
  *   pnpm eval:reply-tracking --check-choices      # print quantity chosen in proposal replies
  *
@@ -18,18 +19,14 @@
  * live pipeline does.
  *
  * DATA HANDLING: correspondence is read into memory and sent only to the two
- * model APIs. Item summaries and quotes print only with `--show-text`. The JSON
- * report written under os.tmpdir() holds ids, scores, kinds, outcomes, and
- * cost; never message text.
+ * model APIs. Item summaries and quotes print only with `--show-text`.
+ * During replay, `--json-report` sends progress to stderr and a single JSON
+ * report to stdout. Keep this output private. No report file is created.
  *
  * Connection: set EVAL_DATABASE_URL to a read-only database URL (for example
  * through an SSH tunnel), and pass --no-ssl when the tunnel ends inside the
  * database network.
  */
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-
 import { TypeSafeClient } from "@typesafe-ai/sdk";
 import postgres from "postgres";
 
@@ -95,6 +92,11 @@ const threadLimit = Number(arg("--threads") ?? "60");
 const model = arg("--model") ?? "openai/gpt-5.4-mini";
 const onlyThreads = args("--thread");
 const showText = process.argv.includes("--show-text");
+const jsonReport = process.argv.includes("--json-report");
+if (jsonReport && (process.argv.includes("--check-open") || process.argv.includes("--check-choices"))) {
+  throw new Error("--json-report is available for replay only.");
+}
+const log = jsonReport ? console.error : console.log;
 const noSsl = process.argv.includes("--no-ssl");
 
 process.loadEnvFile(".env");
@@ -253,7 +255,7 @@ async function checkOpen(
       ...view.greetedTeammates.map((member) => `+${member.name.trim().split(" ")[0]}`),
       ...view.greetedOthers.map((name) => `-${name}`),
     ].join(" ");
-    console.log(
+    log(
       `${verdict.padEnd(15)} jev=${probability === null ? "  - " : probability.toFixed(2)} to-team=${view.teamInTo ? "y" : "n"} greet=[${greeted}] · ${row.owner ?? "no owner"}${showText ? ` · ${row.summary}` : ""}`
     );
   }
@@ -289,7 +291,7 @@ async function checkChoices(teammates: ReplyTeammate[], internalDomains: string[
           }).choices
         : [];
     if (choices.length < 2) {
-      console.log(`${proposal.id.slice(0, 8)} skip (no printing options to choose from)`);
+      log(`${proposal.id.slice(0, 8)} skip (no printing options to choose from)`);
       continue;
     }
     const replies = (
@@ -307,7 +309,7 @@ async function checkChoices(teammates: ReplyTeammate[], internalDomains: string[
       )
       .slice(-5);
     if (!replies.length) {
-      console.log(`${proposal.id.slice(0, 8)} no replies yet`);
+      log(`${proposal.id.slice(0, 8)} no replies yet`);
       continue;
     }
     const texts = replies.map((message) => latestReplyText(message.body_text));
@@ -331,7 +333,7 @@ async function checkChoices(teammates: ReplyTeammate[], internalDomains: string[
     );
     const found = qualifyProposalChoice(raw, { quantities: choices.map((choice) => choice.quantity), texts });
     const answer = raw as { chosenQuantity?: number | null; confidence?: number };
-    console.log(
+    log(
       `${proposal.id.slice(0, 8)} model=${answer.chosenQuantity ?? "none"} (${(answer.confidence ?? 0).toFixed(2)}) kept=${found ? found.quantity : "none"}${showText && found ? ` · “${found.evidence}”` : ""}`
     );
   }
@@ -354,13 +356,13 @@ async function main() {
   if (process.argv.includes("--check-choices")) {
     await checkChoices(teammates, internalDomains);
     await sql.end();
-    console.log(`\n${modelCalls} model calls · $${spentUsd.toFixed(4)} spent`);
+    log(`\n${modelCalls} model calls · $${spentUsd.toFixed(4)} spent`);
     return;
   }
   if (process.argv.includes("--check-open")) {
     await checkOpen(organizationNames, teammates, internalDomains, printers);
     await sql.end();
-    console.log(`\n${jevCalls} Jev calls · $${spentUsd.toFixed(4)} spent`);
+    log(`\n${jevCalls} Jev calls · $${spentUsd.toFixed(4)} spent`);
     return;
   }
 
@@ -483,7 +485,7 @@ async function main() {
           entry.skipped = "addressed to someone outside the team";
       }
       if (entry.skipped) {
-        if (entry.skipped !== "older than lookback") console.log(`${tag} skip (${entry.skipped})`);
+        if (entry.skipped !== "older than lookback") log(`${tag} skip (${entry.skipped})`);
         state.earlier.push(context);
         if (message.direction === "outbound" && message.attributed_user_id)
           state.lastTeammateSenderId = message.attributed_user_id;
@@ -497,7 +499,7 @@ async function main() {
         );
         entry.jev = answers?.asksTeam?.noul ?? null;
         if (shouldSkipInboundExtraction(answers as never)) {
-          console.log(`${tag} Jev ${entry.jev?.toFixed(2)} → skip extraction`);
+          log(`${tag} Jev ${entry.jev?.toFixed(2)} → skip extraction`);
           state.earlier.push(context);
           continue;
         }
@@ -554,11 +556,11 @@ async function main() {
         const rawCount = Array.isArray((raw as { items?: unknown[] }).items) ? (raw as { items: unknown[] }).items.length : 0;
         entry.created = [];
         entry.proposalResponse = !!result.proposalResponse;
-        console.log(`${tag} Jev ${entry.jev?.toFixed(2) ?? "n/a"} → ${result.items.length}/${rawCount} asks kept${result.proposalResponse ? " · proposal reply" : ""}`);
-        if (showText && result.proposalResponse) console.log(`      project update: ${result.proposalResponse}`);
+        log(`${tag} Jev ${entry.jev?.toFixed(2) ?? "n/a"} → ${result.items.length}/${rawCount} asks kept${result.proposalResponse ? " · proposal reply" : ""}`);
+        if (showText && result.proposalResponse) log(`      project update: ${result.proposalResponse}`);
         for (const candidate of result.items) {
           if (candidate.duplicateOfOpenItemId) {
-            console.log(`      repeat of ${candidate.duplicateOfOpenItemId}`);
+            log(`      repeat of ${candidate.duplicateOfOpenItemId}`);
             continue;
           }
           const owner = resolveInboundOwner({
@@ -583,7 +585,7 @@ async function main() {
             history: [`asked ${message.sent_at?.slice(0, 10)}`],
           });
           entry.created.push({ kind: candidate.kind, ownerReason: owner?.reason ?? null });
-          console.log(
+          log(
             `      + ${id} ${candidate.kind} → ${owner ? `${nameOf(owner.userId)} (${owner.reason})` : "no owner"}${candidate.canWait ? " · can wait" : ""} · conf ${candidate.confidence.toFixed(2)}${showText ? `\n        ${items[items.length - 1].summary}\n        “${candidate.evidence}”` : ""}`
           );
         }
@@ -610,7 +612,7 @@ async function main() {
           );
           entry.jev = answers?.handsOff?.noul ?? null;
           if (shouldSkipOutboundReview(answers as never)) {
-            console.log(`${tag} Jev ${entry.jev?.toFixed(2)} → nothing open, no hand-off`);
+            log(`${tag} Jev ${entry.jev?.toFixed(2)} → nothing open, no hand-off`);
             state.earlier.push(context);
             continue;
           }
@@ -632,7 +634,7 @@ async function main() {
         entry.asksRecipient = result.asksRecipient;
         entry.created = result.newItems.map((item) => ({ kind: item.kind, ownerReason: item.kind }));
         const crossThread = open.filter((item) => item.threadId !== thread.id).length;
-        console.log(`${tag} ${sender?.name ?? "unattributed"} · ${open.length} open${crossThread ? ` (${crossThread} from other threads)` : ""} · asks recipient: ${result.asksRecipient}`);
+        log(`${tag} ${sender?.name ?? "unattributed"} · ${open.length} open${crossThread ? ` (${crossThread} from other threads)` : ""} · asks recipient: ${result.asksRecipient}`);
         for (const resolution of result.resolutions) {
           const item = items.find((candidate) => candidate.id === resolution.id);
           if (!item) continue;
@@ -642,7 +644,7 @@ async function main() {
             item.ownerName = resolution.handoffTo.name;
           }
           item.history.push(`${resolution.outcome} ${message.sent_at?.slice(0, 10)}${item.threadId !== thread.id ? " (other thread)" : ""}`);
-          console.log(`      = ${item.id} ${resolution.outcome}${resolution.handoffTo ? ` → ${resolution.handoffTo.name}` : ""}${showText && resolution.note ? ` · ${resolution.note}` : ""}`);
+          log(`      = ${item.id} ${resolution.outcome}${resolution.handoffTo ? ` → ${resolution.handoffTo.name}` : ""}${showText && resolution.note ? ` · ${resolution.note}` : ""}`);
         }
         const external = recipients.find((address) => !teammates.some((member) => member.email.toLowerCase() === address.toLowerCase())) ?? null;
         for (const created of result.newItems) {
@@ -660,23 +662,23 @@ async function main() {
             canWait: !created.dueDate,
             history: [`${created.kind} ${message.sent_at?.slice(0, 10)}`],
           });
-          console.log(`      + ${id} ${created.kind} → ${created.owner.name}${created.dueDate ? ` due ${created.dueDate}` : ""}${showText ? `\n        ${created.summary}\n        “${created.evidence}”` : ""}`);
+          log(`      + ${id} ${created.kind} → ${created.owner.name}${created.dueDate ? ` due ${created.dueDate}` : ""}${showText ? `\n        ${created.summary}\n        “${created.evidence}”` : ""}`);
         }
       }
       state.earlier.push(context);
     }
   } catch (error) {
     if (!(error instanceof BudgetExceeded)) throw error;
-    console.log(`\n${error.message}`);
+    log(`\n${error.message}`);
   } finally {
     await sql.end();
   }
 
   const open = items.filter((item) => item.status === "open");
   for (const report of reports) report.openAtEnd = open.filter((item) => item.threadId === report.threadId).length;
-  console.log(`\nStill open at the end (${open.length} of ${items.length}):`);
+  log(`\nStill open at the end (${open.length} of ${items.length}):`);
   for (const item of open)
-    console.log(`  ${item.id} ${short(item.threadId)} ${item.kind.padEnd(8)} · ${item.ownerName ?? "no owner"} · ${item.history.join(" → ")}${showText ? ` · ${item.summary}` : ""}`);
+    log(`  ${item.id} ${short(item.threadId)} ${item.kind.padEnd(8)} · ${item.ownerName ?? "no owner"} · ${item.history.join(" → ")}${showText ? ` · ${item.summary}` : ""}`);
   const byKind = new Map<string, { total: number; open: number }>();
   for (const item of items) {
     const row = byKind.get(item.kind) ?? { total: 0, open: 0 };
@@ -684,21 +686,15 @@ async function main() {
     if (item.status === "open") row.open += 1;
     byKind.set(item.kind, row);
   }
-  console.log(`By kind: ${[...byKind].map(([kind, row]) => `${kind} ${row.open}/${row.total} open`).join(" · ")}`);
+  log(`By kind: ${[...byKind].map(([kind, row]) => `${kind} ${row.open}/${row.total} open`).join(" · ")}`);
 
   const reviewed = reports.flatMap((report) => report.messages).filter((message) => !message.skipped);
-  console.log(
+  log(
     `\n${reports.length} threads · ${reviewed.length} messages reviewed · ${jevCalls} Jev calls · ${modelCalls} model calls · $${spentUsd.toFixed(4)} spent`
   );
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "reply-tracking-eval-"));
-  const file = path.join(directory, "report.json");
-  const fd = fs.openSync(file, "wx", 0o600);
-  try {
-    fs.writeFileSync(fd, JSON.stringify({ model, days, spentUsd, reports }, null, 2));
-  } finally {
-    fs.closeSync(fd);
+  if (jsonReport) {
+    process.stdout.write(JSON.stringify({ model, days, spentUsd, reports }, null, 2) + "\n");
   }
-  console.log(`Report (no message text): ${file}`);
 }
 
 main().catch(async (error) => {

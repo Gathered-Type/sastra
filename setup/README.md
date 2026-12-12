@@ -72,3 +72,7 @@ Open Create the first admin at /login. The owner enters INITIAL_ADMIN_EMAIL and 
 Leave the launcher running. In another terminal use `node setup.mjs verify` and `node setup.mjs stop`. Restart with `node setup.mjs start` without flags. Use `init` to prepare settings only. Add `--json` to any command for machine-readable events. A nonzero exit needs attention. Keep logs under `.gt-local/` private. If settings or data already exist, preserve them and use the [manual guide](../docs/self-hosting/compose.md). Never reset unrelated services.
 
 After signing in and securing the account, stop the trial and run `node setup.mjs finish` to remove first-use settings. This does not change the password in the database.
+
+## Help the next person
+
+If you fixed a setup problem or found a missing step, ask your agent to [prepare a pull request](../CONTRIBUTING.md). Review the proposed change together. Keep your settings and private data local, and share only what you approve.

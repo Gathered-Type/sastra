@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   closeSync,
+  constants,
   fstatSync,
   openSync,
   renameSync,
@@ -61,7 +62,7 @@ test('hosting settings are private, unique, never overwritten and validated offl
   const init = run(host, domain)
   assert.equal(init.event, 'prepared')
   assert.ok(init.file.startsWith(dir + '/'))
-  const fd = openSync(init.file, 'r')
+  const fd = openSync(init.file, constants.O_RDONLY | constants.O_NOFOLLOW)
   let env
   try {
     assert.equal(fstatSync(fd).mode & 0o777, 0o600)
@@ -74,14 +75,16 @@ test('hosting settings are private, unique, never overwritten and validated offl
   assert.equal(new Set(secrets).size, secrets.length)
   for (const secret of secrets) assert.ok(!JSON.stringify(init).includes(secret))
   assert.equal(run(host, domain).event, 'error')
-  assert.ok(readFileSync(init.file, 'utf8') === env)
   if (init.inputs.length) assert.equal(run(host, domain, '--check').event, 'error')
   const filled = env.replace(/^([A-Z0-9_]+)=$/gm, '$1=owner@example.org')
-  writeFileSync(init.file, filled)
-  assert.equal(run(host, domain, '--check').event, 'checked')
   const original = join(dir, 'original.env')
   renameSync(init.file, original)
-  symlinkSync(original, init.file)
+  assert.equal(readFileSync(original, 'utf8'), env)
+  writeFileSync(init.file, filled, { mode: 0o600, flag: 'wx' })
+  assert.equal(run(host, domain, '--check').event, 'checked')
+  const complete = join(dir, 'complete.env')
+  renameSync(init.file, complete)
+  symlinkSync(complete, init.file)
   assert.equal(run(host, domain, '--check').event, 'error')
   const stack = readFileSync(new URL('../' + init.compose, import.meta.url), 'utf8')
   assert.doesNotMatch(stack, /^\s*ports:/m)
