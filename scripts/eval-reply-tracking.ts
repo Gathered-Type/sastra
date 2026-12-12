@@ -690,8 +690,14 @@ async function main() {
   console.log(
     `\n${reports.length} threads · ${reviewed.length} messages reviewed · ${jevCalls} Jev calls · ${modelCalls} model calls · $${spentUsd.toFixed(4)} spent`
   );
-  const file = path.join(os.tmpdir(), `reply-tracking-eval-${Date.now()}.json`);
-  fs.writeFileSync(file, JSON.stringify({ model, days, spentUsd, reports }, null, 2));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "reply-tracking-eval-"));
+  const file = path.join(directory, "report.json");
+  const fd = fs.openSync(file, "wx", 0o600);
+  try {
+    fs.writeFileSync(fd, JSON.stringify({ model, days, spentUsd, reports }, null, 2));
+  } finally {
+    fs.closeSync(fd);
+  }
   console.log(`Report (no message text): ${file}`);
 }
 

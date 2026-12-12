@@ -1,6 +1,6 @@
 // This command prepares an owner's private settings. It never contacts a provider.
 import { randomBytes } from 'node:crypto'
-import { readFileSync, chmodSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
 import { homedir } from 'node:os'
 import { join, relative, isAbsolute } from 'node:path'
@@ -51,13 +51,18 @@ function prepare() {
     throw Error('Use a home directory outside this checkout.')
   const file = join(directory, 'production.env')
   if (check) {
-    const info = lstatSync(file)
-    if (!info.isFile() || info.mode & 0o077) throw Error('Use a private regular file with mode 600.')
+    const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     let current
     try {
-      current = parseEnv(readFileSync(file, 'utf8'))
-    } catch {
-      throw Error('Check the format of production.env privately.')
+      const info = fstatSync(fd)
+      if (!info.isFile() || info.mode & 0o077) throw Error('Use a private regular file with mode 600.')
+      try {
+        current = parseEnv(readFileSync(fd, 'utf8'))
+      } catch {
+        throw Error('Check the format of production.env privately.')
+      }
+    } finally {
+      closeSync(fd)
     }
     const missing = [...inputs, ...Object.keys(settings)].filter((k) => !current[k]?.trim())
     if (missing.length) throw Error('Complete first-use settings: ' + missing.join(', '))
@@ -83,8 +88,12 @@ function prepare() {
   }
   process.umask(0o077)
   mkdirSync(directory, { recursive: true, mode: 0o700 })
-  if (!lstatSync(directory).isDirectory()) throw Error('Expected a private configuration directory.')
-  chmodSync(directory, 0o700)
+  const dir = openSync(directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+  try {
+    fchmodSync(dir, 0o700)
+  } finally {
+    closeSync(dir)
+  }
   const lines = Object.entries(settings).map(([k, v]) => k + '=' + v)
   const body = [...lines, ...inputs.map((name) => name + '='), ''].join('\n')
   writeFileSync(file, body, { mode: 0o600, flag: 'wx' })

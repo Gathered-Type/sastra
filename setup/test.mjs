@@ -8,7 +8,11 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  statSync,
+  closeSync,
+  fstatSync,
+  openSync,
+  renameSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -57,8 +61,14 @@ test('hosting settings are private, unique, never overwritten and validated offl
   const init = run(host, domain)
   assert.equal(init.event, 'prepared')
   assert.ok(init.file.startsWith(dir + '/'))
-  assert.equal(statSync(init.file).mode & 0o777, 0o600)
-  const env = readFileSync(init.file, 'utf8')
+  const fd = openSync(init.file, 'r')
+  let env
+  try {
+    assert.equal(fstatSync(fd).mode & 0o777, 0o600)
+    env = readFileSync(fd, 'utf8')
+  } finally {
+    closeSync(fd)
+  }
   const secrets = env.match(/[a-f0-9]{64}/g)
   assert.ok(secrets.length >= 3)
   assert.equal(new Set(secrets).size, secrets.length)
@@ -69,6 +79,10 @@ test('hosting settings are private, unique, never overwritten and validated offl
   const filled = env.replace(/^([A-Z0-9_]+)=$/gm, '$1=owner@example.org')
   writeFileSync(init.file, filled)
   assert.equal(run(host, domain, '--check').event, 'checked')
+  const original = join(dir, 'original.env')
+  renameSync(init.file, original)
+  symlinkSync(original, init.file)
+  assert.equal(run(host, domain, '--check').event, 'error')
   const stack = readFileSync(new URL('../' + init.compose, import.meta.url), 'utf8')
   assert.doesNotMatch(stack, /^\s*ports:/m)
   for (const route of init.routes) {
