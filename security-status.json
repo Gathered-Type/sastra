@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "repository": "Gathered-Type/sastra",
+  "checkedAt": "2026-12-12T04:20:09.417Z",
+  "refs": {
+    "main": {
+      "status": "passed",
+      "checkedAt": "2026-12-12T04:20:08Z",
+      "commit": "d2a4ab0dae31aa012e141892665e08dd358eaf65"
+    },
+    "v0.9.2": {
+      "status": "passed",
+      "checkedAt": "2026-12-12T04:20:09Z",
+      "commit": "1035323c7a0e076a97d7e3ce5006fa482452772a"
+    }
+  },
+  "latestRelease": "v0.9.2"
+}
