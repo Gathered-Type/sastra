@@ -62,8 +62,10 @@ it("validates finance fields and rejects a print run outside the project", async
 });
 
 it("saves the selected project through the shared authorized action and returns its canonical settings", async () => {
-  const response = await PUT(request(), context);
+  const editedQuote = { ...input, showAdministrationFee: true };
+  mocks.save.mockResolvedValueOnce({ ok: true, presentation: { showAdministrationFee: true, deductionBps: 750 } });
+  const response = await PUT(request(editedQuote), context);
   expect(response.status).toBe(200);
-  expect(mocks.save).toHaveBeenCalledWith(mocks.project!.id, input);
-  expect(await response.json()).toMatchObject({ ok: true, presentation: { publicDescription: "Audio Book Production", deductionBps: 750 } });
+  expect(mocks.save).toHaveBeenCalledWith(mocks.project!.id, editedQuote);
+  expect(await response.json()).toMatchObject({ ok: true, presentation: { showAdministrationFee: true, deductionBps: 750 } });
 });

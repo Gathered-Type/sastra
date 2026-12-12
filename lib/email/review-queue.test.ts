@@ -27,7 +27,7 @@ describe("shared email review signals", () => {
   it("gives the list the same source predicates as the badge, with plain review labels", () => {
     const query = new PgDialect().sqlToQuery(correspondenceReviewLabels(now));
     expect(query.params).toEqual([
-      "Project suggestions", "Project updates", "Rights documents", "Printer quotes", "Funding documents", now.toISOString(), "Unassigned follow-up",
+      "Project suggestions", "Project updates", "Rights documents", "Printer quotes", "Funding documents", now.toISOString(), "Unassigned follow-up", "Reply with no owner",
     ]);
     expect(query.sql).toContain('"document_imports"."status" in (\'extracted\', \'failed\')');
     expect(query.sql).toContain("jsonb_path_exists");

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getSession } from "@/lib/auth/guards";
 import { buildPerCopyQuotationPdf } from "@/lib/budget/pdf";
+import { partnerFeeSchedule } from "@/lib/budget/print-options";
 import { getBudgetData } from "@/lib/budget/queries";
 import { getProjectHeader } from "@/lib/projects/queries";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
@@ -26,7 +27,7 @@ export async function GET(
   const searchParams = new URL(request.url).searchParams;
   const runId = searchParams.get("run") || undefined;
   const disposition = searchParams.get("inline") === "1" ? "inline" : "attachment";
-  const [{ settings, presentation }, workspace] = await Promise.all([
+  const [{ settings, items, presentation }, workspace] = await Promise.all([
     getBudgetData(project.id, runId),
     getWorkspaceSettings(),
   ]);
@@ -62,6 +63,7 @@ export async function GET(
     quantity: presentation.perCopyQuantity,
     unitPrice: Number(presentation.perCopyUnitPrice),
     currency: settings.currency,
+    administrationFee: partnerFeeSchedule(items, presentation),
   });
   return new NextResponse(new Uint8Array(buffer), {
     headers: {

@@ -132,6 +132,7 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
             weeklyDigestDay: number("weeklyDigestDay"),
             weeklyDigestTime: String(form.get("weeklyDigestTime") ?? "09:00"),
             externalFollowUpBusinessDays: number("externalFollowUpBusinessDays"),
+            replyReminderBusinessDays: number("replyReminderBusinessDays"),
             wordsPerPage: number("wordsPerPage"),
             languageExpansionFactor: number("languageExpansionFactor"),
             trimWidthIn: number("trimWidthIn"),
@@ -222,6 +223,17 @@ export function WorkspaceSettingsForm({ settings, sequence }: { settings: Worksp
             />
             <p className="text-xs text-muted-foreground">
               Remind the responsible manager when a project-linked outbound email has no reply.
+            </p>
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Field
+              label="Reply owed reminder (business days)"
+              name="replyReminderBusinessDays"
+              type="number"
+              defaultValue={settings.replyReminderBusinessDays}
+            />
+            <p className="text-xs text-muted-foreground">
+              Remind the teammate who owes a reply when someone outside the team asked a question and has no answer yet.
             </p>
           </div>
         </CardContent>

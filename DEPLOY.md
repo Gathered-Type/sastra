@@ -159,9 +159,13 @@ are skipped, and a job already running in another call is left alone.
 | `wiki-media-cleanup` | daily at 03:20 | Delete failed or orphaned Wiki media and hard-delete pages 30 days after deletion |
 | `security-monitor` | daily at 03:30 | Check dependency reporting and PostgreSQL TLS; alert active super admins when attention is required |
 | `assistant-reflection` | daily at 04:00 | Review-only assistant learning, email intake reflection, and project-update review |
+| `follow-through` | every 15 min in work hours, and when a teammate's morning summary is due | Read new email for replies owed, send reply reminders, and post the assistant's morning summaries |
 
 The per-job routes (`POST /api/cron/<job>`) still work as aliases that force
-that one job, so existing scheduled tasks can be replaced one at a time. To run
+that one job, so existing scheduled tasks can be replaced one at a time. An
+installation that still schedules one task per job needs a task for every job
+in the table, including `follow-through` (every 15 minutes); a job without a
+task never runs there. To run
 a specific job on demand, send `{"jobs":["standup"],"force":true}` as the JSON
 body of the tick request.
 

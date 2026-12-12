@@ -38,7 +38,7 @@ describe("normalizeProjectUpdateReviews", () => {
       analysis: {
         priority: "medium",
         needsManagerAttention: true,
-        promptVersion: 2,
+        promptVersion: 3,
       },
     });
   });

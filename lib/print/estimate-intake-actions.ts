@@ -11,7 +11,7 @@ import { suggestedQuoteValues } from "./suggested-quote-values";
 import { BUDGET_ESTIMATE_KIND } from "./estimate-policy";
 import { mmToIn } from "./estimate";
 import { getOrCreatePrintSettings } from "./queries";
-import { withQuoteSourceFlag } from "./estimate-intake";
+import { withQuoteSourceFlag, type PrintEstimateNote } from "./estimate-intake";
 import { quoteRevisionKey } from "./quote-reconciliation";
 
 const intakeSchema = z.object({
@@ -22,7 +22,9 @@ const intakeSchema = z.object({
 });
 
 /** Pasted prices become reviewable planning quotes, never an order or payable. */
-export async function createPrintEstimateFromText(projectId: string, input: z.input<typeof intakeSchema>): Promise<{ error: string } | { runId: string; count: number }> {
+export async function createPrintEstimateFromText(projectId: string, input: z.input<typeof intakeSchema>): Promise<
+  { error: string } | { runId: string; count: number } | { estimateRequest: PrintEstimateNote }
+> {
   const { user } = await requireRole("manager");
   const parsed = intakeSchema.safeParse(input);
   if (!z.uuid().safeParse(projectId).success || !parsed.success) {
@@ -53,7 +55,9 @@ export async function createPrintEstimateFromText(projectId: string, input: z.in
   }
 
   try {
-    const extracted = await extractTextQuoteSuggestions({ bodyText: data.text, projectId, runId: data.requestId, actorUserId: user.id });
+    const extracted = await extractTextQuoteSuggestions({
+      bodyText: data.text, projectId, runId: data.requestId, actorUserId: user.id, includePlanning: true,
+    });
     // Retain every distinct priced tier; never substitute an invoice/payment workflow.
     const seen = new Set<string>();
     const suggestions = extracted.quotes.filter(item => {
@@ -65,7 +69,12 @@ export async function createPrintEstimateFromText(projectId: string, input: z.in
       seen.add(key);
       return true;
     });
-    if (!suggestions.length) return { error: "No priced copy quantities were found. Include quantities and prices, then try again." };
+    if (!suggestions.length) {
+      const plan = extracted.planning;
+      if (!plan?.quantities.length) return { error: "No copy quantities found. Enter quantities such as 1,000 or 2,000 copies, then try again." };
+      if (plan.quantities.length > 12) return { error: "Enter up to 12 copy quantities for one estimate request." };
+      return { estimateRequest: plan };
+    }
     if (suggestions.length > 12) return { error: "This note has more than 12 quote options. Paste up to 12 options at a time." };
     const settings = await getOrCreatePrintSettings(projectId);
     const first = suggestions[0].quote;

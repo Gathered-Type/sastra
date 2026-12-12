@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Loader2, MessageSquareReply } from "lucide-react";
+import { CheckCircle2, FileText, Loader2, MessageSquareReply, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,17 +21,29 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { usePropState } from "@/hooks/use-prop-state";
 import { useSettle } from "@/hooks/use-settle";
 import {
   buildFundingPath,
+  basisForFundingPath,
+  expectedPaymentTriggerLabel,
   PROPOSAL_ANSWER_LABELS,
   type FundingPathRow,
   type ProposalAnswer,
 } from "@/lib/budget/funding-path";
+import { generateMouInvoice } from "@/lib/budget/actions";
+import { requestInvoiceReview } from "@/lib/budget/invoice-review-event";
 import { formatDate } from "@/lib/format";
 import { setProposalAnswer } from "@/lib/proposals/answer-actions";
+import { copiesLabel, type ProposalPrintChoice } from "@/lib/proposals/print-choice";
 import { cn } from "@/lib/utils";
 
 export type FundingPathProposalDTO = {
@@ -49,6 +61,15 @@ export type FundingPathProposalDTO = {
   answeredOn: string | null;
   answerNote: string | null;
   sentAt: string;
+  /** Printing options the proposal offered, smallest quantity first. */
+  choices: ProposalPrintChoice[];
+  /** False when the prices were rebuilt and may differ from what was sent. */
+  choicesAsSent: boolean;
+  /** The printing option the partner chose. */
+  chosen: ProposalPrintChoice | null;
+  /** The option Sastra read in the partner's email, not yet confirmed. */
+  suggested: ProposalPrintChoice | null;
+  suggestedEvidence: string | null;
 };
 
 export type FundingPathPaymentDTO = {
@@ -57,6 +78,8 @@ export type FundingPathPaymentDTO = {
   amount: string;
   paidAt: string | Date | null;
   receiptId: string | null;
+  trigger?: string | null;
+  invoiceStatus?: string | null;
 };
 
 export type FundingPathReceiptDTO = {
@@ -70,7 +93,7 @@ export type FundingPathReceiptDTO = {
   onExpectedPayment: boolean;
 };
 
-type AnswerChoice = "mou" | "no_mou" | "donation" | "declined";
+type AnswerChoice = "mou" | "no_mou" | "invoice_only" | "donation" | "declined";
 type AnswerDraft = {
   proposalId: string;
   answer: AnswerChoice | "";
@@ -79,7 +102,14 @@ type AnswerDraft = {
   note: string;
   schedule: "two" | "one" | "later";
   receiptIds: string[];
+  chosenSourceQuoteId: string | null;
 };
+
+const SCHEDULE_LABELS = {
+  two: (basis: string) => `Two payments: half ${expectedPaymentTriggerLabel("on_signing", basis).toLowerCase()}, half on completion`,
+  one: (basis: string) => `One payment ${expectedPaymentTriggerLabel("on_signing", basis).toLowerCase()}`,
+  later: () => "Add later",
+} as const;
 
 const CHOICES: { value: AnswerChoice; title: string; detail: string }[] = [
   {
@@ -91,6 +121,11 @@ const CHOICES: { value: AnswerChoice; title: string; detail: string }[] = [
     value: "no_mou",
     title: "They agreed without an MoU",
     detail: "You expect a set amount. You can send an invoice.",
+  },
+  {
+    value: "invoice_only",
+    title: "Invoice only",
+    detail: "Send invoices for the agreed amount. No funding MoU is required.",
   },
   {
     value: "donation",
@@ -124,10 +159,17 @@ function answerVariant(answer: ProposalAnswer): "default" | "secondary" | "outli
 
 function nextStepText(
   row: FundingPathRow,
-  currency: string
+  currency: string,
+  proposal: FundingPathProposalDTO
 ): { text: string; tone: "muted" | "warning" | "success" } {
   switch (row.nextStep) {
     case "record_answer":
+      if (proposal.suggested) {
+        return {
+          text: `${proposal.partnerLabel} chose ${copiesLabel(proposal.suggested.quantity)} in an email. Record the answer.`,
+          tone: "warning",
+        };
+      }
       if (row.answer === "accepted") {
         return { text: "Accepted. Record how the partner will fund it.", tone: "muted" };
       }
@@ -144,6 +186,15 @@ function nextStepText(
     case "add_payments":
       return {
         text: "The partner agreed. Add expected payments so the funding gap is correct.",
+        tone: "warning",
+      };
+    case "send_invoice":
+      return {
+        text: row.invoicePayment?.hasInvoice
+          ? "Next: review the invoice and send it."
+          : row.answer === "mou"
+            ? "Next: send the first invoice. Send it when the MoU is signed."
+            : "Next: send the invoice for the first payment.",
         tone: "warning",
       };
     case "open_payments":
@@ -191,6 +242,7 @@ export function FundingPathPanel({
   const [visibleReceipts, setVisibleReceipts] = usePropState(receipts);
   const [draft, setDraft] = useState<AnswerDraft | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [invoicingId, setInvoicingId] = useState<string | null>(null);
 
   const rows = useMemo(
     () =>
@@ -219,28 +271,122 @@ export function FundingPathPanel({
 
   function openDialog(proposal: FundingPathProposalDTO, answer?: AnswerChoice) {
     const current = rowById.get(proposal.id)?.answer;
+    // A choice read from the partner's email is offered first, until a person saves one.
+    const suggested = proposal.suggested
+      ? proposal.choices.find((choice) => choice.sourceQuoteId === proposal.suggested!.sourceQuoteId) ??
+        proposal.choices.find((choice) => choice.quantity === proposal.suggested!.quantity) ??
+        null
+      : null;
+    const chosen =
+      proposal.chosen ?? suggested ?? (proposal.choices.length === 1 ? proposal.choices[0] : null);
     setDraft({
       proposalId: proposal.id,
       answer:
         answer ??
         (current === "mou" ||
         current === "no_mou" ||
+        current === "invoice_only" ||
         current === "donation" ||
         current === "declined"
           ? current
           : ""),
-      agreedAmount: proposal.agreedAmount ?? proposal.totalAmount,
+      // With several printing options the amount follows the option chosen.
+      agreedAmount:
+        proposal.agreedAmount ??
+        (chosen
+          ? (chosen.totalCents / 100).toFixed(2)
+          : proposal.choices.length > 1
+            ? ""
+            : proposal.totalAmount),
       answeredOn: proposal.answeredOn ?? todayIso,
       note: proposal.answerNote ?? "",
       schedule: "two",
       receiptIds: [],
+      chosenSourceQuoteId: chosen?.sourceQuoteId ?? null,
+    });
+  }
+
+  // "Record answer" links elsewhere on Budget open this proposal's form.
+  const openFromLink = useEffectEvent((hash: string) => {
+    const match = /^#record-answer-(.+)$/.exec(hash);
+    const proposal = match
+      ? visibleProposals.find((item) => item.id === match[1])
+      : null;
+    // Only while the answer is still missing, so a reload after saving does
+    // not open the form again.
+    if (!canEdit || !proposal || rowById.get(proposal.id)?.nextStep !== "record_answer") return;
+    openDialog(proposal);
+  });
+  useEffect(() => {
+    // A page opened at a "#record-answer-…" link: open the form once the
+    // Budget tabs have shown this section.
+    const frame = requestAnimationFrame(() => openFromLink(window.location.hash));
+    function onClick(event: MouseEvent) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[href*='#record-answer-']")
+          : null;
+      if (!link) return;
+      const url = new URL(link.href);
+      if (url.pathname === window.location.pathname) openFromLink(url.hash);
+    }
+    function onHashChange() {
+      openFromLink(window.location.hash);
+    }
+    document.addEventListener("click", onClick);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, []);
+
+  /** Create the invoice if needed, then open it in Payments to review and send. */
+  function invoiceNow(payment: NonNullable<FundingPathRow["invoicePayment"]>) {
+    if (invoicingId) return;
+    if (payment.hasInvoice) {
+      requestInvoiceReview(payment.id);
+      return;
+    }
+    setInvoicingId(payment.id);
+    start(async () => {
+      try {
+        const result = await generateMouInvoice(payment.id);
+        if (result.error) throw new Error(result.error);
+        toast.success(`Invoice ${result.invoiceNumber} created. Review it, then send it.`);
+        requestInvoiceReview(payment.id);
+        router.refresh();
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Couldn’t create the invoice. Check your internet and try again."
+        );
+      } finally {
+        setInvoicingId(null);
+      }
     });
   }
 
   function save(value: AnswerDraft, answer: AnswerChoice | "waiting") {
+    const proposal = visibleProposals.find((item) => item.id === value.proposalId);
+    const offersChoice = answer !== "waiting" && answer !== "declined";
+    const choice = offersChoice
+      ? proposal?.choices.find((item) => item.sourceQuoteId === value.chosenSourceQuoteId) ?? null
+      : null;
+    if (
+      basisForFundingPath(answer) &&
+      (proposal?.choices.length ?? 0) > 1 &&
+      !choice
+    ) {
+      toast.error("Choose the printing option the partner chose.");
+      return;
+    }
     const amount = value.agreedAmount.trim() === "" ? null : Number(value.agreedAmount);
     if (
-      (answer === "mou" || answer === "no_mou") &&
+      basisForFundingPath(answer) &&
       !(amount != null && Number.isFinite(amount) && amount > 0)
     ) {
       toast.error("Enter the amount the partner agreed to.");
@@ -254,7 +400,7 @@ export function FundingPathPanel({
     const previousReceipts = visibleReceipts;
     const answered = answer !== "waiting";
     const agreed =
-      answer === "mou" || answer === "no_mou"
+      basisForFundingPath(answer)
         ? amount!.toFixed(2)
         : answer === "donation" && amount
           ? amount.toFixed(2)
@@ -269,6 +415,7 @@ export function FundingPathPanel({
               agreedAmount: agreed,
               answeredOn: answered ? value.answeredOn : null,
               answerNote: value.note.trim() || null,
+              chosen: choice,
             }
           : proposal
       )
@@ -296,6 +443,7 @@ export function FundingPathPanel({
           note: value.note,
           schedule: value.schedule,
           receiptIds: value.receiptIds,
+          chosenSourceQuoteId: choice?.sourceQuoteId ?? null,
         });
         if (result.error) throw new Error(result.error);
         if (result.warning) toast.warning(result.warning);
@@ -315,7 +463,10 @@ export function FundingPathPanel({
     });
   }
 
-  const needsAmount = draft?.answer === "mou" || draft?.answer === "no_mou";
+  const needsAmount = Boolean(basisForFundingPath(draft?.answer));
+  const showChoices =
+    Boolean(draftProposal?.choices.length) &&
+    (needsAmount || draft?.answer === "donation");
 
   return (
     <section
@@ -329,7 +480,7 @@ export function FundingPathPanel({
             Proposals and answers
             <HelpTip title="Partner’s answer">
               After a partner replies, record what they decided: an MoU, an
-              agreement without an MoU, a donation, or a decline. Sastra then
+              agreement without an MoU, invoice only, a donation, or a decline. Sastra then
               shows the next step.
             </HelpTip>
           </h3>
@@ -349,7 +500,7 @@ export function FundingPathPanel({
             const row = rowById.get(proposal.id);
             if (!row) return null;
             const saving = savingId === proposal.id;
-            const step = nextStepText(row, proposal.currency);
+            const step = nextStepText(row, proposal.currency, proposal);
             const declined = row.answer === "declined";
             return (
               <li
@@ -377,6 +528,12 @@ export function FundingPathPanel({
                       ? ` · Answered ${formatDate(proposal.answeredOn)}`
                       : ""}
                   </p>
+                  {proposal.chosen && row.answer !== "waiting" && row.answer !== "declined" ? (
+                    <p className="break-words text-xs font-medium">
+                      Chose {copiesLabel(proposal.chosen.quantity)} ·{" "}
+                      {money(proposal.chosen.totalCents, proposal.currency)}
+                    </p>
+                  ) : null}
                   {proposal.answerNote ? (
                     <p className="break-words text-xs text-muted-foreground">
                       Note: {proposal.answerNote}
@@ -433,8 +590,33 @@ export function FundingPathPanel({
                     )}
                   </p>
                   <div className="flex flex-wrap gap-2 @[52rem]/funding:justify-end">
+                    {canEdit && row.nextStep === "send_invoice" && row.invoicePayment ? (
+                      <Button
+                        size="sm"
+                        disabled={saving || invoicingId !== null}
+                        onClick={() => invoiceNow(row.invoicePayment!)}
+                      >
+                        {invoicingId === row.invoicePayment.id ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : row.invoicePayment.hasInvoice ? (
+                          <Send className="size-3.5" />
+                        ) : (
+                          <FileText className="size-3.5" />
+                        )}
+                        {invoicingId === row.invoicePayment.id
+                          ? "Creating invoice…"
+                          : row.invoicePayment.hasInvoice
+                            ? "Review & send invoice"
+                            : `Create invoice · ${money(row.invoicePayment.amountCents, proposal.currency)}`}
+                      </Button>
+                    ) : null}
                     {canEdit && row.nextStep === "record_answer" ? (
-                      <Button size="sm" disabled={saving} onClick={() => openDialog(proposal)}>
+                      <Button
+                        id={`record-answer-${proposal.id}`}
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => openDialog(proposal)}
+                      >
                         <MessageSquareReply className="size-3.5" />
                         Record answer
                       </Button>
@@ -502,7 +684,11 @@ export function FundingPathPanel({
             <DialogTitle>What did the partner decide?</DialogTitle>
             <DialogDescription>
               {draftProposal
-                ? `Proposal to ${draftProposal.partnerLabel} for ${money(
+                ? `Proposal to ${draftProposal.partnerLabel} ${
+                    draftProposal.choices.length > 1
+                      ? `with ${draftProposal.choices.length} printing options, from`
+                      : "for"
+                  } ${money(
                     Math.round(Number(draftProposal.totalAmount) * 100),
                     draftProposal.currency
                   )}. Saving does not send an email or record money as received.`
@@ -538,6 +724,73 @@ export function FundingPathPanel({
                   </label>
                 ))}
               </RadioGroup>
+
+              {showChoices ? (
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">
+                    Which printing option did {draftProposal.partnerLabel} choose?
+                  </legend>
+                  <RadioGroup
+                    aria-label="Printing option chosen"
+                    name={`${formId}-choice`}
+                    value={draft.chosenSourceQuoteId}
+                    onValueChange={(value) => {
+                      const choice = draftProposal.choices.find(
+                        (item) => item.sourceQuoteId === value
+                      );
+                      if (!choice) return;
+                      setDraft({
+                        ...draft,
+                        chosenSourceQuoteId: choice.sourceQuoteId,
+                        agreedAmount: (choice.totalCents / 100).toFixed(2),
+                      });
+                    }}
+                    className="grid gap-2 sm:grid-cols-3"
+                  >
+                    {draftProposal.choices.map((choice) => (
+                      <label
+                        key={choice.sourceQuoteId}
+                        className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors has-data-checked:border-primary has-data-checked:bg-primary/5 not-has-data-checked:hover:bg-muted/40"
+                      >
+                        <RadioGroupItem value={choice.sourceQuoteId} className="mt-1" />
+                        <span className="min-w-0">
+                          <span className="block font-medium">{copiesLabel(choice.quantity)}</span>
+                          <span className="block tabular-nums">
+                            {money(choice.totalCents, draftProposal.currency)}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">{choice.label}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                  {draftProposal.suggested &&
+                  !draftProposal.chosen &&
+                  draftProposal.choices.find((choice) => choice.sourceQuoteId === draft.chosenSourceQuoteId)
+                    ?.quantity === draftProposal.suggested.quantity ? (
+                    <p className="rounded-lg border border-info/30 bg-info/5 p-3 text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        Chosen in {draftProposal.partnerLabel}’s email.
+                      </span>{" "}
+                      {draftProposal.suggestedEvidence
+                        ? `“${draftProposal.suggestedEvidence}” `
+                        : ""}
+                      Check it before you save.
+                    </p>
+                  ) : null}
+                  {draftProposal.choicesAsSent ? null : (
+                    <p className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
+                      These prices come from the quotation as it is now. The
+                      proposal asked for{" "}
+                      {money(
+                        Math.round(Number(draftProposal.totalAmount) * 100),
+                        draftProposal.currency
+                      )}
+                      , so prices may have changed. Check the sent proposal and
+                      correct the amount if needed.
+                    </p>
+                  )}
+                </fieldset>
+              ) : null}
 
               {draft.answer && draft.answer !== "declined" ? (
                 <div className="grid gap-1.5">
@@ -575,29 +828,33 @@ export function FundingPathPanel({
                   </p>
                 ) : (
                   <div className="grid gap-1.5">
-                    <Label htmlFor={`${formId}-schedule`}>Expected payments</Label>
-                    <select
-                      id={`${formId}-schedule`}
-                      className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+                    <Label id={`${formId}-schedule-label`}>Expected payments</Label>
+                    <Select
                       value={draft.schedule}
-                      onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          schedule: event.target.value as AnswerDraft["schedule"],
-                        })
-                      }
+                      onValueChange={(value: AnswerDraft["schedule"] | null) => {
+                        if (value) setDraft({ ...draft, schedule: value });
+                      }}
                     >
-                      <option value="two">
-                        Two payments: half {draft.answer === "mou" ? "on signing" : "on agreement"}, half on completion
-                      </option>
-                      <option value="one">
-                        One payment {draft.answer === "mou" ? "on signing" : "on agreement"}
-                      </option>
-                      <option value="later">Add later</option>
-                    </select>
+                      <SelectTrigger
+                        className="w-full"
+                        aria-labelledby={`${formId}-schedule-label`}
+                      >
+                        <SelectValue>
+                          {(value: AnswerDraft["schedule"] | null) =>
+                            SCHEDULE_LABELS[value ?? "two"](draft.answer)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(["two", "one", "later"] as const).map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {SCHEDULE_LABELS[value](draft.answer)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <p className="text-xs text-muted-foreground">
-                      Expected payments count as committed funding. You can edit
-                      them in Payments.
+                      Expected payments count as committed funding. Next, you
+                      create the invoice for the first payment.
                     </p>
                   </div>
                 )

@@ -18,6 +18,7 @@ import {
   externalFollowUpEffectiveDueAt,
   listMyExternalFollowUps,
 } from "@/lib/email/follow-ups";
+import { listOpenReplyItemsForOwner, listReplyOwners } from "@/lib/email/reply-items";
 
 export const metadata = { title: "My Work" };
 export const dynamic = "force-dynamic";
@@ -53,6 +54,8 @@ export default async function TasksPage({
     emailTaskSuggestions,
     emailTaskRules,
     externalFollowUps,
+    replyItems,
+    replyOwners,
   ] = await Promise.all([
     getMyWorkTasks(user.id),
     listAssignableUsers(),
@@ -66,6 +69,8 @@ export default async function TasksPage({
     listPendingEmailTaskSuggestionsForUser(user.id),
     listEmailTaskRulesForUser(user.id),
     canManage ? listMyExternalFollowUps(user.id) : Promise.resolve([]),
+    canManage ? listOpenReplyItemsForOwner(user.id) : Promise.resolve([]),
+    canManage ? listReplyOwners() : Promise.resolve([]),
   ]);
 
   const requestedView = typeof query.view === "string" ? query.view : null;
@@ -116,6 +121,8 @@ export default async function TasksPage({
         initialExternalFollowUps={externalFollowUps.filter(
           (item) => externalFollowUpEffectiveDueAt(item).getTime() <= followUpNow
         )}
+        initialReplyItems={replyItems}
+        replyOwners={replyOwners}
       />
     </PageShell>
   );

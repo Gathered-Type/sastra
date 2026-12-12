@@ -70,6 +70,8 @@ import { EmailTaskLearningRules } from "@/components/tasks/email-task-learning-r
 import type { EmailTaskRuleRow } from "@/lib/email/task-rule-queries";
 import type { ExternalFollowUp } from "@/lib/email/follow-ups";
 import { ExternalFollowUpCard } from "@/components/correspondence/external-follow-up-card";
+import { ReplyItemsCard } from "@/components/correspondence/reply-items-card";
+import type { ReplyItemView } from "@/lib/email/reply-items";
 import {
   TaskSearchField,
   TaskSearchResults,
@@ -175,6 +177,8 @@ export function MyWorkHub({
   initialEmailSuggestionId,
   initialEmailTaskRules,
   initialExternalFollowUps,
+  initialReplyItems = [],
+  replyOwners = [],
 }: {
   initialTasks: MyWorkTaskRow[];
   agendaItems: AgendaItem[];
@@ -194,6 +198,8 @@ export function MyWorkHub({
   initialEmailSuggestionId: string | null;
   initialEmailTaskRules: EmailTaskRuleRow[];
   initialExternalFollowUps: ExternalFollowUp[];
+  initialReplyItems?: ReplyItemView[];
+  replyOwners?: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const [view, setView] = useState<MyWorkView>(initialView);
@@ -371,6 +377,24 @@ export function MyWorkHub({
   ).length;
 
   const emailContent = (<>
+      {initialReplyItems.length > 0 ? (
+        <section id="replies-owed" className="scroll-mt-24 space-y-3" aria-labelledby="replies-owed-heading">
+          <div>
+            <h2 id="replies-owed-heading" className="text-sm font-medium">
+              Replies you owe
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Questions and requests from people outside the team that are waiting for your answer.
+            </p>
+          </div>
+          <ReplyItemsCard
+            items={initialReplyItems}
+            managers={replyOwners}
+            currentUserId={currentUserId}
+            context="my-work"
+          />
+        </section>
+      ) : null}
       {initialExternalFollowUps.length > 0 ? (
         <section id="external-follow-ups" className="scroll-mt-24 space-y-3" aria-labelledby="external-follow-ups-heading">
           <div>
@@ -485,7 +509,7 @@ export function MyWorkHub({
         />
       ) : null}
 
-      {!searching ? <MyWorkAttentionSummary counts={badgeCounts} onShowDueTasks={() => {
+      {!searching ? <MyWorkAttentionSummary counts={badgeCounts} emailHref={initialReplyItems.length > 0 ? "#replies-owed" : "#external-follow-ups"} onShowDueTasks={() => {
         changeView("focus");
         setDueOnly(true);
       }} /> : null}
@@ -498,7 +522,7 @@ export function MyWorkHub({
             dueOnly={dueOnly}
             onShowAll={() => setDueOnly(false)}
             emailContent={emailContent}
-            hasEmailContent={initialExternalFollowUps.length > 0 || initialEmailSuggestions.length > 0 || initialEmailTaskRules.some(rule => rule.status === "candidate")}
+            hasEmailContent={initialReplyItems.length > 0 || initialExternalFollowUps.length > 0 || initialEmailSuggestions.length > 0 || initialEmailTaskRules.some(rule => rule.status === "candidate")}
             todayIso={todayIso}
             timeZone={timeZone}
             completedToday={completedToday}

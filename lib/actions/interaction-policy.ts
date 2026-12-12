@@ -141,6 +141,7 @@ const OPTIMISTIC_ACTIONS = new Set([
   "setTaskNextUp", // shared task selection: immediate state with rollback
   "setTaskAssignmentDeferred", // personal Later planning: immediate regrouping with rollback
   "markPrintPaymentWireSent",
+  "markInvoiceSent", // Sent from the person's own email: show Sent at once, restore on failure.
   "undoPrintPaymentWireSent",
   "markPrintPaymentPaid", // reviewed confirmation: update payment/task immediately, roll back on failure
   // Chat message pins: predictable, reversible, and rolled back on failure.

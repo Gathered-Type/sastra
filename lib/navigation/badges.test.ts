@@ -33,7 +33,7 @@ describe("menu badge meaning", () => {
 
   it("explains the work breakdown without duplicating chat or standup counts", () => {
     const counts = { dueTasks: 2, taskSuggestions: 1, followUps: 3, chat: 7, standups: 1, correspondence: 4 };
-    expect(navigationBadgeFor("/tasks", counts)).toEqual({ count: 6, description: "2 tasks due or overdue, 1 task suggestion to review, 3 follow-ups due" });
+    expect(navigationBadgeFor("/tasks", counts)).toEqual({ count: 6, description: "2 tasks due or overdue, 1 task suggestion to review, 3 email replies and follow-ups" });
     expect(navigationBadgeFor("/chat", counts)).toEqual({ count: 7, description: "7 unread messages" });
     expect(navigationBadgeFor("/standups", counts)).toEqual({ count: 1, description: "1 check-in waiting for you" });
     expect(navigationBadgeFor("/correspondence", counts)).toEqual({ count: 4, description: "4 email threads with shared reviews or unassigned follow-ups", href: "/correspondence?bucket=review" });

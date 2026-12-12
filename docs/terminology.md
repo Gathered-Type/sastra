@@ -50,6 +50,7 @@ a component.
 | Author/rights payment tied to sales | **royalty** | cut, share | |
 | Signed funding agreement with a partner | **MoU** | agreement (when it's specifically the MoU) | spell out once: "MoU (a funding agreement)" |
 | Fee the organization keeps from a donation | **organization donation fee** | admin fee, overhead | matches Settings copy |
+| Organization donation fee shown on a partner quote | **Administration Fee** | admin fee, overhead | partner-facing line item |
 | Saved column layout of one kind of donation CSV | **CSV format** | template, mapping, profile | Donations → Import history → Saved CSV formats |
 | Partner support priced by book and sponsored copies | **sponsorship** | book sale | separate from production MoUs |
 | Received book sponsorship money held for later use | **sponsorship funds** | budget funding | has its own received, used, and available balance |
@@ -102,7 +103,10 @@ a component.
 - Project sections appear as direct tabs: **Rights & MOUs**, **Budget**, and **Print**, **Episodes**, or **Videos**.
 - **Suggestions to review**: personal email task suggestions awaiting a decision.
 - **Other assigned work**: remaining tasks in My Work, including upcoming and undated tasks.
-- **Needs review** in Correspondence: shared email reviews and unassigned due follow-ups, counted by thread.
+- **Needs review** in Correspondence: shared email reviews, unassigned due follow-ups, and replies owed with no owner, counted by thread.
+- **Replies owed** (one **reply owed**): a question or request someone outside the team sent that a teammate still needs to answer. Not "commitment", "open ask", or "pending reply". A **follow-up** is the opposite direction: the team is waiting on the outside person.
+- **Left for you**: a teammate gave you a reply owed in their email ("I'll let Jonah answer that"). Not "handed off" or "delegated" in UI copy.
+- **Morning summary**: the assistant's message at the start of the work day listing replies owed, follow-ups due, and tasks due. Not "check-in" (that word means a standup answer) or "digest" (the weekly digest is a separate notification).
 - **Email assistant preferences**: personal controls and approved rules in Profile.
 
 - **From teammates**: undated tasks intentionally assigned by another teammate, including approved assistant requests.

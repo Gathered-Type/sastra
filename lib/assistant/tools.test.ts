@@ -92,3 +92,29 @@ describe("assistant current-project safeguards", () => {
     expect(tool?.riskLevel).toBe("high");
   });
 });
+
+describe("assistant follow-through tools", () => {
+  const names = (role: "member" | "manager", text: string) =>
+    availableTools(role, text).map((tool) => (tool.type === "function" ? tool.function.name : ""));
+
+  it("offers what a reply to the morning summary needs, whatever words are used", () => {
+    expect(names("manager", "what do I still owe?")).toContain("list_my_follow_through");
+    expect(names("manager", "draft the reply to Mara")).toEqual(
+      expect.arrayContaining(["list_my_follow_through", "get_email_thread", "draft_email"])
+    );
+    expect(names("manager", "snooze that for 3 days")).toContain("snooze_reply");
+    expect(names("manager", "mark it done")).toContain("mark_reply_done");
+    expect(names("manager", "stop my morning summary")).toContain("set_morning_summary");
+  });
+
+  it("keeps settling replies review-first and manager-only", () => {
+    for (const name of ["mark_reply_done", "snooze_reply"]) {
+      expect(isWriteTool(name)).toBe(true);
+      expect(isToolAllowed("member", name)).toBe(false);
+      expect(isToolAllowed("manager", name)).toBe(true);
+    }
+    expect(names("member", "snooze that, mark it done")).not.toContain("snooze_reply");
+    expect(isWriteTool("set_morning_summary")).toBe(true);
+    expect(isToolAllowed("member", "set_morning_summary")).toBe(true);
+  });
+});

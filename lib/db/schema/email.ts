@@ -13,6 +13,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type {
+  ReplyItemKind,
+  ReplyItemResolution,
+  ReplyItemStatus,
+  ReplyOwnerReason,
+} from "@/lib/email/reply-tracking-policy";
 import { user } from "./auth";
 import { fileAttachments, files } from "./files";
 import { projects } from "./projects";
@@ -332,12 +338,17 @@ export const emailMessages = pgTable(
     // kept so attachments can be repaired without re-fetching over IMAP.
     // Null for messages captured before raw retention.
     rawObjectKey: text("raw_object_key"),
+    // When "replies you owe" finished reading this message (null = not yet).
+    // Attempts cap retries so a failing model call cannot loop forever.
+    replyReviewedAt: timestamp("reply_reviewed_at"),
+    replyReviewAttempts: integer("reply_review_attempts").notNull().default(0),
     sentAt: timestamp("sent_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [
     index("email_messages_thread_idx").on(t.threadId, t.sentAt),
     index("email_messages_attributed_idx").on(t.attributedUserId),
+    index("email_messages_reply_review_idx").on(t.replyReviewedAt, t.sentAt),
   ]
 );
 
@@ -424,6 +435,77 @@ export const emailFollowUps = pgTable(
     uniqueIndex("email_follow_ups_thread_uq").on(t.threadId),
     index("email_follow_ups_due_idx").on(t.resolvedAt, t.dueAt),
     index("email_follow_ups_owner_idx").on(t.ownerUserId, t.resolvedAt, t.dueAt),
+  ]
+);
+
+/**
+ * A reply the team owes someone outside it: a question or request found in an
+ * outside sender's email, or a hand-off one teammate gave another. AI finds
+ * and settles items, but every item keeps the sender's exact words as
+ * evidence and can be finished, snoozed, reassigned, or dismissed by a person.
+ * Items stay separate from tasks: owing a reply is correspondence work, and a
+ * later teammate reply usually settles it automatically.
+ */
+export const emailReplyItems = pgTable(
+  "email_reply_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id")
+      .notNull()
+      .references(() => emailThreads.id, { onDelete: "cascade" }),
+    sourceMessageId: uuid("source_message_id")
+      .notNull()
+      .references(() => emailMessages.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ReplyItemKind>().notNull(),
+    summary: text("summary").notNull(),
+    evidence: text("evidence").notNull(),
+    // The outside person the reply is owed to (lower-case address).
+    counterpartyEmail: text("counterparty_email"),
+    ownerUserId: text("owner_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    ownerReason: text("owner_reason").$type<ReplyOwnerReason>(),
+    handedOffByUserId: text("handed_off_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    handedOffAt: timestamp("handed_off_at"),
+    handoffNote: text("handoff_note"),
+    // The sender said it can wait ("when you are able"): listed, never nagged.
+    canWait: boolean("can_wait").notNull().default(false),
+    confidence: real("confidence").notNull().default(1),
+    candidateKey: text("candidate_key").notNull(),
+    status: text("status").$type<ReplyItemStatus>().notNull().default("open"),
+    resolution: text("resolution").$type<ReplyItemResolution>(),
+    resolvedByMessageId: uuid("resolved_by_message_id").references(
+      () => emailMessages.id,
+      { onDelete: "set null" }
+    ),
+    resolvedByUserId: text("resolved_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    resolutionNote: text("resolution_note"),
+    resolvedAt: timestamp("resolved_at"),
+    // When the outside person last asked (moves forward when they ask again).
+    lastAskedAt: timestamp("last_asked_at").notNull(),
+    // When the owner is reminded; null for items that can wait.
+    dueAt: timestamp("due_at"),
+    snoozedUntil: timestamp("snoozed_until"),
+    notifiedAt: timestamp("notified_at"),
+    // When the ask was confirmed to be for the team, not another person on
+    // the email. Null for asks found before that check existed.
+    addresseeCheckedAt: timestamp("addressee_checked_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("email_reply_items_message_key_uq").on(
+      t.sourceMessageId,
+      t.candidateKey
+    ),
+    index("email_reply_items_owner_idx").on(t.ownerUserId, t.status, t.dueAt),
+    index("email_reply_items_thread_idx").on(t.threadId, t.status),
+    index("email_reply_items_counterparty_idx").on(t.counterpartyEmail, t.status),
+    index("email_reply_items_due_idx").on(t.status, t.notifiedAt, t.dueAt),
   ]
 );
 

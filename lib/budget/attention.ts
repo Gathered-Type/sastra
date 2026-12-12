@@ -9,6 +9,7 @@ export type BudgetAttentionItem = {
     | "setup"
     | "proposal-answers"
     | "expected-payments"
+    | "invoice"
     | "funding-review";
   severity: BudgetAttentionSeverity;
   label: string;
@@ -49,6 +50,12 @@ export function buildBudgetAttentionSummary(input: {
   agreedWithoutPaymentsCount?: number;
   /** Unconfirmed amounts, unlinked receipts, or outgoing fees in the schedule. */
   fundingReviewCount?: number;
+  /** The one waiting proposal, so the link can open its answer form. */
+  waitingProposalId?: string | null;
+  /** What the partner chose in an email, for example "Mara chose 2,000 copies in an email". */
+  waitingChoice?: string | null;
+  /** Expected payments due now whose invoice has not been sent. */
+  invoiceDue?: { paymentId: string; amountCents: number; partnerLabel: string }[];
 }): BudgetAttentionSummary {
   const items: BudgetAttentionItem[] = [];
 
@@ -104,15 +111,36 @@ export function buildBudgetAttentionSummary(input: {
     });
   }
 
+  const invoiceDue = input.invoiceDue ?? [];
+  if (invoiceDue.length > 0) {
+    const [first] = invoiceDue;
+    items.push({
+      id: "invoice",
+      severity: "warning",
+      label: invoiceDue.length === 1 ? "Ready to invoice" : `${invoiceDue.length} invoices ready to send`,
+      value:
+        invoiceDue.length === 1
+          ? `${first.partnerLabel} · ${formatBudgetMoney(first.amountCents, input.currency)}`
+          : "Create and send the invoices in Payments",
+      href: `#mou-payment-${first.paymentId}`,
+    });
+  }
+
   if ((input.proposalsWaitingCount ?? 0) > 0) {
     const count = input.proposalsWaitingCount ?? 0;
     const days = input.oldestProposalWaitingDays ?? 0;
+    const sent = days > 0 ? `Sent ${days} day${days === 1 ? "" : "s"} ago` : "Sent today";
     items.push({
       id: "proposal-answers",
       severity: "info",
       label: `${count} proposal${count === 1 ? "" : "s"} waiting for an answer`,
-      value: days > 0 ? `Oldest sent ${days} day${days === 1 ? "" : "s"} ago` : "Sent today",
-      href: "#partner-proposals",
+      value: input.waitingChoice
+        ? `${input.waitingChoice}. Record the answer.`
+        : input.waitingProposalId
+          ? `${sent}. Record the answer when the partner replies.`
+          : `Oldest ${sent.toLowerCase()}`,
+      // One waiting proposal: the link opens its answer form directly.
+      href: input.waitingProposalId ? `#record-answer-${input.waitingProposalId}` : "#funding-path",
     });
   }
 
@@ -136,9 +164,11 @@ export function buildBudgetAttentionSummary(input: {
     });
   }
 
+  // A waiting answer is something to do; remaining funding is only a fact.
   const next =
     items.find((item) => item.severity === "critical") ??
     items.find((item) => item.severity === "warning") ??
+    items.find((item) => item.id === "proposal-answers") ??
     items[0];
 
   return {

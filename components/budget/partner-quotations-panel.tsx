@@ -23,6 +23,7 @@ import { FileLink } from "@/components/files/file-link";
 import { BudgetApprovalPanel } from "./budget-approval-panel";
 import {
   partnerBaseItems,
+  type PartnerFeeSchedule,
   type PartnerPrintOption,
 } from "@/lib/budget/print-options";
 import { ProposalPanel, type ProposalDTO } from "./proposal-panel";
@@ -71,6 +72,7 @@ export function PartnerQuotationsPanel({
   sourceFingerprint,
   partners,
   printOptions: suppliedPrintOptions,
+  fee,
   approvalStates,
   approvalContext,
   proposals,
@@ -92,6 +94,7 @@ export function PartnerQuotationsPanel({
   sourceFingerprint: string;
   partners: PartnerOption[];
   printOptions: PartnerPrintOption[];
+  fee?: PartnerFeeSchedule | null;
   approvalStates: Record<
     string,
     Pick<
@@ -248,7 +251,7 @@ export function PartnerQuotationsPanel({
   const draftTotal = quotationTotalCents({
     lines: draftLines,
     printOptions: draftPrintOptions,
-  });
+  }, fee);
   const amountErrors = new Map<string, string>();
   const excessLimits = new Map<string, number>();
   let hasUnavailableCosts = false;
@@ -494,6 +497,7 @@ export function PartnerQuotationsPanel({
           {printOptions.length
             ? "Totals start at the lowest included printing option. Quantities are alternatives; the partner chooses one."
             : "These totals use visible itemized costs. Per-copy prices stay in the project quotation."}
+          {fee ? " Each quotation total includes its share of the Administration Fee." : ""}
         </p>
         {quotes.length ? (
           <p className="w-full text-sm text-muted-foreground">
@@ -554,7 +558,7 @@ export function PartnerQuotationsPanel({
                     {new Intl.NumberFormat(undefined, {
                       style: "currency",
                       currency: quote.currency,
-                    }).format(quotationTotalCents(quote) / 100)}
+                    }).format(quotationTotalCents(quote, fee) / 100)}
                   </span>
                   <Badge variant="outline">
                     {pending
@@ -694,7 +698,7 @@ export function PartnerQuotationsPanel({
                     projectSlug={projectSlug}
                     printRunId={printRunId}
                     partnerQuoteMode="itemized"
-                    partnerQuoteTotal={quotationTotalCents(quote) / 100}
+                    partnerQuoteTotal={quotationTotalCents(quote, fee) / 100}
                     hasPrintOptions={Boolean(quote.printOptions?.length)}
                     currency={quote.currency}
                     canEdit={!stale && Boolean(quote.partnerName.trim())}

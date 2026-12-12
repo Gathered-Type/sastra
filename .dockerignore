@@ -25,3 +25,7 @@ README.md
 
 # Local package cache is not source or runtime data.
 .pnpm-store/
+
+# Private local trial state and logs
+/.gt-local/
+deploy/compose/.env

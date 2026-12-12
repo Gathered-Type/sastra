@@ -39,6 +39,9 @@ const DEFAULTS: Record<string, string> = {
   email_project_signal: "openai/gpt-5.4-mini",
   email_task_signal: "openai/gpt-5.4-mini",
   email_follow_up_summary: "openai/gpt-5.4-mini",
+  // Finds questions an outside sender asked and settles them when a teammate
+  // replies. Narrow structured reads behind a Jev pre-screen.
+  email_reply_tracking: "openai/gpt-5.4-mini",
   // Narrow, heuristic-gated PDF pass for signed rights documents and receipts.
   // This runs only for project-linked candidate attachments and remains review-only.
   email_rights_document: "openai/gpt-5.4-mini",

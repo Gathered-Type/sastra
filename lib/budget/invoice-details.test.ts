@@ -75,3 +75,16 @@ it("bills the organization whose agreement import set up the payments, not a dif
  expect(result.recipientName).toBe("Funding organization");
  expect(result.contactEmail).toBe("contact@example.org");
 });
+it.each(["no_mou", "invoice_only"])("bills the proposal partner and names the chosen option for %s", async (fundingBasis) => {
+ rows.set("proposal_submissions", [{ partnerId: "quill", partnerName: "Quill Foundation", recipientName: "Mara Quill", recipientEmail: "mara@quill.example", partnerQuotationId: null }]);
+ rows.set("partners", [{ name: "Quill Foundation", billingAddress: "12 Harbor Road" }]);
+ const result = await getMouInvoiceDetails({ projectId: "project", sharedMouGroupId: null, trigger: "on_signing", proposalId: "proposal", fundingBasis, publicDescription: "Project funding (printing of 2,000 copies)" });
+ expect(result).toMatchObject({ recipientName: "Quill Foundation", billingAddress: "12 Harbor Road", proposalContactEmail: "mara@quill.example" });
+ // No MoU backs this payment, so the invoice does not mention one.
+ expect(result.description).toBe("Project funding (printing of 2,000 copies).\n\nCovered work:\n- Internal title");
+});
+
+it("does not add an MoU or signing condition to a manually entered invoice-only payment", async () => {
+ const result = await getMouInvoiceDetails({ projectId: "project", sharedMouGroupId: null, trigger: "on_signing", fundingBasis: "invoice_only" });
+ expect(result.description).toBe("Project funding.\n\nCovered work:\n- Internal title");
+});

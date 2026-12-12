@@ -34,6 +34,7 @@ import type { BudgetStatus } from "@/lib/assistant/budget-math";
 import type { MemoryFact } from "@/lib/assistant/memory";
 import { MemoryManager } from "@/components/assistant/memory-manager";
 import { AssistantMessageContent } from "@/components/assistant/assistant-message-content";
+import { AssistantMorningSummaryContent } from "@/components/assistant/assistant-morning-summary";
 import { offerToLearnTerms } from "@/components/tasks/learn-terms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,7 @@ import { ConversationJump } from "@/components/chat/conversation-jump";
 import { useConversationViewport } from "@/hooks/use-conversation-viewport";
 import { useConversationScroll } from "@/hooks/use-conversation-scroll";
 import { sendOnConversationKey } from "@/lib/chat/composer-key";
+import { conversationDay } from "@/lib/chat/conversation";
 import { usePropState } from "@/hooks/use-prop-state";
 
 // Generic prompts work for every organization.
@@ -58,6 +60,7 @@ const EXAMPLES = [
 
 export function AssistantWorkspace({
   userName,
+  timeZone,
   messages,
   pending,
   budget,
@@ -72,6 +75,7 @@ export function AssistantWorkspace({
   onClose,
 }: {
   userName: string;
+  timeZone: string;
   messages: AssistantThreadMessage[];
   pending: PendingActionView[];
   budget: BudgetStatus;
@@ -261,6 +265,7 @@ export function AssistantWorkspace({
         content: text,
         createdAt: new Date().toISOString(),
         feedback: null,
+        morningSummary: null,
       },
     ]);
     startBusy(async () => {
@@ -415,19 +420,26 @@ export function AssistantWorkspace({
   );
 
   // Keep writing independent of the transcript, including response feedback.
-  const messageRows = useMemo(() => (
-    visibleMessages.map((m) => (
-      <div
-        key={m.id}
-        className={cn(
-          "flex",
-          m.role === "user" ? "justify-end" : "justify-start"
-        )}
-      >
+  const messageRows = useMemo(() => {
+    const dateFormatter = new Intl.DateTimeFormat("en", { timeZone, dateStyle: "full" });
+    const timeFormatter = new Intl.DateTimeFormat("en", { timeZone, timeStyle: "short" });
+
+    return visibleMessages.map((m, index) => (
+      <div key={m.id} className="space-y-3">
+        {(index === 0 ||
+          conversationDay(m.createdAt, timeZone) !== conversationDay(visibleMessages[index - 1].createdAt, timeZone)) ? (
+          <div className="flex items-center gap-3 py-1">
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+            <time dateTime={m.createdAt} className="text-center text-xs font-medium text-foreground">
+              {dateFormatter.format(new Date(m.createdAt))}
+            </time>
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+          </div>
+        ) : null}
         <div
           className={cn(
-            "flex min-w-0 max-w-[92%] flex-col gap-1 lg:max-w-[85%]",
-            m.role === "user" ? "items-end" : "items-start"
+            "flex w-fit min-w-0 max-w-[92%] flex-col gap-1 lg:max-w-[85%]",
+            m.role === "user" ? "ml-auto items-end" : "items-start"
           )}
         >
           <div
@@ -438,12 +450,17 @@ export function AssistantWorkspace({
                 : "rounded-bl-sm bg-muted text-foreground"
             )}
           >
-            {m.role === "assistant" ? (
+            {m.role === "assistant" && m.morningSummary ? (
+              <AssistantMorningSummaryContent content={m.content} items={m.morningSummary.items} />
+            ) : m.role === "assistant" ? (
               <AssistantMessageContent content={m.content} />
             ) : (
               m.content
             )}
           </div>
+          <time dateTime={m.createdAt} className="px-1 text-xs tabular-nums text-muted-foreground">
+            {timeFormatter.format(new Date(m.createdAt))}
+          </time>
           {m.role === "assistant" ? (
             <div className="w-full space-y-1">
               <div className="flex items-center gap-0.5 px-1">
@@ -502,8 +519,8 @@ export function AssistantWorkspace({
           ) : null}
         </div>
       </div>
-    ))
-  ), [visibleMessages, busy, feedbackId, feedbackComment, saveFeedback]);
+    ));
+  }, [visibleMessages, timeZone, busy, feedbackId, feedbackComment, saveFeedback]);
 
   const content = (
     <div ref={viewportRef} data-mobile-conversation={variant === "page" ? "" : undefined}

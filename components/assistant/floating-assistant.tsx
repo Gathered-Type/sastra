@@ -239,6 +239,7 @@ export function FloatingAssistant({
               <AssistantWorkspace
                 variant="embedded"
                 userName={userName}
+                timeZone={snapshot.timeZone}
                 messages={snapshot.messages}
                 pending={snapshot.pending}
                 budget={snapshot.budget}

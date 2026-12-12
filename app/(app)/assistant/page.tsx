@@ -19,6 +19,7 @@ export default async function AssistantPage() {
   return (
     <AssistantWorkspace
       userName={user.name}
+      timeZone={user.timezone ?? "UTC"}
       messages={messages}
       pending={pending}
       budget={budget}

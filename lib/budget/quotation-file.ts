@@ -1,8 +1,9 @@
 import "server-only";
 
 import { getBudgetData } from "@/lib/budget/queries";
+import { lineAmount } from "./compute";
 import { getPartnerQuotationContext } from "./partner-quotation-context";
-import { partnerBaseItems } from "./print-options";
+import { partnerBaseItems, partnerFeeSchedule } from "./print-options";
 import {
   buildQuotationWorkbook,
   type QuotationBranding,
@@ -64,8 +65,7 @@ export async function buildQuotationBuffer(
 
 /**
  * Build a partner-safe itemized workbook. Only explicitly visible public
- * labels/rates are included; internal labels, notes, spend, and deductions do
- * not cross this boundary.
+ * lines and any opted-in fee disclosure are included.
  */
 export async function buildPartnerQuotationBuffer(
   projectId: string,
@@ -91,9 +91,7 @@ export async function buildPartnerQuotationBuffer(
         ...item,
         label: item.partnerLabel?.trim() || item.label,
         unitPrice,
-        amount: (
-          (Number(item.quantity) || 0) * (Number(unitPrice) || 0)
-        ).toFixed(2),
+        amount: lineAmount(item.quantity, unitPrice),
         notes: null,
         amountSecured: "0",
         amountSpent: "0",
@@ -114,7 +112,8 @@ export async function buildPartnerQuotationBuffer(
     projectTitle,
     branding,
     projectKind,
-    presentation.printOptions
+    presentation.printOptions,
+    partnerFeeSchedule(items, presentation),
   );
   const written = await wb.xlsx.writeBuffer();
   return Buffer.from(written as ArrayBuffer);
@@ -122,8 +121,8 @@ export async function buildPartnerQuotationBuffer(
 
 /** Export one partner's share only, using the same saved context as proposal sending. */
 export async function buildAllocatedQuotationBuffer(projectId: string, projectTitle: string, quotationId: string, runId?: string, projectKind?: string | null): Promise<Buffer> {
-  const { settings, items, printOptions } = await getPartnerQuotationContext(projectId, runId, quotationId);
+  const { settings, items, printOptions, fee } = await getPartnerQuotationContext(projectId, runId, quotationId);
   const branding = await loadBranding();
-  const workbook = buildQuotationWorkbook(settings, items, projectTitle, branding, projectKind, printOptions);
+  const workbook = buildQuotationWorkbook(settings, items, projectTitle, branding, projectKind, printOptions, fee);
   return Buffer.from(await workbook.xlsx.writeBuffer() as ArrayBuffer);
 }

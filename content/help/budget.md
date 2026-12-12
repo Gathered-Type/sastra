@@ -2,9 +2,9 @@
 title: "Budget & quotation"
 category: "Publishing"
 roles: [member, manager, admin]
-keywords: [invoice filename, organization filename, download filename, link received funding, match recorded donation, payment actions menu, more payment actions, edit expected payment, invoice due date, invoice date, edit invoice description, unsent invoice, save and refresh invoice, refresh invoice, saved partner address, document colors, invoice colors, percentage payment, calculate installment, installment total, remaining installment, save and generate invoice, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, budget steps, guided setup, guided budget setup, set up the budget, start a proposal, guided proposal, what to do next budget, hide steps, show steps, partner answer, record answer, proposals and answers, what did the partner decide, waiting for answer, expected payment, expected payments, agreed without mou, no mou, promised donation, donation answer, partner declined, link to proposal, link received money, track mou signing, partner needed, unassigned proposal, proposal approval, printing proposal, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, multiple partners, split project funding, partner quotations, partner shares, partners and proposals, printing per copy export, project costs before printing, add all print quantities, print quantity fee coverage, printing options, print quantity alternatives, partner printing price, quantity tiers, shared costs subtotal, same specs as, reuse book specs, print estimate size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, proposal budget builder, shipping estimate, handling fee, freight, packed volume, CBM, cubic meter, working estimate, proposed book, available now, funding overview, promised funding, grants, net funding, continue to partner email, share quote, email quote to partner, download quote, blank download window, save partner quote, quote save after update, apply fee coverage, one fee coverage button, undo fee coverage, undo funding target, restore partner rates, partner visibility, optimistic partner quote, uncheck budget line, selected budget lines, audiobook invoice, partial invoice, invoice budget lines, assistant invoice, add budget line, publishing, content tabs, budget tabs, retained drafts, quotation tab, approvals tab, cash flow tab, payments tab, notes tab, committed funding, funding gap, budget, quotation, quote, internal costs, partner quote, partner safe, assistant project blueprint, create project with budget, conversational project setup, price per copy, per copy invoice, organization donation fee, organization fee, admin fee, donation deduction, fee coverage, funding target, expected net, actual net, available funding, budget attention, next action, section navigation, budget in four steps, what do i do next, walk me through the budget, budget steps, getting started with budget, reprint budget, accepted print quote, add print cost, custom reprint cost, edit budget line, optimistic budget line, unit price, word count, typesetting, funding assigned, raised, to raise, spent, funding, royalties, excel, pdf, export, reconciliation, cashflow, donation mou match, apply donation to mou, shared mou, allocated funding, shared receipt, funding partner, sponsor, funding contact, proposal, funding proposal subject, proposal sign-off, mou proposal, send proposal, proposal history, email attachment, attachment preview, preview quotation, proposed completion date, completion date, suggest a date, completion planner, planning capacity, projects at once, project duration, timeline, deadline, budget approval, approver, approve, request changes, unanimous approval, stale approval, override approval, super admin override, approve without approver, approval reset after description change, logo, branding, accent color, partners directory, saved partner, paid invoice, upload invoice, past invoice, invoice received, immutable invoice, void invoice, replacement invoice, split payment, edit payment schedule, change mou payment, payment date, invoice owner, royalty payment task, mark royalty paid, link payment, amount difference, overpayment, different amount, no funding partner, save as funding partner, add partner to invoice, invoice bill to empty, invoice email recipient missing]
+keywords: [invoice filename, organization filename, download filename, link received funding, match recorded donation, payment actions menu, more payment actions, edit expected payment, invoice due date, invoice date, edit invoice description, unsent invoice, save and refresh invoice, refresh invoice, saved partner address, document colors, invoice colors, percentage payment, calculate installment, installment total, remaining installment, save and generate invoice, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, planning note, unpriced quantities, copy counts, budget steps, guided setup, guided budget setup, set up the budget, start a proposal, guided proposal, what to do next budget, hide steps, show steps, partner answer, record answer, proposals and answers, what did the partner decide, waiting for answer, expected payment, expected payments, agreed without mou, no mou, invoice only, promised donation, donation answer, partner declined, link to proposal, link received money, track mou signing, partner needed, unassigned proposal, proposal approval, printing proposal, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, multiple partners, split project funding, partner quotations, partner shares, partners and proposals, printing per copy export, project costs before printing, shared project costs subtotal, project total, quote summary, add all print quantities, print quantity fee coverage, printing options, print quantity alternatives, partner printing price, quantity tiers, shared costs subtotal, same specs as, reuse book specs, print estimate size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, proposal budget builder, shipping estimate, handling fee, freight, packed volume, CBM, cubic meter, working estimate, proposed book, available now, funding overview, promised funding, grants, net funding, continue to partner email, share quote, email quote to partner, download quote, blank download window, save partner quote, quote save after update, apply fee coverage, one fee coverage button, undo fee coverage, undo funding target, restore partner rates, partner visibility, optimistic partner quote, uncheck budget line, selected budget lines, audiobook invoice, partial invoice, invoice budget lines, assistant invoice, add budget line, publishing, content tabs, budget tabs, retained drafts, quotation tab, approvals tab, cash flow tab, payments tab, notes tab, committed funding, funding gap, budget, quotation, quote, internal costs, partner quote, partner safe, assistant project blueprint, create project with budget, conversational project setup, price per copy, per copy invoice, organization donation fee, organization fee, administration fee, admin fee, donation deduction, fee coverage, funding target, expected net, actual net, available funding, budget attention, next action, section navigation, budget in four steps, what do i do next, walk me through the budget, budget steps, getting started with budget, reprint budget, accepted print quote, add print cost, custom reprint cost, edit budget line, optimistic budget line, unit price, word count, typesetting, funding assigned, raised, to raise, spent, funding, royalties, excel, pdf, export, reconciliation, cashflow, donation mou match, apply donation to mou, shared mou, allocated funding, shared receipt, funding partner, sponsor, funding contact, proposal, funding proposal subject, proposal sign-off, mou proposal, send proposal, proposal history, email attachment, attachment preview, preview quotation, proposed completion date, completion date, suggest a date, completion planner, planning capacity, projects at once, project duration, timeline, deadline, budget approval, approver, approve, request changes, unanimous approval, stale approval, override approval, super admin override, approve without approver, approval reset after description change, logo, branding, accent color, partners directory, saved partner, paid invoice, upload invoice, past invoice, invoice received, immutable invoice, void invoice, replacement invoice, split payment, edit payment schedule, change mou payment, payment date, invoice owner, royalty payment task, mark royalty paid, link payment, amount difference, overpayment, different amount, no funding partner, save as funding partner, add partner to invoice, invoice bill to empty, invoice email recipient missing]
 order: 60
-summary: "Paste or reuse printing prices with AI for review before building a partner proposal. Plan funding needs, send partner proposals, record each partner’s answer (MoU, no MoU, donation, or declined), and track expected payments, funding, and spend."
+summary: "Paste or reuse printing prices with AI for review before building a partner proposal. Choose whether to show the Administration Fee on partner quotes. Plan funding needs, send partner proposals, record each partner’s answer (MoU, no MoU, invoice only, donation, or declined), and track expected payments, funding, and spend."
 ---
 
 Open the project’s **Budget** tab. The current scope's quotation, committed funding,
@@ -22,8 +22,7 @@ the read-only all-history view has no Approvals tab.
 
 The Budget separates the real **Project costs** from the **Partner quote** a
 donor or funding partner sees and pays. Managers can present selected itemized
-costs or one price per copy. Internal labels, notes, spending, and the
-organization donation fee are never included in a partner-facing file.
+costs or one price per copy. Internal labels, notes, and spending stay private.
 
 At the top, **Budget attention** lists the current exceptions first: approval
 changes or pending decisions, funding still remaining, overdue receivables, and
@@ -111,20 +110,22 @@ a printer quote, changes the selected budget estimate, or creates a payment.
 Saved options retain the reviewed quantity and printer cost when the source
 quote changes later; remove and add an option again to use a revised quote.
 
-When a quote includes shared costs, the partner spreadsheet and proposal attachment
-show them under **Itemized costs**, with a **Project costs before printing** subtotal.
-For a printing-only quote, the spreadsheet goes straight to the quantity options.
-Each row shows **Copies**, **Per copy**, **Printing price** (or **Option price** when
-shipping is included per quantity), and **Project price**. The per-copy price is
-the option’s price divided by copies, rounded for display. The project price is
-that quantity’s price plus any shared costs. Choose one quantity. The project
-title appears once, with any distinct work description beneath it. Internal
-printer costs, printer identity, source emails, and the organization fee stay out
-of the partner file.
+When a quote includes shared costs, Excel and the proposal attachment show them
+under **Itemized costs** with a **Shared project costs subtotal**. A printing-only
+quote starts with the printing details. **Per copy** is the print option amount
+divided by its quantity, rounded for display. Below those details, **Quote summary**
+shows any project-wide **Administration Fee** and the highlighted **Project total**.
+Each print option gets its own total, including shared costs and any fee for that
+option. Choose one option. The project title appears
+once with any distinct work description beneath it. The partner file omits
+internal printer costs, printer identity, source emails, and internal fee details.
+
 The budget summary shows **Partner quotation from**: the lowest project price
 among the options. Approval and proposal history records that need one amount
 also use this minimum; approval covers the complete set of saved options.
-Agree the quantity with the partner before setting the payment schedule.
+When the partner chooses a quantity, record it with their answer (see **Record
+the partner’s answer**). The summary then shows that quantity, for example
+**Partner quotation (2,000 copies)**, and uses its price for the funding gap.
 For **One price per copy**, the existing single-quantity PDF is used; the
 printing options are retained but inactive until you return to itemized costs.
 
@@ -276,7 +277,7 @@ contribution. Review the partner name, email, billing address, amount, and payme
 date, then confirm **Create invoice**. You can use another partner for this
 invoice without changing the project's main partner. This creates a separate
 scheduled payment and an invoice PDF. It does not record funding received or
-email anyone. Use **Email invoice** on the payment to review the message, CC
+email anyone. Use **Review & send** on the payment to review the message, CC
 list, and attachment, then confirm the send separately.
 
 Existing project funding is not subtracted automatically: it may cover different
@@ -381,11 +382,20 @@ cost first. Below the internal cost table, Sastra shows **Project costs**, the
 system-calculated **Organization fee coverage**, and the **Minimum funding
 target**. Sastra calculates the coverage from the gross donation so the full project
 cost remains after the organization fee.
-It is internal only, cannot be edited as an expense, and is never shown as a
-fee line to the partner.
+This funding estimate is for internal planning.
 
-For an itemized partner quote, mark **adjust** on the public lines that should
-absorb the funding difference. Then choose **Apply …% fee coverage** in the
+To show the fee to a partner, select **Show Administration Fee** in **Partner
+quote**, then choose **Save partner quote**. The checkbox starts off for each
+budget scope. Selecting it adds an **Administration Fee** line to the quote and
+updates the total and coverage immediately. Sastra adds only the fee coverage
+still needed. If the current rates already cover the fee, the line shows zero
+additional charge. Each printing quantity has its own fee line. A per-copy
+quote shows the base price and fee separately. The saved quote and proposal
+attachment use the updated total. If you use partner shares, review and save
+each affected share after changing the quote setting.
+
+With **Show Administration Fee** off, mark **adjust** on the itemized lines
+that should absorb the funding difference. Then choose **Apply …% fee coverage** in the
 coverage box under the quote. There is one button for the whole quote: it sets
 the rates of the marked lines, prices every printing quantity, and saves. Sastra
 uses every internal cost, including hidden shipping or handling, when it
@@ -461,15 +471,15 @@ project**, each reprint, and **All history**. Main and reprint finances remain
 separate. All history is an aggregate, read-only audit view.
 
 **Expected payments** lists money a partner promised for a set amount. The
-promise can come from an MoU or from an agreement without an MoU. Each payment
-shows **MoU** or **No MoU** when this is recorded, and the partner’s name when
-it came from a proposal. The first payment is due **On signing** for an MoU and
-**On agreement** without one. Older payments show neither label until you edit
-them.
+promise can come from an MoU, an agreement without an MoU, or invoices only.
+Each payment shows **MoU**, **No MoU**, or **Invoice only** when this is recorded,
+and the partner’s name when it came from a proposal. The first payment is due
+**On signing** for an MoU, **On agreement** without one, or **On invoice** for
+Invoice only. Older payments show no label until you edit them.
 
-Choose **Add expected payment** to add one by hand. Set **Agreement** to MoU
-or No MoU. When the project has sent proposals, **Proposal** links the payment
-to the partner’s proposal.
+Choose **Add expected payment** to add one by hand. Set **Agreement** to MoU,
+No MoU, or Invoice only. When the project has sent proposals, **Proposal** links
+the payment to the partner’s proposal.
 
 The main Budget starts with **Funding summary**, using the same figures as
 Project overview and Rights & MOUs. It separates promised funding, gross money
@@ -684,6 +694,11 @@ A proposal does not always become an MoU. In **Partners & proposals**, the
 partner, the amount **Asked**, the partner’s answer, the amount **Promised**,
 and the amount **Received**. Each row names the next step.
 
+Sending a proposal posts a status update on the project overview so the team
+can see it went out. When the partner replies by email, Sastra suggests a
+project update that summarizes their reply, and lists any questions they asked
+under **Replies owed** on the email.
+
 When the partner replies, choose **Record answer** and pick one:
 
 - **They will sign an MoU.** Enter the agreed amount. Sastra can add the
@@ -693,17 +708,51 @@ When the partner replies, choose **Record answer** and pick one:
   conversation. Enter the agreed amount. Sastra can add the expected payments:
   half on agreement and half on completion, or one payment. You can still send
   an invoice for each payment.
+- **Invoice only.** The partner funds the agreed amount through invoices, without
+  a funding MoU. Enter the amount. The default is half on invoice and half on
+  completion; you can choose one payment or add payments later. Each expected
+  payment counts as committed funding. Money counts as received only after a
+  payment is recorded or linked to received funding. This choice does not change
+  copyright licenses or other partners’ agreements.
 - **They will give a donation.** No MoU and no invoice. Enter the promised
   amount if you know it, or leave it blank. A promised amount counts as
   committed funding until the money arrives. If the money is already on the
   project, tick it to link it to this proposal.
 - **They declined.** The proposal closes and the funding gap stays open.
 
-Choose **Add later** to record an MoU or no-MoU answer without payments. The
+**Printing options.** When the proposal offered several print quantities, the
+form asks which one the partner chose. Each option shows its full project price
+as it was in the proposal. Choosing one fills in the agreed amount, and the
+expected payments and the invoice name that quantity, for example "Project
+funding (printing of 2,000 copies)". The row then shows **Chose 2,000 copies**.
+For proposals sent before Sastra kept these prices, the form uses the quotation
+as it is now and says so when the prices may have changed.
+
+**When the partner names a quantity by email.** Sastra reads the partner’s
+replies on the proposal’s email thread. When a reply clearly chooses one of the
+options, for example "I think 2,000 copies is the right number", the row says
+**Mara chose 2,000 copies in an email. Record the answer.** **Budget attention**
+says the same. The answer form then selects that option and shows the words it
+found. Sastra never records the answer for you: check it, choose how the
+partner will fund it, and save.
+
+**Send the invoice.** After an MoU, no-MoU, or Invoice only answer with expected payments, the
+row’s next step is **Create invoice**. It creates the invoice for the payment
+due on signing, agreement, or invoice and opens **Review & send** under that payment in
+**Payments**. The invoice goes to the partner the proposal was sent to. Nothing
+is emailed until you confirm in **Review & send**. Until the invoice is sent,
+**Budget attention** shows **Ready to invoice** and the Budget steps show **Send
+the invoice**. A payment due on completion is invoiced later from **Payments**.
+
+Choose **Add later** to record an MoU, no-MoU, or Invoice only answer without payments. The
 row then shows **Add expected payments**, and **Budget attention** warns that a
 partner agreed, because the funding gap is not correct yet. Saving an answer
 never sends an email and never records money as received. Expected payments are
 added only once for a proposal; edit them in **Payments** afterwards.
+
+Saving a new answer also posts a project status update, such as "Mara Quill
+accepted the funding proposal and will give a donation." Saving the same answer
+again, for example to fix a note, does not post another update.
 
 The row updates as soon as you save. If saving fails, the row returns to what
 it was and the form reopens with your entries. Use **Change answer** to correct
@@ -721,7 +770,8 @@ proposal**. Choose the proposal it answers. **Remove link** clears it. Linking
 changes no amounts.
 
 A proposal with no recorded answer shows how many days it has waited. **Budget
-attention** lists waiting proposals as information, not as a problem.
+attention** lists waiting proposals as information, not as a problem. When only
+one proposal is waiting, its link opens the answer form for that proposal.
 
 For one gift that covers several books, record **They will give a donation** on
 each book’s proposal. For one signed agreement that covers several books, use a
@@ -764,7 +814,7 @@ and add it to **Partners**. Sastra never replaces a partner you already chose.
 
 Sastra does not create an invoice that has no partner. If you see **No funding
 partner yet**, choose **Add funding partner** first. The invoice then shows who
-it is for, and **Email invoice** fills in the partner's email for you to review.
+it is for, and **Review & send** fills in the partner's email for you to review.
 
 If an invoice was created before the partner was known and has not been sent,
 choose **Refresh invoice** on that payment. The invoice keeps its number
@@ -775,6 +825,12 @@ status badge (**quote** once a printer quote is accepted, otherwise **estimate**
 / **awaiting quote**); that status is not printed on the shared quotation.
 
 ## Early printer estimates for a budget
+
+For an unpriced note such as “1,000 or 2,000 copies, same specs as The Orchard
+Atlas,” **Read quote with AI** fills **Request estimate** with both quantities.
+It copies specifications when it finds one matching book with saved specs.
+Review or edit the quantities and specifications before preparing the email.
+The original note stays in the intake form.
 
 Already have prices? Choose **Add quote with AI** under **Estimated printing
 cost**. Paste an email, printer quote, or planning note with copy quantities,
@@ -927,12 +983,12 @@ invoice composers also prefill the workspace default CC list, which remains
 visible and editable for that one email.
 
 A new draft uses **Funding proposal: Project title** as its default subject. It
-states the amount and project first, identifies the attached quotation, includes
-the proposed completion date only when one is available, and asks the partner
-how they would like to proceed: sign an MoU, confirm by email, or give a
-donation. It also invites changes. It does not assume an MoU. The generated sign-off uses your
-name and the workspace organization. Editing either field in the composer is
-safe: Sastra sends the exact version you review and confirm.
+states the amount and project first and calls the file the attached quotation.
+It speaks directly to the partner and leaves out internal notes and labels.
+It includes the proposed completion date when available. It invites changes or
+a reply saying how to proceed by MoU, email confirmation, or donation. It signs
+off with your name and the workspace organization. Sastra sends the version
+you review and confirm, including any edits you make.
 
 Use **Save draft** to keep proposal or invoice-email wording without sending.
 The card shows the saved time and marks later edits as **Unsaved changes**.
@@ -1034,6 +1090,15 @@ as supporting information.
 invoice**, **Request invoice task**, **Upload paid invoice**, **Undo received
 payment**, and destructive actions. Voiding and deletion still require confirmation.
 Sent or received invoices retain their recorded PDF and financial terms.
+
+**Sending an invoice from your own email.** You can send the invoice PDF yourself,
+for example as a reply in the partner’s original email thread, and you can rename
+the file. When the correspondence address is copied on that email, Sastra finds
+the same PDF attached and marks the invoice **Sent** by itself, usually within 15
+minutes. The sent record links to that email. Otherwise, choose **I sent it
+myself** under **Review & send**, or **More → Mark as sent**, then enter the date
+and the partner’s email. Marking an invoice sent sends nothing. Like sending from
+Sastra, it completes the invoice task.
 
 Editing a partner's billing address in **Settings → Partners** refreshes matching
 unsent project invoices, including projects that take the partner from their signed

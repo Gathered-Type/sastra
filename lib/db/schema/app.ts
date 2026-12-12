@@ -149,6 +149,11 @@ export const workspaceSettings = pgTable("workspace_settings", {
   externalFollowUpBusinessDays: integer("external_follow_up_business_days")
     .notNull()
     .default(3),
+  // Business days before the owner of an unanswered outside question or
+  // request is reminded.
+  replyReminderBusinessDays: integer("reply_reminder_business_days")
+    .notNull()
+    .default(2),
   wordsPerPage: integer("words_per_page").notNull().default(installationDefaults.wordsPerPage),
   languageExpansionFactor: numeric("language_expansion_factor", {
     precision: 5,

@@ -13,6 +13,7 @@ import {
   parseToolArgs,
   partitionToolCalls,
   stripReasoning,
+  toolRoutingText,
 } from "./agent-util";
 import {
   availableTools,
@@ -249,7 +250,7 @@ async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
     const turn = await aiToolTurn(
       ctx.modelTaskKey ?? "assistant",
       messages,
-      availableTools(ctx.role, ctx.currentUserText),
+      availableTools(ctx.role, toolRoutingText(rows, ctx.currentUserText)),
       {
       // Member-scoped so this shows in the workspace AI usage report; it does NOT
       // gate on the workspace budget (that's scope "workspace" only). The per-user

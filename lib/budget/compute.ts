@@ -227,6 +227,22 @@ export function expectedNetCents(
   );
 }
 
+export const ADMINISTRATION_FEE_LABEL = "Administration Fee";
+
+export function formatAdministrationFeeLabel(deductionBps: number): string {
+  return `${ADMINISTRATION_FEE_LABEL} (${normalizeDeductionBps(deductionBps) / 100}%)`;
+}
+
+export function administrationFeeCents(grossCents: number, deductionBps: number): number {
+  return Math.max(0, grossCents - expectedNetCents(grossCents, deductionBps));
+}
+
+/** Add only the fee coverage still needed for the costs this price funds. */
+export function uncoveredAdministrationFeeCents(priceCents: number, costCents: number, deductionBps: number): number {
+  const fundedCosts = Math.min(priceCents, costCents);
+  return Math.max(0, grossTargetCents(fundedCosts, deductionBps) - Math.max(0, priceCents));
+}
+
 /** Suggested public per-copy price, rounded upward to a whole cent. */
 export function suggestedPerCopyPriceCents(
   internalCostCents: number,

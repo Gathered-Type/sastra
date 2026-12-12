@@ -5,6 +5,7 @@ import {
   emailFollowUps,
   emailProjectSuggestions,
   emailProjectUpdateSuggestions,
+  emailReplyItems,
   emailRightsReviews,
   emailThreads,
   printQuotes,
@@ -40,6 +41,10 @@ function reviewSignals(now: Date) {
       and ${emailFollowUps.resolvedAt} is null
       and coalesce(${emailFollowUps.snoozedUntil}, ${emailFollowUps.dueAt})
         <= (${now.toISOString()}::timestamptz at time zone 'UTC'))`],
+    ["Reply with no owner", sql`exists (select 1 from ${emailReplyItems}
+      where ${emailReplyItems.threadId} = ${emailThreads.id}
+      and ${emailReplyItems.status} = 'open'
+      and ${emailReplyItems.ownerUserId} is null)`],
   ] as const;
 }
 

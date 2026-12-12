@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import {
+  assistantMorningSummaries,
   assistantMessages,
   assistantFeedback,
   assistantPendingActions,
@@ -19,6 +20,7 @@ import {
   type EditableField,
 } from "./tools";
 import { resolveRange, type UsageRange } from "./usage-math";
+import type { AssistantMorningSummaryItem } from "./types";
 
 export type AssistantThreadMessage = {
   id: string;
@@ -26,6 +28,8 @@ export type AssistantThreadMessage = {
   content: string;
   createdAt: string;
   feedback: { rating: 1 | -1; comment: string | null } | null;
+  /** Set on the assistant's automatic morning summaries. */
+  morningSummary: { items: AssistantMorningSummaryItem[] } | null;
 };
 
 /** Has this person ever sent the assistant a message? Drives the first-run intro. */
@@ -50,8 +54,10 @@ export async function getThread(userId: string): Promise<AssistantThreadMessage[
       createdAt: assistantMessages.createdAt,
       feedbackRating: assistantFeedback.rating,
       feedbackComment: assistantFeedback.comment,
+      morningSummaryItems: assistantMorningSummaries.items,
     })
     .from(assistantMessages)
+    .leftJoin(assistantMorningSummaries, eq(assistantMorningSummaries.messageId, assistantMessages.id))
     .leftJoin(
       assistantFeedback,
       and(
@@ -80,6 +86,7 @@ export async function getThread(userId: string): Promise<AssistantThreadMessage[
               comment: r.feedbackComment,
             }
           : null,
+      morningSummary: r.morningSummaryItems ? { items: r.morningSummaryItems } : null,
     }));
 }
 

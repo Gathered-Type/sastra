@@ -6,6 +6,8 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # Guides and documents are covered by the checks on main after merge.
+    paths-ignore: ["docs/**", "*.md"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -14,10 +16,12 @@ concurrency:
 jobs:
   container:
     needs: verify
-    # Drafts are validated when marked ready for review.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
+    # Drafts are validated when marked ready for review. In a private
+    # working copy the merged result reruns only `verify`: the pull
+    # request already ran this job on the same change.
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'push' || !github.event.repository.private)
+    timeout-minutes: 45
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     services:
       postgres:
         image: pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
@@ -70,10 +74,12 @@ jobs:
             -e SASTRA_CLOUD_MANAGEMENT_SECRET=smoke-management-secret
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/internal/management/status)" = 401
   postgres18:
-    # Drafts are validated when marked ready for review.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
+    # Drafts are validated when marked ready for review. In a private
+    # working copy the merged result reruns only `verify`: the pull
+    # request already ran this job on the same change.
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'push' || !github.event.repository.private)
+    timeout-minutes: 25
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     services:
       postgres:
         image: pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
@@ -103,8 +109,8 @@ jobs:
   verify:
     # Drafts are validated when marked ready for review.
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    timeout-minutes: 20
-    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -170,9 +176,10 @@ jobs:
   browser:
     # Real-browser regressions against a production build. Drafts are
     # validated when marked ready for review. See docs/browser-verification.md.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
+    # In a private working copy the merged result does not rerun this job.
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'push' || !github.event.repository.private)
+    timeout-minutes: 45
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     services:
       postgres:
         image: pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a

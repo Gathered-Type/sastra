@@ -114,7 +114,7 @@ export function BudgetLineInvoice({
             <FileLink intent="preview" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" href={`/api/invoices/${result.invoiceId}`}>
               <FileText className="size-4" /> Open invoice {result.invoiceNumber}
             </FileLink>
-            <p className="text-sm text-muted-foreground">Use Email invoice on the payment below to review and send it.</p>
+            <p className="text-sm text-muted-foreground">Use Review &amp; send on the payment below to check the email and send it.</p>
             <Button variant="outline" onClick={() => {
               setOpen(false); setPlan(null); setSelected([]); setAmount("");
               setResult(null); setConfirmed(false); setPaymentId(null); setRequestId(crypto.randomUUID());

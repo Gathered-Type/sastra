@@ -36,6 +36,19 @@ it("never adds expected payments twice for the same proposal", () => {
   expect(result).toMatchObject({ basis: "no_mou", payments: [] });
 });
 
+it("records invoice-only funding as two exact installments without a signing condition", () => {
+  const input = { answer: "invoice_only", agreedAmount: 1675.43, schedule: "two" };
+  expect(plan(input)).toMatchObject({
+    patch: { status: "accepted", fundingPath: "invoice_only", agreedAmount: "1675.43" },
+    basis: "invoice_only",
+    payments: [
+      { amount: "837.71", trigger: "on_signing", notes: "First of two funding payments on invoice" },
+      { amount: "837.72", trigger: "on_completion", notes: "Final funding payment on project completion" },
+    ],
+  });
+  expect(plan(input, { linkedPaymentCount: 2 })).toMatchObject({ payments: [] });
+});
+
 it("requires an agreed amount for a set promise but not for a donation", () => {
   expect(plan({ answer: "no_mou", schedule: "one" })).toEqual({
     error: "Enter the amount the partner agreed to.",
@@ -62,4 +75,29 @@ it("clears the funding path when a partner declines or the answer is reopened", 
   expect(plan({ answer: "waiting" })).toMatchObject({
     patch: { status: "sent", fundingPath: null, answeredOn: null },
   });
+});
+
+it("records the printing option the partner chose and names it on the expected payments", () => {
+  const choices = [
+    { sourceQuoteId: "11111111-1111-4111-8111-111111111111", quantity: 1000, label: "Printing", totalCents: 184_197 },
+    { sourceQuoteId: "22222222-2222-4222-8222-222222222222", quantity: 2000, label: "Printing", totalCents: 214_082 },
+  ];
+  const chosen = plan(
+    { answer: "no_mou", agreedAmount: 2140.82, schedule: "one", chosenSourceQuoteId: choices[1].sourceQuoteId },
+    { printChoices: choices }
+  );
+  expect(chosen).toMatchObject({
+    patch: { agreedAmount: "2140.82", chosenPrintChoice: choices[1] },
+    payments: [{ amount: "2140.82", publicDescription: "Project funding (printing of 2,000 copies)" }],
+  });
+  // An option that is not on the proposal is refused rather than guessed.
+  expect(
+    plan(
+      { answer: "no_mou", agreedAmount: 2140.82, schedule: "one", chosenSourceQuoteId: "33333333-3333-4333-8333-333333333333" },
+      { printChoices: choices }
+    )
+  ).toEqual({ error: expect.stringContaining("changed") });
+  expect(
+    plan({ answer: "declined", chosenSourceQuoteId: choices[1].sourceQuoteId }, { printChoices: choices })
+  ).toMatchObject({ patch: { chosenPrintChoice: null } });
 });

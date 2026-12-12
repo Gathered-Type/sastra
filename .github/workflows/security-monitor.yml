@@ -20,8 +20,8 @@ concurrency:
 
 jobs:
   audit:
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:

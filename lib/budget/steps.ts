@@ -39,6 +39,10 @@ export type BudgetStepsInput = {
   agreedWithoutPaymentsCount: number;
   /** Expected payments or received money already exist for this scope. */
   hasFunding: boolean;
+  /** Proposals the partner agreed to pay, with or without an MoU. */
+  agreedToPayCount?: number;
+  /** Payments due on signing or agreement whose invoice is not sent yet. */
+  invoiceDue?: { paymentId: string; hasInvoice: boolean; partnerLabel: string }[];
   /** Link to the Print tab, used while a printer's price is awaited. */
   printHref?: string;
 };
@@ -203,6 +207,30 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
         }
       : undefined,
   });
+
+  // After a partner agrees to pay, the next thing they need is the invoice.
+  const invoiceDue = input.invoiceDue ?? [];
+  if ((input.agreedToPayCount ?? 0) > 0) {
+    const [first] = invoiceDue;
+    steps.push({
+      key: "invoice",
+      label: "Send the invoice",
+      done: invoiceDue.length === 0,
+      fact: first
+        ? invoiceDue.length === 1
+          ? first.hasInvoice
+            ? `The invoice for ${first.partnerLabel} is ready. Review it and send it.`
+            : `${first.partnerLabel} agreed. Create the invoice for the first payment.`
+          : `${plural(invoiceDue.length, "invoice")} to send.`
+        : "Invoices for payments due now are sent.",
+      action: first
+        ? {
+            label: first.hasInvoice ? "Review and send" : "Create invoice",
+            href: `#mou-payment-${first.paymentId}`,
+          }
+        : { label: "Open payments", href: "#agreements-fees" },
+    });
+  }
 
   return finalizeSteps(steps);
 }

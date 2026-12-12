@@ -30,7 +30,8 @@ you do not need to open each alert separately.
 The menu highlights destinations with something to read or act on:
 
 - **My Work** counts your unfinished tasks due today or overdue, email task
-  suggestions awaiting your review, and due external follow-ups owned by you.
+  suggestions awaiting your review, due external follow-ups owned by you, and
+  replies you owe (not ones that can wait or are snoozed).
   Printer-payment tasks respect their follow-up waiting period. The date follows
   the workspace timezone. Future tasks and completed work do not add to the badge.
   The **actions for you** summary in My Work explains this total. Select the due-task
@@ -136,6 +137,14 @@ and critical-blocker fan-out remain in-app/push-only. Essential account mail suc
 invites, authentication, password resets, and magic links is always sent.
 Explicitly sent correspondence and finance/print mail also stays outside the
 notification-email schedule.
+
+A **reply owed** alert is sent once to the teammate who owes a reply when an
+outside question has no answer after the workspace's reply reminder interval.
+When a teammate leaves a reply for you in their email ("I'll let you answer
+that"), you get a **left a reply for you** alert right away. The assistant's
+**morning summary** sends one alert that opens the assistant. All three are
+in-app/push-only. See **Correspondence → Replies owed** and **The Sastra
+Assistant → Morning summary**.
 
 An **external follow-up due** alert is sent once to the responsible manager when
 a project-linked outbound email has not received a reply by the configured

@@ -10,6 +10,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `app/api/assistant/transcribe/route.ts`
 - `components/assistant/assistant-message-content.test.tsx`
 - `components/assistant/assistant-message-content.tsx`
+- `components/assistant/assistant-morning-summary.tsx`
 - `components/assistant/assistant-shortcut.tsx`
 - `components/assistant/assistant-workspace.tsx`
 - `components/assistant/floating-assistant.tsx`
@@ -29,6 +30,9 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/assistant/learning-signals.test.ts`
 - `lib/assistant/learning-signals.ts`
 - `lib/assistant/memory.ts`
+- `lib/assistant/morning-summary-compose.test.ts`
+- `lib/assistant/morning-summary-compose.ts`
+- `lib/assistant/morning-summary.ts`
 - `lib/assistant/pending.ts`
 - `lib/assistant/project-queries.test.ts`
 - `lib/assistant/project-queries.ts`

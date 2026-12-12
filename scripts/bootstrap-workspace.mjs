@@ -39,6 +39,7 @@ const aiModels = [
   ["email_project_signal", "openai/gpt-5.4-mini", ["anthropic/claude-haiku-5.5"]],
   ["email_task_signal", "openai/gpt-5.4-mini", ["anthropic/claude-haiku-5.5"]],
   ["email_follow_up_summary", "openai/gpt-5.4-mini", ["anthropic/claude-haiku-5.5"]],
+  ["email_reply_tracking", "openai/gpt-5.4-mini", ["anthropic/claude-haiku-5.5"]],
   ["assistant_eval", "openai/gpt-5.4-mini", ["anthropic/claude-sonnet-5.5"]],
   ["email_draft", "anthropic/claude-sonnet-5.5", ["anthropic/claude-sonnet-5"]],
   ["planner", "anthropic/claude-sonnet-5.5", []],

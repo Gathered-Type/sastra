@@ -38,7 +38,7 @@ describe("payment results", () => {
     ],
     expected: [
       { projectId: "p1", amount: "2000.00", currency: "USD", partnerName: null, fundingBasis: "mou", dueDate: "2037-06-14", publicDescription: "First installment", paidAt: new Date("2037-06-17T04:00:00Z"), printRunTitle: null, ...leaked },
-      { projectId: "p1", amount: "1500.5", currency: "USD", partnerName: null, fundingBasis: "mou", dueDate: "2037-09-17", publicDescription: null, paidAt: null, printRunTitle: null, ...leaked },
+      { projectId: "p1", amount: "1500.5", currency: "USD", partnerName: null, fundingBasis: "invoice_only", dueDate: "2037-09-17", publicDescription: null, paidAt: null, printRunTitle: null, ...leaked },
       { projectId: "p1", amount: "300", currency: "EUR", partnerName: "Other Partner", fundingBasis: null, dueDate: null, publicDescription: null, paidAt: null, printRunTitle: null, ...leaked },
     ],
     sharedMous: [],
@@ -82,6 +82,7 @@ describe("payment results", () => {
       partner: "Example Kite Press",
     });
     expect(entry.expectedPayments[2].partner).toBe("Other Partner");
+    expect(entry.expectedPayments[1].basis).toBe("invoice_only");
     // An overpaid sponsorship owes nothing; it is never reported as negative.
     expect(entry.sponsorships[0].outstandingForProject).toBe("0.00");
     expect(result.notFound).toEqual(["missing"]);

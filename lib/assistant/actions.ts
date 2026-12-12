@@ -34,6 +34,7 @@ import {
 } from "./queries";
 import type { Role } from "./tools";
 import { finishAssistantTrace, startAssistantTrace } from "./trace";
+import { setMorningSummaryPreferencesFor } from "./morning-summary";
 import {
   clearMemoryFacts,
   setMemoryFactStatus,
@@ -209,6 +210,7 @@ export async function approveAllAssistantActions(
 }
 
 export type AssistantSnapshot = {
+  timeZone: string;
   messages: AssistantThreadMessage[];
   pending: PendingActionView[];
   budget: BudgetStatus;
@@ -231,6 +233,7 @@ export async function getAssistantSnapshot(
     projectSlug ? getProjectBySlug(projectSlug) : Promise.resolve(null),
   ]);
   return {
+    timeZone: user.timezone ?? "UTC",
     messages,
     pending,
     budget,
@@ -336,6 +339,24 @@ export async function setAssistantMemoryEnabled(enabled: boolean): Promise<void>
       set: { memoryEnabled: enabled, updatedAt: now },
     });
   revalidatePath("/assistant");
+}
+
+const morningSummarySchema = z.object({
+  enabled: z.boolean(),
+  timeZone: z.enum(["workspace", "profile"]),
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable(),
+});
+
+/** The person's own morning summary switch, clock, and time. */
+export async function setMorningSummaryPreferences(
+  input: z.input<typeof morningSummarySchema>
+): Promise<void> {
+  const { user } = await requireUser();
+  await setMorningSummaryPreferencesFor(user.id, morningSummarySchema.parse(input));
+  revalidatePath("/settings/profile");
 }
 
 export async function clearAssistantMemory(): Promise<void> {

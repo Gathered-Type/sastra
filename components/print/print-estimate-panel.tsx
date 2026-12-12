@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Mail, Plus, Send, Sparkles } from "lucide-react";
@@ -52,7 +52,8 @@ import {
   formatTrimSize, measurementInputFromInches, measurementToInches,
   measurementUnit as parseMeasurementUnit, type MeasurementUnit,
 } from "@/lib/print/estimate";
-import { suggestedBookSpecs, type PrintSpecPreset } from "@/lib/print/spec-presets";
+import { findBookSpecPreset, suggestedBookSpecs, type PrintSpecPreset } from "@/lib/print/spec-presets";
+import type { PrintEstimateNote } from "@/lib/print/estimate-intake";
 import { PrintEstimateIntake } from "./print-estimate-intake";
 
 export type EstimateRequest = {
@@ -155,6 +156,8 @@ export function PrintEstimatePanel({
   const [operation, setOperation] = useState("");
   const [open, setOpen] = useState(false);
   const [intakeOpen, setIntakeOpen] = useState(false);
+  const [noteReview, setNoteReview] = useState<{ quantityLabel: string; unmatchedTitle: string | null } | null>(null);
+  const noteReviewHeading = useRef<HTMLHeadingElement>(null);
   const [contactId, setContactId] = useState(
     defaultContactId ?? contacts.find((c) => c.email)?.id ?? "",
   );
@@ -179,6 +182,10 @@ export function PrintEstimatePanel({
   const [importRun, setImportRun] = useState("");
   const [reply, setReply] = useState("");
 
+  useEffect(() => {
+    if (open && noteReview) noteReviewHeading.current?.focus();
+  }, [open, noteReview]);
+
   function copySpecs(preset: PrintSpecPreset | null) {
     setSelectedPreset(preset);
     if (!preset) return;
@@ -189,6 +196,21 @@ export function PrintEstimatePanel({
     setTextPaper(preset.textPaper ?? "");
     setCoverPaper(preset.coverPaper ?? "");
     setBinding(preset.binding ?? "");
+  }
+
+  function continueFromNote(note: PrintEstimateNote, requestedContactId: string) {
+    const preset = note.referenceTitle ? findBookSpecPreset(specPresets, note.referenceTitle) : null;
+    const quantitiesFromNote = new Intl.ListFormat(undefined, { type: "disjunction" })
+      .format(note.quantities.map(quantity => quantity.toLocaleString()));
+    setQuantities(note.quantities.join(", "));
+    if (requestedContactId) setContactId(requestedContactId);
+    if (preset) copySpecs(preset);
+    setNoteReview({
+      quantityLabel: `${quantitiesFromNote} ${note.quantities.length === 1 ? "copy" : "copies"}`,
+      unmatchedTitle: preset ? null : note.referenceTitle,
+    });
+    setIntakeOpen(false);
+    setOpen(true);
   }
 
   function changeUnit(next: MeasurementUnit) {
@@ -303,7 +325,7 @@ export function PrintEstimatePanel({
             variant="outline"
             size="sm"
             disabled={pending || !!compose}
-            onClick={() => { setOpen((v) => !v); setIntakeOpen(false); }}
+            onClick={() => { setOpen((v) => !v); setIntakeOpen(false); setNoteReview(null); }}
           >
             <Plus className="size-4" />
             {open ? "Close request form" : "Request estimate"}
@@ -313,7 +335,7 @@ export function PrintEstimatePanel({
       </CardHeader>
       <CardContent className="space-y-5">
         <CollapsiblePanel keepMounted id={`${prefix}-intake`}>
-          <PrintEstimateIntake projectId={projectId} contacts={contacts} onSaved={() => setIntakeOpen(false)} />
+          <PrintEstimateIntake projectId={projectId} contacts={contacts} onSaved={() => setIntakeOpen(false)} onEstimateRequest={continueFromNote} />
         </CollapsiblePanel>
         <p className="text-sm text-muted-foreground">
           {reviewedPrintQuote
@@ -335,6 +357,15 @@ export function PrintEstimatePanel({
               run("Preparing draft…", prepare);
             }}
           >
+            {noteReview ? (
+              <div className="space-y-1">
+                <h3 ref={noteReviewHeading} tabIndex={-1} className="scroll-mt-28 font-medium">Review estimate request</h3>
+                <p className="text-sm text-muted-foreground">Found {noteReview.quantityLabel} in your note.</p>
+                {noteReview.unmatchedTitle ? (
+                  <p className="text-sm text-muted-foreground">Could not find saved specs for “{noteReview.unmatchedTitle}”. Choose a book below or enter the specs.</p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor={`${prefix}-same-specs`}>Same specs as…</Label>
               <Combobox

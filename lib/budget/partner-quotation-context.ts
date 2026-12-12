@@ -1,5 +1,5 @@
 import "server-only";
-import { partnerBaseItems } from "./print-options";
+import { partnerBaseItems, partnerShareFeeSchedule } from "./print-options";
 import { getBudgetData } from "./queries";
 import { budgetApprovalFingerprint } from "./approval-fingerprint";
 import { listPartnerQuotations } from "./partner-quotation-queries";
@@ -73,11 +73,13 @@ export async function getPartnerQuotationContext(
       amountSpent: "0",
     };
   });
+  const fee = partnerShareFeeSchedule(data.items, data.presentation);
   return {
     quote,
     settings,
     items,
     printOptions,
-    total: quotationTotalCents(quote) / 100,
+    fee,
+    total: quotationTotalCents(quote, fee) / 100,
   };
 }

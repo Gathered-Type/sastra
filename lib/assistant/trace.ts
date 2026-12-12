@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { assistantTraceEvents, assistantTraceRuns } from "@/lib/db/schema";
 
-export const ASSISTANT_PROMPT_VERSION = 4;
+export const ASSISTANT_PROMPT_VERSION = 5;
 
 export function redactTraceText(value: string): string {
   return value

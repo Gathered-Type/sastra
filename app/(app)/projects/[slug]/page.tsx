@@ -55,6 +55,8 @@ import { cn } from "@/lib/utils";
 import { listProjectExternalFollowUps } from "@/lib/email/follow-ups";
 import { listProjectThreadPreviews } from "@/lib/email/queries";
 import { ExternalFollowUpCard } from "@/components/correspondence/external-follow-up-card";
+import { ReplyItemsCard } from "@/components/correspondence/reply-items-card";
+import { listOpenReplyItemsForProject, listReplyOwners } from "@/lib/email/reply-items";
 import { ProjectCorrespondencePreview } from "@/components/correspondence/project-correspondence-preview";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
 import { moduleEnabled } from "@/lib/workspace/modules";
@@ -210,12 +212,14 @@ export default async function ProjectOverviewPage({
     session?.user ?? null,
     "correspondence.view"
   );
-  const [externalFollowUps, recentThreads] = canViewCorrespondence
+  const [externalFollowUps, recentThreads, replyItems, replyOwners] = canViewCorrespondence
     ? await Promise.all([
         listProjectExternalFollowUps(project.id),
         listProjectThreadPreviews(project.id, 3),
+        listOpenReplyItemsForProject(project.id),
+        listReplyOwners(),
       ])
-    : [[], []];
+    : [[], [], [], []];
 
   let band: ReactNode = null;
   let projectCompleteByDate: string | null = isManager && !workspaceManager
@@ -379,6 +383,15 @@ export default async function ProjectOverviewPage({
         />
       ) : null}
 
+      <ProjectStatusUpdate
+        projectId={project.id}
+        slug={project.slug}
+        status={status}
+        isManager={isManager && !projectClosed}
+        currentUserId={session?.user.id ?? ""}
+        members={mentionTargets}
+      />
+
       {bookDetails ? <BookDetails
         projectId={project.id}
         projectSlug={project.slug}
@@ -397,17 +410,6 @@ export default async function ProjectOverviewPage({
       /> : null}
 
       {fundingOverview ? <ProjectFundingOverview funding={fundingOverview} slug={slug} /> : null}
-
-      <div className="min-w-0">
-        <ProjectStatusUpdate
-          projectId={project.id}
-          slug={project.slug}
-          status={status}
-          isManager={isManager && !projectClosed}
-          currentUserId={session?.user.id ?? ""}
-          members={mentionTargets}
-        />
-      </div>
 
       {created === "1" && isManager ? <div className="rounded-xl border border-success/30 bg-success/5 px-4 py-3 text-sm" role="status"><p className="font-medium">Project created</p><p className="mt-1 text-muted-foreground">{tasks.length ? `${tasks.length} tasks saved. Assign owners so work can start.` : "Add the first task or set up a task plan."}</p><Link href={`/projects/${project.slug}/${tasks.length ? "members" : "tasks"}`} className="inline-flex min-h-11 items-center gap-1 font-medium text-primary">{tasks.length ? "Review people and work roles" : "Set up tasks"}<ArrowRight className="size-4" /></Link></div> : null}
 
@@ -588,6 +590,15 @@ export default async function ProjectOverviewPage({
                 </span>
               </Link>
             ) : null}
+
+              {replyItems.length > 0 && session ? (
+                <ReplyItemsCard
+                  items={replyItems}
+                  managers={replyOwners}
+                  currentUserId={session.user.id}
+                  context="project"
+                />
+              ) : null}
 
               {externalFollowUps.length > 0 ? (
                 <section className="space-y-3" aria-labelledby="external-follow-ups-heading">

@@ -9,13 +9,18 @@ import {
   fundingReceipts,
   mouPayments,
   projectPartnerQuotations,
+  projects,
   proposalSubmissions,
 } from "@/lib/db/schema";
 import { logActivity } from "@/lib/activity/log";
+import { postAutomaticProjectUpdate } from "@/lib/projects/automatic-updates";
+import { proposalAnswerUpdateBody } from "./project-update-copy";
 import { getOrCreateBudgetSettings } from "@/lib/budget/queries";
 import { revalidateBudget } from "@/lib/budget/revalidate";
-import { PROPOSAL_ANSWER_LABELS } from "@/lib/budget/funding-path";
+import { PROPOSAL_ANSWER_LABELS, proposalAnswer } from "@/lib/budget/funding-path";
 
+import { copiesLabel, readPrintChoice } from "./print-choice";
+import { loadProposalPrintChoices } from "./print-choice-source";
 import {
   planProposalAnswer,
   proposalAnswerInput,
@@ -28,11 +33,18 @@ async function loadProposal(id: string) {
       id: proposalSubmissions.id,
       projectId: proposalSubmissions.projectId,
       printRunId: proposalSubmissions.printRunId,
+      partnerQuotationId: proposalSubmissions.partnerQuotationId,
+      printChoices: proposalSubmissions.printChoices,
+      totalAmount: proposalSubmissions.totalAmount,
       currency: proposalSubmissions.currency,
       partnerName: proposalSubmissions.partnerName,
       quotationPartnerName: projectPartnerQuotations.partnerName,
       recipientName: proposalSubmissions.recipientName,
       recipientEmail: proposalSubmissions.recipientEmail,
+      status: proposalSubmissions.status,
+      fundingPath: proposalSubmissions.fundingPath,
+      agreedAmount: proposalSubmissions.agreedAmount,
+      chosenPrintChoice: proposalSubmissions.chosenPrintChoice,
     })
     .from(proposalSubmissions)
     .leftJoin(
@@ -78,6 +90,7 @@ export async function setProposalAnswer(
   const plan = planProposalAnswer({
     input: value,
     proposal,
+    printChoices: value.chosenSourceQuoteId ? await loadProposalPrintChoices(proposal) : [],
     budgetCurrency: settings.currency,
     linkedPaymentCount: linkedPayments.length,
     today: new Date().toISOString().slice(0, 10),
@@ -168,9 +181,39 @@ export async function setProposalAnswer(
     action: "proposal",
     summary: `Recorded partner answer for the proposal to ${partnerName}: ${
       PROPOSAL_ANSWER_LABELS[value.answer]
-    }${plan.patch.agreedAmount ? ` (${proposal.currency} ${plan.patch.agreedAmount})` : ""}`,
+    }${plan.patch.chosenPrintChoice ? `, ${copiesLabel(plan.patch.chosenPrintChoice.quantity)}` : ""}${
+      plan.patch.agreedAmount ? ` (${proposal.currency} ${plan.patch.agreedAmount})` : ""
+    }`,
   });
   await revalidateBudget(proposal.projectId);
+  // Saving the same answer again (for example to fix a note) is not news.
+  const changed =
+    proposalAnswer({ status: proposal.status, fundingPath: proposal.fundingPath }) !== value.answer ||
+    Number(proposal.agreedAmount ?? 0) !== Number(plan.patch.agreedAmount ?? 0) ||
+    readPrintChoice(proposal.chosenPrintChoice)?.sourceQuoteId !==
+      plan.patch.chosenPrintChoice?.sourceQuoteId;
+  const updateBody = changed && proposalAnswerUpdateBody({
+    partnerName,
+    answer: value.answer,
+    agreedAmountLabel: plan.patch.agreedAmount && Number(plan.patch.agreedAmount) > 0
+      ? `${proposal.currency} ${Number(plan.patch.agreedAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : null,
+    choiceLabel: plan.patch.chosenPrintChoice ? copiesLabel(plan.patch.chosenPrintChoice.quantity) : null,
+    note: plan.patch.answerNote,
+  });
+  if (updateBody) {
+    const [project] = await db
+      .select({ slug: projects.slug })
+      .from(projects)
+      .where(eq(projects.id, proposal.projectId))
+      .limit(1);
+    await postAutomaticProjectUpdate({
+      projectId: proposal.projectId,
+      projectSlug: project?.slug ?? null,
+      userId: user.id,
+      body: updateBody,
+    });
+  }
 
   const openPayments = linkedPayments.filter((payment) => !payment.paidAt).length;
   const warning =

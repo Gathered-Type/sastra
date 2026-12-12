@@ -1261,6 +1261,48 @@
       "when": 1796619600000,
       "tag": "0179_public_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796710071257,
+      "tag": "0180_reply_items_and_morning_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1796747481164,
+      "tag": "0181_reply_item_addressee_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1796769303191,
+      "tag": "0182_proposal_print_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796770952231,
+      "tag": "0183_proposal_choice_from_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1796773557783,
+      "tag": "0184_invoice_delivery_channel",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1796926434097,
+      "tag": "0185_show_administration_fee",
+      "breakpoints": true
     }
   ]
 }

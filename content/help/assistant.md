@@ -2,7 +2,7 @@
 title: "The Sastra Assistant"
 category: "AI & assistant"
 roles: [member, manager, admin]
-keywords: [task refresh, new task missing, My Work update, scrolling, short window, copy project, duplicate project, new volume, assistant, ai, chat, ask, help, ask the assistant, first time, new user, introduction, launcher, sparkle button, assistant tip, hide tip, find the assistant, wiki, tutorial, knowledge, search, projects, current project, acting on project, move task, create project, project blueprint, units, project workflow, project budget, partner quote, completion date, schedule advice, portfolio capacity, portfolio, project status, deadlines, progress, team, health, blockers, rights, licenses, approve, pending action, draft email, default cc, cc recipients, email sign-off, reviewed email, external email, memory, learning, reflection, feedback, regression, eval, budget, voice, dictation, mobile, full screen, agreement chat, ask about agreements, mou, license, citations, source selection, indexing, what can you do, walk me through, guide me, step by step, help me do this, conversation details, keyboard, newline, voice preview, latest messages]
+keywords: [morning summary time zone, remote, my time zone, summary time, morning summary, daily summary, what do i owe, what did i forget, who is waiting on me, replies owed, reply owed, draft the reply, snooze that, mark it done, turn off morning summary, stop morning summary, follow through, keep me on track, remind me, proactive, task refresh, new task missing, My Work update, scrolling, short window, copy project, duplicate project, new volume, assistant, ai, chat, ask, help, ask the assistant, first time, new user, introduction, launcher, sparkle button, assistant tip, hide tip, find the assistant, wiki, tutorial, knowledge, search, projects, current project, acting on project, move task, create project, project blueprint, units, project workflow, project budget, partner quote, completion date, schedule advice, portfolio capacity, portfolio, project status, deadlines, progress, team, health, blockers, rights, licenses, approve, pending action, draft email, default cc, cc recipients, email sign-off, reviewed email, external email, memory, learning, reflection, feedback, regression, eval, budget, voice, dictation, mobile, full screen, agreement chat, ask about agreements, mou, license, citations, source selection, indexing, what can you do, walk me through, guide me, step by step, help me do this, conversation details, keyboard, newline, voice preview, latest messages, message dates, chat timestamps]
 order: 110
 summary: "Ask the in-app assistant to look things up, take actions, and answer how-to questions."
 ---
@@ -19,6 +19,8 @@ the request fails, the message returns to the composer so it can be retried.
 On phones, the Assistant page uses the same compact conversation layout.
 On a computer, the conversation fits the available window height. Scroll the
 message history to read older replies; the composer stays below it.
+The transcript groups messages by date and shows when each message was sent.
+Dates and times use the timezone from **Settings → Profile**.
 Open **Conversation details** for memory, monthly usage, and **Clear chat**.
 Clearing asks for confirmation. Pending approvals stay in the scrolling
 conversation; showing a draft never sends it. Project context remains above
@@ -35,10 +37,43 @@ the assistant** to open it, or **Hide tip** to close the tip. People who have
 used the assistant before do not see the tip. If you hid the tip and want it
 back, use **Settings → Profile → Show hidden tips again**.
 
+## Morning summary
+
+At the start of each work day, the assistant can write to you first. Its
+**morning summary** appears in your assistant conversation and lists:
+
+- **Replies you owe**: questions and requests from people outside the team that
+  are waiting for your answer, oldest first, including ones a teammate left for
+  you (managers and admins only);
+- **Follow-ups due**: email where you are waiting on someone outside the team;
+- **Tasks** that are due today or overdue.
+
+Each line links to the email or task, and lines that are new since your last
+summary show **New**. You get one notification that points to it. The summary
+only comes when something needs you. If nothing changed since yesterday's
+summary, it waits a day before repeating the same list.
+
+Answer the summary in the same conversation, for example "draft the reply to
+Mara", "snooze that for 3 days", or "mark it done". The assistant reads the
+email before it drafts. It asks you for facts it does not have, such as
+payment details, and it shows every email for your approval before it is sent.
+Marking a reply done or snoozing it also needs your approval.
+
+The summary comes on work days at the start of the workspace work day, in the
+workspace timezone. If you work somewhere else, open **Settings ▸ Profile ▸
+Morning summary** and choose **My timezone** (the **Timezone** on your Profile)
+and the time you want it. These settings save as soon as you change them; there
+is no Save button. The section shows **Saved** and when your next summary comes. To stop or restart the morning summary, use the same setting,
+or ask the assistant "stop my morning summary".
+
 ## What you can ask
 
 - **Look things up** — "what are my open tasks?", "which projects are at risk?",
   "what's due this week?". The assistant reads live data and answers.
+- **Stay on track** — "what do I still owe?", "who is waiting on me?", or "what
+  did I forget?". The assistant lists your replies owed, follow-ups due, and
+  tasks due, and can help you draft each reply. A **Ask the assistant** button
+  on each reply owed opens the assistant with that question filled in.
 - **Ask about projects across the portfolio** — filter by project name, status,
   type, priority, source or target language, deadline, team member, rights holder,
   or rights/license state.
@@ -146,7 +181,8 @@ project into the AI conversation. Results default to a compact summary and have
 hard row and response-size limits; the assistant tells you when a broad result
 is partial so you can narrow it. These reads do not expose correspondence,
 private notes, financial details, or credentials. Project health and blocker
-details remain manager/admin-only.
+details remain manager/admin-only. Email threads and replies owed are also
+manager/admin-only.
 If it cannot find a Sastra feature or an internal process, it says so rather than
 inventing steps. A Wiki result can guide you to a video tutorial, but the
 assistant only describes details present in the page's searchable text and

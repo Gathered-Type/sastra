@@ -103,6 +103,7 @@
 - `GET | POST` `/api/cron/assistant-reflection` -> `app/api/cron/assistant-reflection/route.ts`
 - `GET | POST` `/api/cron/database-backup` -> `app/api/cron/database-backup/route.ts`
 - `GET | POST` `/api/cron/donation-upload-cleanup` -> `app/api/cron/donation-upload-cleanup/route.ts`
+- `GET | POST` `/api/cron/follow-through` -> `app/api/cron/follow-through/route.ts`
 - `GET | POST` `/api/cron/gmail-poll` -> `app/api/cron/gmail-poll/route.ts`
 - `GET | POST` `/api/cron/notification-emails` -> `app/api/cron/notification-emails/route.ts`
 - `GET | POST` `/api/cron/recompute-blockers` -> `app/api/cron/recompute-blockers/route.ts`

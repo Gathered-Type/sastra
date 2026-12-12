@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   partnerPrintOptionSchema,
+  partnerFeeCents,
+  type PartnerFeeSchedule,
   type PartnerPrintOption,
 } from "./print-options";
 import { lineAmountCents } from "./compute";
@@ -56,15 +58,14 @@ export type PartnerQuotationInput = z.infer<typeof partnerQuotationSchema>;
 
 export function quotationTotalCents(
   quote: Pick<PartnerQuotationDTO, "lines" | "printOptions">,
+  fee?: PartnerFeeSchedule | null,
 ): number {
-  return (
-    quote.lines.reduce((sum, line) => sum + line.amountCents, 0) +
-    (quote.printOptions?.length
-      ? Math.min(
-          ...quote.printOptions.map((option) => option.partnerAmountCents),
-        )
-      : 0)
-  );
+  const base = quote.lines.reduce((sum, line) => sum + line.amountCents, 0);
+  if (!quote.printOptions?.length) return base + partnerFeeCents(fee, base);
+  return Math.min(...quote.printOptions.map(option => {
+    const subtotal = base + option.partnerAmountCents;
+    return subtotal + partnerFeeCents(fee, subtotal, option.sourceQuoteId);
+  }));
 }
 
 export function publicLineCents(line: PartnerQuoteLine): number {

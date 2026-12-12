@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableName, sql, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
-const mocks = vi.hoisted(() => ({ select: vi.fn(), suggestions: vi.fn(), followUps: vi.fn(), correspondence: vi.fn() }));
+const mocks = vi.hoisted(() => ({ select: vi.fn(), suggestions: vi.fn(), followUps: vi.fn(), correspondence: vi.fn(), replies: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: { select: mocks.select } }));
 vi.mock("@/lib/email/task-suggestions", () => ({ listPendingEmailTaskSuggestionsForUser: mocks.suggestions }));
 vi.mock("@/lib/email/follow-ups", () => ({
@@ -10,6 +10,7 @@ vi.mock("@/lib/email/follow-ups", () => ({
   externalFollowUpEffectiveDueAt: (item: { snoozedUntil: Date | null; dueAt: Date }) => item.snoozedUntil ?? item.dueAt,
 }));
 vi.mock("@/lib/email/queries", () => ({ countThreadsNeedingReview: mocks.correspondence }));
+vi.mock("@/lib/email/reply-items", () => ({ countReplyItemsNeedingOwner: mocks.replies }));
 import { getNavigationBadgeCounts } from "./badge-queries";
 
 const captured = new Map<string, { sql: string; params: unknown[] }>();
@@ -19,6 +20,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   captured.clear();
   mocks.correspondence.mockResolvedValue(4);
+  mocks.replies.mockResolvedValue(2);
   mocks.suggestions.mockResolvedValue([{ id: "reviewable-suggestion" }]);
   mocks.followUps.mockResolvedValue([
     { dueAt: new Date("2037-06-22T00:00:00Z"), snoozedUntil: null },
@@ -45,10 +47,11 @@ beforeEach(() => {
 });
 
 describe("personal badge queries", () => {
-  it("uses workspace-local today, the reviewable queue, and only due manager follow-ups", async () => {
+  it("uses workspace-local today, the reviewable queue, only due manager follow-ups, and replies owed", async () => {
     expect(await getNavigationBadgeCounts({ id: "me", role: "manager" }, "America/Vancouver", now)).toEqual({
-      dueTasks: 1, taskSuggestions: 1, followUps: 1, chat: 7, standups: 1, correspondence: 4,
+      dueTasks: 1, taskSuggestions: 1, followUps: 3, chat: 7, standups: 1, correspondence: 4,
     });
+    expect(mocks.replies).toHaveBeenCalledWith("me", now);
     expect(mocks.suggestions).toHaveBeenCalledWith("me");
     expect(mocks.followUps).toHaveBeenCalledWith("me");
   });
@@ -57,6 +60,7 @@ describe("personal badge queries", () => {
     const counts = await getNavigationBadgeCounts({ id: "me", role: "member" }, "UTC", now);
     expect(counts.followUps).toBe(0);
     expect(mocks.followUps).not.toHaveBeenCalled();
+    expect(mocks.replies).not.toHaveBeenCalled();
     expect(counts.correspondence).toBe(0);
     expect(mocks.correspondence).not.toHaveBeenCalled();
   });

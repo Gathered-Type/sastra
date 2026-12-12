@@ -64,6 +64,14 @@ it("leaves no empty request or partial tiers after a failed write, and allows re
   expect(await createPrintEstimateFromText(projectId, input)).toHaveProperty("count", 3);
 });
 
+it("prefills an unpriced estimate request without saving a print run, quote, or payable", async () => {
+  const planning = { quantities: [1000, 2000], referenceTitle: "The Orchard Atlas" };
+  m.extract.mockResolvedValueOnce({ quotes: [], planning });
+  expect(await createPrintEstimateFromText(projectId, { ...input, reused: false,
+    text: "1000 or 2000 copies with the same specs as The Orchard Atlas" })).toEqual({ estimateRequest: planning });
+  expect(m.transaction).not.toHaveBeenCalled();
+});
+
 it("rejects non-managers before reading the project or spending AI credits", async () => {
   m.auth.mockRejectedValue(new Error("Forbidden"));
   await expect(createPrintEstimateFromText(projectId, input)).rejects.toThrow("Forbidden");

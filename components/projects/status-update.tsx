@@ -225,8 +225,8 @@ export function ProjectStatusUpdate({
     <Card id="status-update" className="scroll-mt-24">
       <CardHeader>
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            Status update
+          <CardTitle>
+            <h2>Latest status update</h2>
           </CardTitle>
           {isManager && !composing ? (
             <Button
@@ -370,7 +370,7 @@ export function ProjectStatusUpdate({
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="flex items-center gap-1.5 text-sm font-medium">
                     <Sparkles className="size-4 text-info" />
-                    AI follow-up
+                    AI summary
                   </p>
                   <Badge
                     variant="outline"

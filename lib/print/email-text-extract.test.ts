@@ -27,3 +27,22 @@ it("retains the reused prices and marks the fallback for review when AI is unava
   expect(result.quotes.map(item => item.quote.unitPrice)).toEqual(["4.150", "3.250", "1.750"]);
   expect(result.quotes.every(item => item.flags.some(flag => flag.kind === "ai_failed") && item.flags.some(flag => flag.kind === "reused_quote"))).toBe(true);
 });
+
+it("keeps alternatives the model missed and leaves the comparison book's quantity out of the request", async () => {
+  m.ai.mockResolvedValue({ quotes: [], planning: { quantities: [1000], referenceTitle: "The Orchard Atlas" } });
+  const result = await extractTextQuoteSuggestions({ ...scope, includePlanning: true,
+    bodyText: "The Orchard Atlas used 500 copies. For the new book, 1,000 copies or 2,000 copies with the same specs as The Orchard Atlas." });
+  expect(result.quotes).toEqual([]);
+  expect(result.planning).toEqual({ quantities: [1000, 2000], referenceTitle: "The Orchard Atlas" });
+});
+
+it.each([
+  ["160 pages, 1k or 2,000 copies, probably same size print spetcs as The Orchard Atlas", { quantities: [1000, 2000], referenceTitle: "The Orchard Atlas" }],
+  ["1000 or 2000.", { quantities: [1000, 2000], referenceTitle: null }],
+  ["Finished size 6.25 × 9 inches and 120 pages", { quantities: [], referenceTitle: null }],
+])("reads explicit planning quantities when the AI provider is unavailable (%s)", async (bodyText, plan) => {
+  m.ai.mockRejectedValue(new Error("Provider unavailable"));
+  const result = await extractTextQuoteSuggestions({ ...scope, includePlanning: true, bodyText });
+  expect(result.quotes.every(({ quote }) => !quote.unitPrice && !quote.totalAmount)).toBe(true);
+  expect(result.planning).toEqual(plan);
+});

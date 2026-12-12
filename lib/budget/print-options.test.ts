@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerQuotePrices, printOptionCostCents, reviewPartnerPrintOptions, type PartnerPrintOption } from "./print-options";
+import { addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerFeeCents, partnerFeeSchedule, partnerQuotePrices, printOptionCostCents, reviewPartnerPrintOptions, type PartnerPrintOption } from "./print-options";
 import { expectedNetCents, grossTargetCents, partnerQuoteTotalCents, suggestPartnerRates } from "./compute";
 import { applyPartnerRates } from "./partner-line-state";
 
@@ -36,6 +36,17 @@ it("replaces the selected printing line with independent prices and preserves le
   expect(partnerQuotePrices(items, options)).toEqual({ baseCents: 40000, minimumCents: 220000, maximumCents: 350000 });
   expect(partnerBaseItems(items, options).map((row) => row.id)).toEqual(["translation", "hidden"]);
   expect(partnerQuotePrices(items)).toEqual({ baseCents: 361800, minimumCents: 361800, maximumCents: 361800 });
+});
+
+it("adds the separate fee to each printing total and apportions just that fee to a partner share", () => {
+  const options = addPartnerPrintOptions([], [candidate], "USD", 40000, 40000, 1250, true);
+  expect(options[0].partnerAmountCents).toBe(156000);
+  const fee = partnerFeeSchedule(items, {
+    mode: "itemized", deductionBps: 1250, showAdministrationFee: true, printOptions: options,
+    publicDescription: null, perCopyQuantity: null, perCopyUnitPrice: null,
+  });
+  expect(partnerQuotePrices(items, options, fee).minimumCents).toBe(224000);
+  expect(partnerFeeCents(fee, 98000, option.sourceQuoteId)).toBe(14000);
 });
 
 // Protect finance snapshots from stale reads, cross-scope sources, and silent currency conversion.

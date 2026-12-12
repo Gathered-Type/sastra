@@ -10,6 +10,14 @@ export type PrintSpecPreset = {
   binding: string | null;
 };
 
+export function findBookSpecPreset(presets: PrintSpecPreset[], title: string): PrintSpecPreset | null {
+  const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const requested = normalize(title);
+  if (!requested) return null;
+  const matches = presets.filter(preset => normalize(preset.projectTitle) === requested);
+  return matches.length === 1 ? matches[0] : null;
+}
+
 /** Newest usable specification per book; never combine fields from different runs. */
 export function bookSpecPresets(rows: PrintSpecPreset[]): PrintSpecPreset[] {
   const books = new Map<string, PrintSpecPreset>();

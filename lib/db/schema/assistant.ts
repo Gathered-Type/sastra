@@ -15,6 +15,7 @@ import {
 
 import { user } from "./auth";
 import type {
+  AssistantMorningSummaryItem,
   AssistantConversationSummary,
   AssistantMemoryCategory,
   AssistantLessonScope,
@@ -304,5 +305,42 @@ export const assistantSettings = pgTable("assistant_settings", {
   monthlyBudgetUsd: doublePrecision("monthly_budget_usd").notNull().default(5),
   enabled: boolean("enabled").notNull().default(true),
   memoryEnabled: boolean("memory_enabled").notNull().default(true),
+  // The person's own switch for the assistant's morning summary message.
+  morningSummariesEnabled: boolean("morning_summaries_enabled").notNull().default(true),
+  // "workspace" uses the workspace time zone; "profile" uses the person's own
+  // Profile time zone, for teammates who work somewhere else.
+  morningSummaryTimeZone: text("morning_summary_time_zone")
+    .$type<"workspace" | "profile">()
+    .notNull()
+    .default("workspace"),
+  // Local "HH:MM"; null means the start of the workspace work day.
+  morningSummaryTime: text("morning_summary_time"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/**
+ * One morning summary the assistant posted into a person's conversation.
+ * `items` is what the card links to; `itemKeys` lets the next summary tell
+ * new work from work it already mentioned, so it can stay quiet.
+ */
+export const assistantMorningSummaries = pgTable(
+  "assistant_morning_summaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Workspace-local calendar date (yyyy-mm-dd) the summary belongs to.
+    localDate: text("local_date").notNull(),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => assistantMessages.id, { onDelete: "cascade" }),
+    items: jsonb("items").$type<AssistantMorningSummaryItem[]>().notNull(),
+    itemKeys: text("item_keys").array().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("assistant_morning_summaries_user_date_uq").on(t.userId, t.localDate),
+    index("assistant_morning_summaries_message_idx").on(t.messageId),
+  ]
+);

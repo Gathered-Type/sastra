@@ -9,6 +9,8 @@ import { runAgreementIndex } from "@/lib/agreement-chat/indexing";
 import { runScheduledBackupCheck } from "@/lib/backup/service";
 import { reevaluateSharedMouPayments } from "@/lib/agreements/readiness-engine";
 import { runAssistantReflection } from "@/lib/assistant/reflection";
+import { nextMorningSummaryDue, postDueMorningSummaries } from "@/lib/assistant/morning-summary";
+import { runAfterResponse } from "@/lib/after-response";
 import { recomputeAllBlockers } from "@/lib/blockers/engine";
 import { writeProjectSnapshots } from "@/lib/blockers/snapshots";
 import { ensureRoyaltyReminderTasksForAllProjects } from "@/lib/budget/actions";
@@ -36,7 +38,15 @@ import {
   refreshFollowUpSummary,
 } from "@/lib/email/follow-ups";
 import { runEmailSignalReflection } from "@/lib/email/signal-reflection";
+import {
+  closePrinterReplyItems,
+  notifyDueReplyItems,
+  readProposalChoices,
+  recheckOpenReplyAddressees,
+  runReplyTrackingQueue,
+} from "@/lib/email/reply-tracking";
 import { reflectEmailTaskFeedback } from "@/lib/email/task-reflection";
+import { matchInvoicesSentByEmail } from "@/lib/budget/invoice-email-match";
 import {
   isGmailCaptureEnabled,
   runCaptureSync,
@@ -73,8 +83,10 @@ import {
   HOUR_MS,
   intervalDue,
   isInWeeklyWindow,
+  isWithinWorkHours,
   MINUTE_MS,
   nextLocalOccurrence,
+  nextWorkHoursStart,
   nextWeeklyWindow,
   pollingDue,
   sameLocalHour,
@@ -102,6 +114,7 @@ export const CRON_JOB_NAMES = [
   "security-monitor",
   "assistant-reflection",
   "database-backup",
+  "follow-through",
 ] as const;
 
 export type CronJobName = (typeof CRON_JOB_NAMES)[number];
@@ -761,6 +774,44 @@ const databaseBackup: ScheduledJob = {
   },
 };
 
+/**
+ * Replies owed and the assistant's morning summary. Reading mail for replies
+ * owed is AI work, so it continues after the tick responds; reminders and the
+ * summary are plain queries. Outside work hours the job sleeps until the next
+ * work day starts, so an idle workspace's database is not woken for it.
+ */
+const followThrough: ScheduledJob = {
+  name: "follow-through",
+  async nextDue({ now, lastRunAt, workspace }) {
+    const schedule = workSchedule(workspace);
+    // A teammate who chose their own time zone may start their day while the
+    // workspace is closed, so their summary can wake the job too.
+    const summary = await nextMorningSummaryDue(now, lastRunAt, workspace);
+    if (!isWithinWorkHours(now, schedule)) {
+      return earliest(nextWorkHoursStart(now, schedule), summary);
+    }
+    return earliest(intervalDue(now, lastRunAt, 15 * MINUTE_MS), summary);
+  },
+  async run({ now, workspace }) {
+    const workHours = isWithinWorkHours(now, workSchedule(workspace));
+    runAfterResponse("reply tracking", async () => {
+      await closePrinterReplyItems(now);
+      await recheckOpenReplyAddressees(25, now);
+      await runReplyTrackingQueue(25, now);
+      await readProposalChoices(10, now);
+      await matchInvoicesSentByEmail();
+    });
+    // Reminders follow the workspace day; summaries follow each person's clock.
+    const replyReminders = workHours ? await notifyDueReplyItems(now) : 0;
+    const summaries = await postDueMorningSummaries(now, workspace);
+    return {
+      ok: true,
+      note: `${replyReminders} reply reminders · ${summaries.posted} morning summaries`,
+      result: { replyReminders, summaries },
+    };
+  },
+};
+
 const lectioSync: ScheduledJob = {
   name: "lectio-sync",
   async nextDue({ now, lastRunAt, workspace }) {
@@ -787,4 +838,5 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   securityMonitor,
   assistantReflection,
   databaseBackup,
+  followThrough,
 ];

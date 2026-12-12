@@ -59,7 +59,7 @@ import {
 import { BudgetSetupGuide } from "./budget-setup-guide";
 import { PartnerQuotePanel } from "@/components/budget/partner-quote-panel";
 import { applyPartnerLinePatch, applyPartnerRates, type PartnerLinePatch, type PartnerRateResult } from "@/lib/budget/partner-line-state";
-import { partnerQuotePrices, type PartnerPrintCandidate } from "@/lib/budget/print-options";
+import { partnerFeeSchedule, partnerPerCopySubtotalCents, partnerQuotePrices, type PartnerPrintCandidate } from "@/lib/budget/print-options";
 import type { PartnerQuotePresentation } from "@/lib/budget/presentation-input";
 
 // The print/ship line stores its status in the label, e.g. "Printing — 3,000
@@ -602,13 +602,11 @@ export function BudgetManager({
     : internalCostCents;
   const deductionReserveCents =
     minimumFundingTargetCents - internalCostCents;
-  const itemizedPartnerTotal =
-    partnerQuotePrices(items, presentation?.printOptions).minimumCents / 100;
+  const fee = partnerFeeSchedule(items, presentation);
   const partnerTotal =
     presentation?.mode === "per_copy"
-      ? (presentation.perCopyQuantity ?? 0) *
-        Number(presentation.perCopyUnitPrice ?? 0)
-      : itemizedPartnerTotal;
+      ? (partnerPerCopySubtotalCents(presentation) + (fee?.base.feeCents ?? 0)) / 100
+      : partnerQuotePrices(items, presentation?.printOptions, fee).minimumCents / 100;
   const fundingTarget = presentation ? partnerTotal : total;
   const expectedPartnerNet = presentation
     ? expectedNetCents(
@@ -1102,9 +1100,9 @@ export function BudgetManager({
                   >
                     This is the extra funding needed so the project costs remain
                     available after your organization retains its donation fee.
-                    Sastra calculates it from the gross funding target; it is not
-                    an editable expense and is never shown as a fee line to the
-                    partner.
+                    Sastra calculates it from the minimum funding target. In the
+                    partner quote settings, you can show the fee based on the
+                    price you quote.
                   </HelpTip>
                 </span>
                 <span className="shrink-0 font-medium tabular-nums">

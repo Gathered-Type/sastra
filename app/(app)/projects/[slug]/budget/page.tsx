@@ -28,7 +28,13 @@ import {
   listReceipts,
   listRoyaltyPayments,
 } from "@/lib/budget/queries";
-import { partnerQuotePrices } from "@/lib/budget/print-options";
+import { partnerFeeCents, partnerFeeSchedule, partnerPerCopySubtotalCents, partnerQuotePrices, partnerShareFeeSchedule } from "@/lib/budget/print-options";
+import {
+  copiesLabel,
+  readPrintChoice,
+  readPrintChoices,
+  rebuildPrintChoices,
+} from "@/lib/proposals/print-choice";
 import { getMainShippingPrintSource, shippingSpecsFromPrint } from "@/lib/budget/shipping-estimate-queries";
 import { shippingForQuote } from "@/lib/print/quote-shipping";
 import { shippingRatesFromWorkspace } from "@/lib/budget/shipping-estimate";
@@ -352,7 +358,38 @@ export default async function ProjectBudgetPage({
   const paymentReceiptIds = new Set(
     payments.flatMap((payment) => (payment.receiptId ? [payment.receiptId] : []))
   );
+  // Printing options each proposal offered: as sent, or rebuilt for proposals
+  // sent before Sastra saved them (then flagged when prices may differ).
+  const projectPrintOptions =
+    presentation?.mode === "itemized" ? presentation.printOptions ?? [] : [];
+  const fee = partnerFeeSchedule(items, presentation);
+  const projectPrices = partnerQuotePrices(items, projectPrintOptions, fee);
+  const projectPrintBaseCents = projectPrices.baseCents;
+  function proposalChoices(proposal: (typeof proposals)[number]) {
+    const saved = readPrintChoices(proposal.printChoices);
+    if (saved.length) return { choices: saved, choicesAsSent: true };
+    const quotation = proposal.partnerQuotationId
+      ? partnerQuotations.find((quote) => quote.id === proposal.partnerQuotationId) ?? null
+      : null;
+    if (proposal.partnerQuotationId && !quotation) return { choices: [], choicesAsSent: false };
+    const rebuilt = rebuildPrintChoices({
+      askedCents: toCents(proposal.totalAmount),
+      quotation,
+      projectBaseCents: projectPrintBaseCents,
+      projectOptions: projectPrintOptions,
+    });
+    return { choices: rebuilt.choices, choicesAsSent: rebuilt.matchesSent };
+  }
+  const invoiceStatusByPayment = new Map(
+    invoices
+      .filter((invoice) => invoice.mouPaymentId && invoice.status !== "void")
+      .map((invoice) => [invoice.mouPaymentId!, invoice.status])
+  );
   const fundingProposals = proposals.map((proposal) => ({
+    ...proposalChoices(proposal),
+    chosen: readPrintChoice(proposal.chosenPrintChoice),
+    suggested: readPrintChoice(proposal.suggestedPrintChoice),
+    suggestedEvidence: proposal.suggestedChoiceEvidence,
     id: proposal.id,
     partnerLabel:
       proposal.partnerName?.trim() ||
@@ -379,6 +416,8 @@ export default async function ProjectBudgetPage({
       amount: payment.amount,
       paidAt: payment.paidAt,
       receiptId: payment.receiptId,
+      trigger: payment.trigger,
+      invoiceStatus: invoiceStatusByPayment.get(payment.id) ?? null,
     })),
     receipts: receipts.map((receipt) => ({
       id: receipt.id,
@@ -401,11 +440,25 @@ export default async function ProjectBudgetPage({
     }`,
     fundingPath: proposal.fundingPath,
   }));
+  // Once partners choose a printing option, the funding target is that
+  // option's price instead of the lowest one.
+  const chosenOptions = fundingProposals.flatMap((proposal) => {
+    const answer = proposalAnswer(proposal);
+    return proposal.chosen && answer !== "waiting" && answer !== "declined" ? [proposal.chosen] : [];
+  });
+  const chosenProjectOption =
+    new Set(chosenOptions.map((choice) => choice.quantity)).size === 1
+      ? projectPrintOptions.find((option) => option.sourceQuoteId === chosenOptions[0].sourceQuoteId) ??
+        projectPrintOptions.find((option) => option.quantity === chosenOptions[0].quantity) ??
+        null
+      : null;
+  const selectedSubtotal = projectPrintBaseCents + (chosenProjectOption?.partnerAmountCents ?? 0);
   const partnerQuoteTotal = presentation
     ? presentation.mode === "per_copy"
-      ? (presentation.perCopyQuantity ?? 0) *
-        Number(presentation.perCopyUnitPrice ?? 0)
-      : partnerQuotePrices(items, presentation.printOptions).minimumCents / 100
+      ? (partnerPerCopySubtotalCents(presentation) + (fee?.base.feeCents ?? 0)) / 100
+      : chosenProjectOption
+        ? (selectedSubtotal + partnerFeeCents(fee, selectedSubtotal, chosenProjectOption.sourceQuoteId)) / 100
+        : projectPrices.minimumCents / 100
     : items.reduce((sum, item) => sum + Number(item.amount), 0);
   // Imports committed before funded licenses linked their payer to Budget can
   // still show the agreement party immediately. New imports persist this link;
@@ -502,6 +555,12 @@ export default async function ProjectBudgetPage({
       ? round.assignments.filter((assignment) => assignment.decision !== "approved").length
       : 0;
   const pendingApprovalCount = waitingApprovers(approvalState?.active);
+  const invoiceDue = fundingAttention.invoiceDue.map((due) => ({
+    ...due,
+    hasInvoice: invoiceStatusByPayment.has(due.paymentId),
+    partnerLabel:
+      fundingProposals.find((proposal) => proposal.id === due.proposalId)?.partnerLabel ?? "The partner",
+  }));
   const committedTotal = committedFundingTotal(items.reduce((sum, item) => sum + Number(item.amountSecured), 0), promisedFunding, receivedContributions);
   const attentionSummary = buildBudgetAttentionSummary({
     currency: settings.currency,
@@ -511,6 +570,14 @@ export default async function ProjectBudgetPage({
     proposalsWaitingCount: fundingAttention.waitingCount,
     oldestProposalWaitingDays: fundingAttention.oldestWaitingDays,
     agreedWithoutPaymentsCount: fundingAttention.agreedWithoutPaymentsCount,
+    waitingProposalId: fundingAttention.waitingProposalId,
+    waitingChoice: (() => {
+      const waiting = fundingProposals.find((proposal) => proposal.id === fundingAttention.waitingProposalId);
+      return waiting?.suggested
+        ? `${waiting.partnerLabel} chose ${copiesLabel(waiting.suggested.quantity)} in an email`
+        : null;
+    })(),
+    invoiceDue: invoiceDue.map(({ paymentId, amountCents, partnerLabel }) => ({ paymentId, amountCents, partnerLabel })),
     approvalStatus: approvalState?.active?.status ?? null,
     pendingApprovalCount,
     overdueReceivableCount: overdueReceivables.length,
@@ -582,6 +649,11 @@ export default async function ProjectBudgetPage({
           waitingCount: fundingAttention.waitingCount,
           oldestWaitingDays: fundingAttention.oldestWaitingDays,
           agreedWithoutPaymentsCount: fundingAttention.agreedWithoutPaymentsCount,
+          agreedToPayCount: fundingProposals.filter((proposal) => {
+            const answer = proposalAnswer(proposal);
+            return answer === "mou" || answer === "no_mou";
+          }).length,
+          invoiceDue,
           hasFunding: payments.length > 0 || receipts.length > 0 || seriesTransfers.length > 0,
           printHref: `/projects/${slug}/print`,
         })
@@ -649,7 +721,7 @@ export default async function ProjectBudgetPage({
       ) : null}
       </div>
       {fundingOverview ? <ProjectFundingOverview funding={fundingOverview} slug={slug} view="summary" title="Funding summary" id="budget-funding" quotation={{ totalCents: Math.round(partnerQuoteTotal * 100), currency: settings.currency }} /> : <dl className="flex flex-wrap gap-x-8 gap-y-3 rounded-xl border bg-card px-4 py-3" aria-label="Budget summary">
-        {[{ label: presentation?.mode === "itemized" && presentation.printOptions.length ? "Partner quotation from" : "Partner quotation", value: partnerQuoteTotal }, { label: "Committed funding", value: committedTotal }, { label: "Funding gap", value: Math.max(0, partnerQuoteTotal - committedTotal) }].map(item => <div key={item.label}><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="text-base font-semibold tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: settings.currency }).format(item.value)}</dd></div>)}
+        {[{ label: chosenProjectOption ? `Partner quotation (${copiesLabel(chosenProjectOption.quantity)})` : presentation?.mode === "itemized" && presentation.printOptions.length ? "Partner quotation from" : "Partner quotation", value: partnerQuoteTotal }, { label: "Committed funding", value: committedTotal }, { label: "Funding gap", value: Math.max(0, partnerQuoteTotal - committedTotal) }].map(item => <div key={item.label}><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="text-base font-semibold tabular-nums">{new Intl.NumberFormat(undefined, { style: "currency", currency: settings.currency }).format(item.value)}</dd></div>)}
       </dl>}
       {showSeries ? <ProjectBookSeries project={project} membership={seriesMembership} choices={seriesChoices} /> : null}
       <BudgetAttentionSummary summary={displayedAttentionSummary} />
@@ -686,6 +758,7 @@ export default async function ProjectBudgetPage({
                   mode: presentation.mode,
                   printOptions: presentation.printOptions,
                   deductionBps: presentation.deductionBps,
+                  showAdministrationFee: presentation.showAdministrationFee,
                   publicDescription: presentation.publicDescription,
                   perCopyQuantity: presentation.perCopyQuantity,
                   perCopyUnitPrice: presentation.perCopyUnitPrice,
@@ -841,6 +914,7 @@ export default async function ProjectBudgetPage({
           printOptions={
             presentation?.mode === "itemized" ? (presentation.printOptions ?? []) : []
           }
+          fee={partnerShareFeeSchedule(items, presentation)}
           approvalContext={{
             canOverride: isSuperAdminRole(role),
             currentUserId: session.user.id,

@@ -27,11 +27,17 @@ export function invoiceEmailFallback(input: DraftIdentity & {
   agreementName?: string;
   amountLabel?: string;
   paymentTrigger: string;
+  /** Funding without an MoU has no signing installment. */
+  fundingBasis?: string | null;
+  /** What the payment is for, as agreed, for example "Project funding (printing of 2,000 copies)". */
+  workSummary?: string | null;
   evidence?: readonly { requirement: string; url: string }[];
 }) {
   const projects = input.projectTitles.filter((title) => title.trim()).join("; ");
   const context = projects || input.agreementName || "Project funding";
-  const stage = input.paymentTrigger === "on_signing" ? "signing installment"
+  const summary = input.workSummary?.trim();
+  const stage = summary ? `${summary.charAt(0).toLowerCase()}${summary.slice(1)}`
+    : input.paymentTrigger === "on_signing" ? input.fundingBasis === "no_mou" || input.fundingBasis === "invoice_only" ? "first installment" : "signing installment"
     : input.paymentTrigger === "on_completion" ? "final installment" : "scheduled installment";
   const evidence = input.evidence?.filter((item) => item.url.trim()) ?? [];
   return {

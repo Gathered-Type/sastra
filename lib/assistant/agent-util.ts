@@ -229,3 +229,32 @@ export function parseToolArgs(
   validateValue(clean, { ...schema, additionalProperties: false }, "arguments");
   return clean;
 }
+
+/**
+ * Words that decide which tools the model is offered. A short answer such as
+ * "ask her to use the memo line" continues the previous exchange, so the
+ * previous user message and the assistant's latest reply count too; otherwise
+ * the tools that exchange needed would disappear mid-conversation.
+ */
+export function toolRoutingText(
+  rows: ReadonlyArray<{ role: string; content: string | null }>,
+  currentText: string | undefined
+): string | undefined {
+  if (!currentText) return currentText;
+  const earlier: string[] = [];
+  let users = 0;
+  let assistant = false;
+  for (let index = rows.length - 1; index >= 0 && (users < 2 || !assistant); index -= 1) {
+    const row = rows[index];
+    if (!row.content) continue;
+    if (row.role === "user") {
+      users += 1;
+      // The newest user row is the current message itself.
+      if (users === 2) earlier.push(row.content);
+    } else if (row.role === "assistant" && !assistant) {
+      assistant = true;
+      earlier.push(row.content);
+    }
+  }
+  return [...earlier.map((text) => text.slice(0, 1_500)), currentText].join("\n");
+}

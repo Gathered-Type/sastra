@@ -31,6 +31,12 @@ export type ProposalRow = {
   status: string;
   sentAt: Date;
   sentByName: string | null;
+  /** Printing options as sent; null for proposals sent before they were saved. */
+  printChoices: unknown;
+  chosenPrintChoice: unknown;
+  /** The option Sastra read in the partner's reply, and the words it found. */
+  suggestedPrintChoice: unknown;
+  suggestedChoiceEvidence: string | null;
 };
 
 export async function listProposals(
@@ -57,6 +63,10 @@ export async function listProposals(
       status: proposalSubmissions.status,
       sentAt: proposalSubmissions.sentAt,
       sentByName: user.name,
+      printChoices: proposalSubmissions.printChoices,
+      chosenPrintChoice: proposalSubmissions.chosenPrintChoice,
+      suggestedPrintChoice: proposalSubmissions.suggestedPrintChoice,
+      suggestedChoiceEvidence: proposalSubmissions.suggestedChoiceEvidence,
     })
     .from(proposalSubmissions)
     .leftJoin(user, eq(user.id, proposalSubmissions.sentByUserId))

@@ -71,6 +71,7 @@ import {
 } from "@/lib/print/proof-attachment";
 import { advancePrintRunStatus } from "@/lib/print/run-status";
 import { ensurePrintProofProjectUpdateSuggestion } from "@/lib/email/project-update-suggestions";
+import { runReplyTrackingQueue } from "@/lib/email/reply-tracking";
 
 /**
  * Upper size bound for auto-extracting an invoice PDF. Real printer invoices are
@@ -712,6 +713,9 @@ async function ingestNormalized(
       refreshFollowUpSummary(followUpId)
     );
   }
+  // Replies owed: read new mail in arrival order after the response, so a
+  // teammate's reply is settled against the questions that came before it.
+  runAfterResponse("reply tracking", () => runReplyTrackingQueue());
 
   return {
     threadRowId: thread.id,

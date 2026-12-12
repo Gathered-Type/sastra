@@ -100,6 +100,35 @@ describe("buildBudgetAttentionSummary", () => {
     ]);
     expect(summary.nextAction?.href).toBe("#partner-proposals");
   });
+
+  it("leads to the waiting answer before remaining funding, then to the invoice once agreed", () => {
+    const base = {
+      currency: "USD",
+      quotationTotalCents: 214_082,
+      committedFundingCents: 0,
+      approvalStatus: null,
+      pendingApprovalCount: 0,
+      overdueReceivableCount: 0,
+      overdueReceivableCents: 0,
+      reconciliationIssueCount: 0,
+    };
+    const waiting = buildBudgetAttentionSummary({
+      ...base,
+      proposalsWaitingCount: 1,
+      oldestProposalWaitingDays: 27,
+      waitingProposalId: "p1",
+    });
+    expect(waiting.nextAction).toEqual({
+      label: "1 proposal waiting for an answer",
+      href: "#record-answer-p1",
+    });
+    const agreed = buildBudgetAttentionSummary({
+      ...base,
+      committedFundingCents: 214_082,
+      invoiceDue: [{ paymentId: "m1", amountCents: 107_041, partnerLabel: "Mara Quill" }],
+    });
+    expect(agreed.nextAction).toEqual({ label: "Ready to invoice", href: "#mou-payment-m1" });
+  });
 });
 
 it("asks for funding review before claiming a funding gap or overdue balance from an incomplete schedule", () => {

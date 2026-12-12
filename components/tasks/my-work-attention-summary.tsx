@@ -5,9 +5,11 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { navigationBadgeFor, type NavigationBadgeCounts } from "@/lib/navigation/badges";
 
-export function MyWorkAttentionSummary({ counts, onShowDueTasks }: {
+export function MyWorkAttentionSummary({ counts, onShowDueTasks, emailHref = "#external-follow-ups" }: {
   counts: NavigationBadgeCounts;
   onShowDueTasks: () => void;
+  /** The first email section on the page: replies owed when there are any. */
+  emailHref?: string;
 }) {
   const total = navigationBadgeFor("/tasks", counts)?.count ?? 0;
   if (total === 0) return null;
@@ -19,8 +21,8 @@ export function MyWorkAttentionSummary({ counts, onShowDueTasks }: {
         {counts.dueTasks > 0 ? <Button variant="secondary" size="sm" className="min-h-11 sm:min-h-9" onClick={onShowDueTasks}>
           {counts.dueTasks} {counts.dueTasks === 1 ? "task" : "tasks"} due
         </Button> : null}
-        {counts.followUps > 0 ? <Link href="#external-follow-ups" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11 sm:min-h-9" })}>
-          {counts.followUps} email {counts.followUps === 1 ? "follow-up" : "follow-ups"}
+        {counts.followUps > 0 ? <Link href={emailHref} className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11 sm:min-h-9" })}>
+          {counts.followUps} email {counts.followUps === 1 ? "reply or follow-up" : "replies and follow-ups"}
         </Link> : null}
         {counts.taskSuggestions > 0 ? <Link href="#suggestions" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-11 sm:min-h-9" })}>
           {counts.taskSuggestions} {counts.taskSuggestions === 1 ? "suggestion" : "suggestions"} to review

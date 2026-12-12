@@ -55,3 +55,7 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /browser-performance-report/
+
+# Private local trial state and logs
+/.gt-local/
+deploy/compose/.env

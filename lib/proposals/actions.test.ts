@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { budgetApprovalFingerprint } from "@/lib/budget/approval-fingerprint";
+import type { BudgetPresentation, BudgetSettings } from "@/lib/budget/queries";
 import {
   PartnerQuotationError,
   partnerQuotationVersion,
@@ -7,7 +9,9 @@ import {
 
 const mocks = vi.hoisted(() => ({
   guard: vi.fn(),
+  budgetData: vi.fn(),
   context: vi.fn(),
+  draft: vi.fn(),
   send: vi.fn(),
   allocatedFile: vi.fn(),
   approval: vi.fn(),
@@ -43,7 +47,7 @@ vi.mock("@/lib/db", async () => {
   };
 });
 vi.mock("@/lib/budget/queries", () => ({
-  getBudgetData: async () => ({ settings: {}, items: [], presentation: null }),
+  getBudgetData: mocks.budgetData,
 }));
 vi.mock("@/lib/budget/partner-quotation-context", () => ({
   getPartnerQuotationContext: mocks.context,
@@ -73,7 +77,7 @@ vi.mock("@/lib/email/draft-store", () => ({
   removeEmailDraftForUser: mocks.drafts,
 }));
 vi.mock("@/lib/print/actions", () => ({
-  draftWithAi: async () => ({ subject: "Subject", body: "Body" }),
+  draftWithAi: mocks.draft,
 }));
 import { draftMouProposal, sendMouProposal } from "./actions";
 
@@ -100,6 +104,8 @@ const input = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.guard.mockResolvedValue({ user: { id: "manager", name: "Manager" } });
+  mocks.draft.mockResolvedValue({ subject: "Subject", body: "Body" });
+  mocks.budgetData.mockResolvedValue({ settings: {}, items: [], presentation: null });
   mocks.context.mockResolvedValue({
     quote,
     settings: {
@@ -120,6 +126,40 @@ beforeEach(() => {
     snapshot: { currency: "USD" },
   });
   mocks.send.mockResolvedValue({ threadKey: "thread" });
+});
+
+it("replaces a generated proposal that exposes internal wording with a draft for the partner", async () => {
+  mocks.draft.mockResolvedValueOnce({
+    subject: "Funding proposal for Book",
+    body: "The partner-safe project quotation spreadsheet is attached.",
+  });
+
+  expect(await draftMouProposal("project", null, quote.id)).toMatchObject({
+    subject: "Funding proposal: Book",
+    body: expect.stringContaining("The attached quotation sets out the work and budget."),
+    recipientEmail: quote.contactEmail,
+  });
+});
+
+it("preserves a generated proposal written for the partner", async () => {
+  const message = {
+    subject: "Funding proposal for Book",
+    body: "Hello Reviewer, please review the attached quotation for audio production.",
+  };
+  mocks.draft.mockResolvedValueOnce(message);
+
+  expect(await draftMouProposal("project", null, quote.id)).toMatchObject(message);
+});
+
+it("blocks a per-copy attachment if fee disclosure changed before the send was authorized", async () => {
+  const settings = { currency: "USD", partnerContactEmail: quote.contactEmail } as BudgetSettings;
+  const presentation = { mode: "per_copy", perCopyQuantity: 100, perCopyUnitPrice: "5.00", deductionBps: 1250, showAdministrationFee: true } as BudgetPresentation;
+  mocks.budgetData.mockResolvedValueOnce({ settings, items: [], presentation });
+  const fingerprint = budgetApprovalFingerprint(settings, [], { ...presentation, showAdministrationFee: false });
+  mocks.approval.mockResolvedValueOnce({ ok: true, approvalRequired: false, fingerprint, snapshot: { currency: "USD", fingerprint } });
+  expect(await sendMouProposal("project", input)).toHaveProperty("error");
+  expect(mocks.put).not.toHaveBeenCalled();
+  expect(mocks.send).not.toHaveBeenCalled();
 });
 
 // Protect the irreversible boundary: the selected saved share determines both recipient and money.

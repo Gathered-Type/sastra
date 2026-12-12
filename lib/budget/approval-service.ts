@@ -21,6 +21,7 @@ import {
   budgetApprovalFingerprint,
   budgetApprovalTotal,
 } from "@/lib/budget/approval-fingerprint";
+import { partnerShareFeeSchedule } from "@/lib/budget/print-options";
 import { notifyMany } from "@/lib/notifications";
 import { canSendBudgetProposal } from "@/lib/budget/approval-rules";
 
@@ -60,7 +61,7 @@ export async function getBudgetApprovalSnapshot(
         .digest("hex"),
       quotationTitle: quote.title,
       currency: quote.currency,
-      totalAmount: (quotationTotalCents(quote) / 100).toFixed(2),
+      totalAmount: (quotationTotalCents(quote, partnerShareFeeSchedule(items, presentation)) / 100).toFixed(2),
     };
   }
   return {

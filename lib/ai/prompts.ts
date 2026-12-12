@@ -13,7 +13,7 @@ export {
 } from "@/lib/ai/plan-schema";
 export { EXTRACTION_SYSTEM_PROMPT } from "@/lib/imports/schema";
 export { PRINT_QUOTE_SYSTEM_PROMPT } from "@/lib/print/extract-schema";
-export { PRINT_TEXT_QUOTE_SYSTEM_PROMPT } from "@/lib/print/text-extract-schema";
+export { PRINT_ESTIMATE_NOTE_SYSTEM_PROMPT, PRINT_TEXT_QUOTE_SYSTEM_PROMPT } from "@/lib/print/text-extract-schema";
 export { DONATION_CSV_FORMAT_SYSTEM_PROMPT } from "@/lib/donations/csv-format-schema";
 
 export type PromptManifestEntry = {
@@ -65,6 +65,12 @@ export const PROMPT_MANIFEST: PromptManifestEntry[] = [
   {
     taskKey: "print_text_quote_extract",
     promptName: "PRINT_TEXT_QUOTE_SYSTEM_PROMPT",
+    version: 1,
+    file: "lib/print/text-extract-schema.ts",
+  },
+  {
+    taskKey: "print_text_quote_extract",
+    promptName: "PRINT_ESTIMATE_NOTE_SYSTEM_PROMPT",
     version: 1,
     file: "lib/print/text-extract-schema.ts",
   },
@@ -122,6 +128,12 @@ export const PROMPT_MANIFEST: PromptManifestEntry[] = [
     promptName: "external follow-up waiting-state summarizer",
     version: 1,
     file: "lib/email/follow-ups.ts",
+  },
+  {
+    taskKey: "email_reply_tracking",
+    promptName: "replies-owed finder, reply reconciler, and proposal choice reader",
+    version: 4,
+    file: "lib/email/reply-tracking-policy.ts",
   },
   {
     taskKey: "email_rights_document",

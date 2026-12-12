@@ -10,6 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+For a fresh installation read [setup/README.md](setup/README.md) first. For self-hosting, price the full plan in the owner’s region and prepare private settings with `node setup/host.mjs`. Use `node setup.mjs` only for a local trial. Obtain approval before charges, DNS changes or public access. Verify sign-in, persistence and restore before handoff. Keep secrets out of chat, logs and Git.
+
 # AI context index
 
 Start with `.ai/repo-map.md` for a compact map of routes, schema exports,
@@ -35,6 +37,13 @@ financial correctness, data integrity, and failure recovery. Run focused checks
 during development and retain the existing full checks required before a PR.
 This policy governs the value of new coverage; it does not bypass CI or the
 mutation-feedback verification requirements below.
+
+Run the checks on your machine before you push: `pnpm typecheck`, `pnpm lint`
+and `pnpm test`, plus `pnpm test:browser` for interface changes. Keep a pull
+request as a draft while you iterate, since hosted checks skip drafts, and mark
+it ready once the local checks pass. Push finished work together: every push
+to a ready pull request runs the full suite again, and hosted minutes are
+limited.
 
 # Help documentation upkeep
 

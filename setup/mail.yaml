@@ -1,0 +1,5 @@
+services:
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    ports:
+      - "127.0.0.1:${LOCAL_MAIL_PORT:?choose a mail port}:8025"

@@ -1,8 +1,10 @@
 # Coolify
 
+For a new installation use the [guided setup](../../setup/README.md) with `compose.coolify.yaml`. It includes PostgreSQL, migrations and a scheduler. Only route the app service.
+
 Sastra runs well on [Coolify](https://coolify.io). Two options:
 
-1. **Compose**: paste `deploy/compose/docker-compose.yml` as a Docker Compose
+1. **Compose**: use `compose.coolify.yaml` as a Docker Compose
    resource and set the variables from `deploy/compose/.env.example` in the
    Coolify UI. Coolify handles HTTPS and the domain.
    For a managed database, use `deploy/compose/docker-compose.neon.yml`
@@ -21,7 +23,7 @@ Pin the tested PostgreSQL 18.6/pgvector 0.8.6 image from the Compose bundle.
 Either way:
 
 - Set `BETTER_AUTH_URL` to the exact public HTTPS URL.
-- Add one **Scheduled Task** that runs every minute:
+- Only when no scheduler container is running, add one **Scheduled Task** that runs every minute:
   `curl -fsS -X POST "http://127.0.0.1:3000/api/cron/tick" -H "Authorization: Bearer $CRON_SECRET"`
 - Use `/api/health` as the container healthcheck.
 - Optional database backups use that same minute task. Set `BACKUP_S3_*` and

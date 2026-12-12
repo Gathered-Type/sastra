@@ -19,7 +19,6 @@ import {
   files,
   emailThreads,
   emailThreadProjects,
-  invoiceDeliveries,
   invoices,
   mouPaymentProjects,
   mouPayments,
@@ -78,6 +77,7 @@ import { formatDate } from "@/lib/format";
 import { allCoveredProjectsComplete } from "@/lib/budget/mou-payments";
 import { allocateSharedReceipt } from "@/lib/agreements/readiness";
 import { revalidateBudget as revalidate } from "./revalidate";
+import { finishInvoiceDelivery } from "./invoice-delivery";
 import { budgetPresentationSchema } from "./presentation-input";
 import {
   getSharedPaymentReadiness,
@@ -143,7 +143,7 @@ type MouInvoiceTaskSource = {
   dueDate: string | null;
   notes: string | null;
   projectTitle: string;
-  /** "no_mou" drops MoU wording; anything else keeps the original copy. */
+  /** Funding without an MoU uses invoice wording. */
   fundingBasis?: string | null;
   partnerName?: string | null;
 };
@@ -152,11 +152,13 @@ function mouInvoiceTaskCopy(
   pay: MouInvoiceTaskSource,
   settings: { partnerName: string | null; partnerContact: string | null }
 ) {
-  const noMou = pay.fundingBasis === "no_mou";
+  const noMou = pay.fundingBasis === "no_mou" || pay.fundingBasis === "invoice_only";
   const triggerLabel =
-    noMou && pay.trigger === "on_signing"
-      ? "on partner agreement"
-      : MOU_TRIGGER_LABELS[pay.trigger] ?? MOU_TRIGGER_LABELS.custom;
+    pay.fundingBasis === "invoice_only" && pay.trigger === "on_signing"
+      ? "on invoice"
+      : noMou && pay.trigger === "on_signing"
+        ? "on partner agreement"
+        : MOU_TRIGGER_LABELS[pay.trigger] ?? MOU_TRIGGER_LABELS.custom;
   const invoice = noMou ? "funding invoice" : "MoU invoice";
   const title =
     pay.trigger === "on_completion"
@@ -521,6 +523,7 @@ export async function saveBudgetPresentation(
     mode: parsed.mode,
     printOptions,
     deductionBps,
+    showAdministrationFee: parsed.showAdministrationFee,
     publicDescription: parsed.publicDescription?.trim() || null,
     perCopyQuantity: parsed.perCopyQuantity ?? null,
     perCopyUnitPrice:
@@ -529,17 +532,13 @@ export async function saveBudgetPresentation(
     updatedAt: new Date(),
   } as const;
 
-  if (existing) {
-    await db
-      .update(budgetScopePresentations)
-      .set(values)
-      .where(eq(budgetScopePresentations.id, existing.id));
-  } else {
-    await db.insert(budgetScopePresentations).values({
-      ...values,
-      createdBy: user.id,
-    });
-  }
+  const returning = { showAdministrationFee: budgetScopePresentations.showAdministrationFee };
+  const [saved] = existing
+    ? await db.update(budgetScopePresentations).set(values)
+        .where(eq(budgetScopePresentations.id, existing.id)).returning(returning)
+    : await db.insert(budgetScopePresentations).values({ ...values, createdBy: user.id })
+        .returning(returning);
+  if (!saved) throw new Error("Could not save the partner quote.");
   await revalidate(projectId);
   return {
     ok: true as const,
@@ -547,6 +546,7 @@ export async function saveBudgetPresentation(
       mode: values.mode,
       printOptions: values.printOptions,
       deductionBps: values.deductionBps,
+      showAdministrationFee: saved.showAdministrationFee,
       publicDescription: values.publicDescription,
       perCopyQuantity: values.perCopyQuantity,
       perCopyUnitPrice: values.perCopyUnitPrice,
@@ -580,7 +580,7 @@ export async function applySuggestedPerCopyPrice(
   ]);
   if (!presentation) return { error: "Set up the partner quote first." };
   const costs = items.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
-  const cents = suggestedPerCopyPriceCents(costs, presentation.deductionBps, quantity);
+  const cents = suggestedPerCopyPriceCents(costs, presentation.showAdministrationFee ? 0 : presentation.deductionBps, quantity);
   await db
     .update(budgetScopePresentations)
     .set({
@@ -1221,7 +1221,7 @@ const paymentSchema = z.object({
   publicDescription: z.string().max(500).optional(),
   trigger: mouTriggerSchema.default("custom"),
   invoiceAssigneeId: z.string().nullable().optional(),
-  fundingBasis: z.enum(["mou", "no_mou"]).nullable().optional(),
+  fundingBasis: z.enum(["mou", "no_mou", "invoice_only"]).nullable().optional(),
   proposalId: z.string().uuid().nullable().optional(),
 });
 
@@ -1311,7 +1311,7 @@ export async function splitFundingIntoTwoPayments(
   input: {
     printRunId?: string | null;
     total: number;
-    fundingBasis?: "mou" | "no_mou" | null;
+    fundingBasis?: "mou" | "no_mou" | "invoice_only" | null;
   }
 ): Promise<{ error?: string; ids?: string[] }> {
   const { user } = await requireRole("manager");
@@ -1319,7 +1319,7 @@ export async function splitFundingIntoTwoPayments(
     .object({
       printRunId: z.string().uuid().nullable().optional(),
       total: z.coerce.number().min(0.02).finite(),
-      fundingBasis: z.enum(["mou", "no_mou"]).nullable().optional(),
+      fundingBasis: z.enum(["mou", "no_mou", "invoice_only"]).nullable().optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { error: "Enter a total of at least 0.02." };
@@ -1666,33 +1666,20 @@ export async function sendInvoiceEmail(
     const projectIds = [...new Set((invoiceRows[0]?.lineItems ?? []).map(line => line.projectId))];
     if (projectIds.length) await db.insert(emailThreadProjects).values(projectIds.map(projectId => ({ threadId: thread.id, projectId }))).onConflictDoNothing();
   }
-  await db.insert(invoiceDeliveries).values({
-    evidence,
-    invoiceId,
-    sentByUserId: user.id,
-    recipientEmail: data.recipientEmail,
-    ccEmails: data.ccEmails?.length ? data.ccEmails : null,
-    subject: data.subject,
-    emailThreadId: thread?.id ?? null,
-  });
-  await db
-    .update(invoices)
-    .set({ status: "sent" })
-    .where(eq(invoices.id, invoiceId));
-  if (invoice.paymentId && !invoice.groupId) {
-    const [payment] = await db.select({ taskId: mouPayments.invoiceTaskId })
-      .from(mouPayments).where(eq(mouPayments.id, invoice.paymentId)).limit(1);
-    if (payment?.taskId) {
-      await db.update(tasks).set({ status: "done", completedAt: new Date(), updatedAt: new Date() })
-        .where(eq(tasks.id, payment.taskId));
-      await clearOverdueNotifications(payment.taskId);
-      await revalidateForTask(invoice.projectId);
-    }
-  }
-  if (invoice.groupId) {
-    await reevaluateSharedMouPayments({ groupId: invoice.groupId, actorId: user.id });
-    revalidatePath(`/agreements/${invoice.groupId}`);
-  }
+  await finishInvoiceDelivery(
+    {
+      invoiceId,
+      sentByUserId: user.id,
+      recipientEmail: data.recipientEmail,
+      ccEmails: data.ccEmails,
+      subject: data.subject,
+      emailThreadId: thread?.id ?? null,
+      evidence,
+      channel: "sastra",
+    },
+    { from: "sending", actorId: user.id }
+  );
+  if (invoice.groupId) revalidatePath(`/agreements/${invoice.groupId}`);
   await removeEmailDraftForUser(user.id, "mou_invoice", invoiceId);
   if (invoice.sponsorshipId) {
     revalidatePath("/sponsorships");
@@ -1710,6 +1697,79 @@ export async function deletePayment(id: string): Promise<void> {
     .where(eq(mouPayments.id, id))
     .returning({ projectId: mouPayments.projectId });
   if (row) await revalidate(row.projectId);
+}
+
+const markInvoiceSentSchema = z.object({
+  sentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  recipientEmail: z.string().trim().email(),
+});
+
+/**
+ * Record an invoice the person sent from their own email, for example as a
+ * reply in the partner's original thread. Nothing is emailed: the invoice is
+ * marked sent and what follows a delivery runs, as if Sastra had sent it.
+ */
+export async function markInvoiceSent(
+  invoiceId: string,
+  input: z.input<typeof markInvoiceSentSchema>
+): Promise<{ error?: string }> {
+  const { user } = await requireRole("manager");
+  const parsed = markInvoiceSentSchema.safeParse(input);
+  if (!parsed.success) return { error: "Enter the date you sent it and the partner’s email." };
+  const [invoice] = await db
+    .select({
+      projectId: invoices.projectId,
+      groupId: invoices.sharedMouGroupId,
+      sponsorshipId: invoices.sponsorshipId,
+      invoiceNumber: invoices.invoiceNumber,
+      issueDate: invoices.issueDate,
+      status: invoices.status,
+    })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId))
+    .limit(1);
+  if (!invoice) return { error: "Invoice not found. Refresh the page and try again." };
+  if (invoice.sponsorshipId) await requireWorkspaceModule("sponsorships");
+  if (invoice.status !== "issued") {
+    return { error: "This invoice was already sent or voided. Refresh the page to see it." };
+  }
+  // The date comes from the person's own calendar, which can be a day ahead of UTC.
+  const today = new Date().toISOString().slice(0, 10);
+  const latest = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  if (parsed.data.sentOn > latest) return { error: "The date sent cannot be in the future." };
+  if (invoice.issueDate && parsed.data.sentOn < String(invoice.issueDate).slice(0, 10)) {
+    return { error: "The date sent cannot be before the invoice date." };
+  }
+  const sent = await finishInvoiceDelivery(
+    {
+      invoiceId,
+      sentByUserId: user.id,
+      recipientEmail: parsed.data.recipientEmail,
+      subject: `Invoice ${invoice.invoiceNumber}`,
+      // Midday keeps the chosen date in every time zone.
+      sentAt: parsed.data.sentOn >= today ? new Date() : new Date(`${parsed.data.sentOn}T12:00:00Z`),
+      channel: "marked_sent",
+    },
+    { from: "issued", actorId: user.id }
+  );
+  if (!sent) return { error: "This invoice changed. Refresh the page and try again." };
+  await removeEmailDraftForUser(user.id, "mou_invoice", invoiceId);
+  await logActivity({
+    actorId: user.id,
+    projectId: invoice.projectId,
+    entityType: "budget",
+    entityId: invoiceId,
+    action: "invoice",
+    summary: `Marked invoice ${invoice.invoiceNumber} as sent from their own email`,
+  });
+  if (invoice.groupId) revalidatePath(`/agreements/${invoice.groupId}`);
+  if (invoice.sponsorshipId) {
+    revalidatePath("/sponsorships");
+    revalidatePath(`/sponsorships/${invoice.sponsorshipId}`);
+  } else {
+    await revalidate(invoice.projectId);
+  }
+  return {};
 }
 
 async function createMouInvoiceTask(
@@ -2008,6 +2068,8 @@ async function saveMouInvoice(
       notes: mouPayments.notes,
       publicDescription: mouPayments.publicDescription,
       budgetInvoice: mouPayments.budgetInvoice,
+      proposalId: mouPayments.proposalId,
+      fundingBasis: mouPayments.fundingBasis,
       projectTitle: projects.title,
       sharedMouGroupId: mouPayments.sharedMouGroupId,
       groupName: sharedMouGroups.name,
@@ -2088,7 +2150,7 @@ async function saveMouInvoice(
     : await getMouInvoiceDetails(pay);
   const recipientEmail = editDescription && refreshing ? refreshing.recipientEmail : pay.budgetInvoice
     ? pay.budgetInvoice.recipientEmail
-    : pay.groupContactEmail?.trim() || settings.partnerContactEmail?.trim() || invoiceDetails.contactEmail?.trim() || null;
+    : pay.groupContactEmail?.trim() || invoiceDetails.proposalContactEmail?.trim() || settings.partnerContactEmail?.trim() || invoiceDetails.contactEmail?.trim() || null;
   const recipientName = invoiceDetails.recipientName;
   // An invoice number is used once. Do not spend one on an invoice that cannot
   // say who it bills.

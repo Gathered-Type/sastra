@@ -1,6 +1,8 @@
 import "server-only";
 
 import PDFDocument from "pdfkit";
+import { formatAdministrationFeeLabel } from "./compute";
+import type { PartnerFeeSchedule } from "./print-options";
 import { documentColors, type DocumentColors } from "@/lib/workspace/document-colors";
 
 import type { InvoiceIssuerSnapshot } from "@/lib/workspace/queries";
@@ -70,7 +72,9 @@ export async function buildPerCopyQuotationPdf(input: {
   quantity: number;
   unitPrice: number;
   currency: string;
+  administrationFee?: Pick<PartnerFeeSchedule, "deductionBps" | "base"> | null;
 }): Promise<Buffer> {
+  const fee = input.administrationFee;
   const doc = new PDFDocument({ size: "LETTER", margin: PAGE_MARGIN });
   const result = collect(doc);
   addDocumentHeader(
@@ -104,8 +108,13 @@ export async function buildPerCopyQuotationPdf(input: {
       lineGap: 3,
     });
   y = doc.y + 30;
+  if (fee && y + 175 > doc.page.height - PAGE_MARGIN) {
+    doc.addPage();
+    y = PAGE_MARGIN;
+  }
 
   const colors = input.colors ? documentColors(input.accentColor || "#B65C3A", input.colors) : null;
+  const subtotal = Math.round(input.unitPrice * 100) * input.quantity;
   doc.roundedRect(PAGE_MARGIN, y, doc.page.width - PAGE_MARGIN * 2, 94, 8).fill(colors?.tableHeaderColor ?? "#F7F4EF");
   doc
     .fillColor(colors?.tableHeaderTextColor ?? "#6B6678")
@@ -113,7 +122,7 @@ export async function buildPerCopyQuotationPdf(input: {
     .fontSize(9)
     .text("QUANTITY", PAGE_MARGIN + 18, y + 18)
     .text("PRICE PER COPY", 235, y + 18)
-    .text("TOTAL", 408, y + 18);
+    .text(fee ? "SUBTOTAL" : "TOTAL", 408, y + 18);
   doc
     .fillColor(colors?.tableHeaderTextColor ?? "#211F2D")
     .font("Helvetica-Bold")
@@ -121,20 +130,22 @@ export async function buildPerCopyQuotationPdf(input: {
     .text(input.quantity.toLocaleString("en-US"), PAGE_MARGIN + 18, y + 43)
     .text(formatMoney(input.unitPrice, input.currency), 235, y + 43)
     .text(
-      formatMoney(input.quantity * input.unitPrice, input.currency),
+      formatMoney(subtotal / 100, input.currency),
       408,
       y + 43
     );
 
-  doc
-    .font("Helvetica")
-    .fontSize(9)
-    .fillColor("#6B6678")
-    .text(
-      "This partner quotation intentionally summarizes the project as one price per copy.",
-      PAGE_MARGIN,
-      y + 122
-    );
+  if (fee) {
+    doc.font("Helvetica").fontSize(11).fillColor("#37333F")
+      .text(formatAdministrationFeeLabel(fee.deductionBps), PAGE_MARGIN + 18, y + 106)
+      .text(formatMoney(fee.base.feeCents / 100, input.currency), 408, y + 106)
+      .font("Helvetica-Bold")
+      .text("Total", PAGE_MARGIN + 18, y + 130)
+      .text(formatMoney((subtotal + fee.base.feeCents) / 100, input.currency), 408, y + 130);
+  } else {
+    doc.font("Helvetica").fontSize(9).fillColor("#6B6678")
+      .text("This partner quotation intentionally summarizes the project as one price per copy.", PAGE_MARGIN, y + 122);
+  }
   doc.end();
   return result;
 }

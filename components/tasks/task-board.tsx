@@ -728,7 +728,14 @@ function CardBody({
               : "Print run"}
           </Badge>
         ) : null}
-        {t.unitName ? <Badge variant="secondary">{t.unitName}</Badge> : null}
+        {t.unitName ? (
+          <Badge
+            variant="secondary"
+            className="h-auto max-w-full py-px whitespace-normal wrap-anywhere"
+          >
+            {t.unitName}
+          </Badge>
+        ) : null}
         {t.dueDate && t.status !== "done" ? (
           <span
             className={cn(

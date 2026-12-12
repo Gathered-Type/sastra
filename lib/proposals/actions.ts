@@ -24,12 +24,14 @@ import {
   buildQuotationBuffer,
 } from "@/lib/budget/quotation-file";
 import { buildPerCopyQuotationPdf } from "@/lib/budget/pdf";
-import { budgetApprovalTotal } from "@/lib/budget/approval-fingerprint";
-import { partnerQuotePrices } from "@/lib/budget/print-options";
+import { budgetApprovalFingerprint, budgetApprovalTotal } from "@/lib/budget/approval-fingerprint";
+import { partnerFeeSchedule, partnerQuotePrices } from "@/lib/budget/print-options";
 import { draftWithAi } from "@/lib/print/actions";
 import { sendEmail } from "@/lib/gmail";
 import { buildKey, putObject } from "@/lib/r2";
 import { logActivity } from "@/lib/activity/log";
+import { postAutomaticProjectUpdate } from "@/lib/projects/automatic-updates";
+import { proposalSentUpdateBody } from "./project-update-copy";
 import { currentBudgetApprovalAuthorization } from "@/lib/budget/approval-service";
 import { fundingProposalFallback } from "@/lib/email/operational-drafts";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
@@ -41,6 +43,7 @@ import {
 } from "@/lib/budget/partner-quotations";
 import { listPartnerQuotations } from "@/lib/budget/partner-quotation-queries";
 import { getPartnerQuotationContext } from "@/lib/budget/partner-quotation-context";
+import { printChoicesFor } from "./print-choice";
 
 const XLSX_MIME =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -48,6 +51,8 @@ const PDF_MIME = "application/pdf";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isEmail = (value: string) => EMAIL_RE.test(value.trim());
+const INTERNAL_PROPOSAL_WORDING =
+  /\b(?:partner[\s\p{Dash_Punctuation}]+safe|internal\s+(?:budget|costs?|notes?|approvals?|use only)|(?:redacted|sanitized)\s+(?:budget|quotation|spreadsheet|version))\b/iu;
 
 function moneyLabel(value: number, currency: string): string {
   try {
@@ -106,6 +111,7 @@ async function proposalContext(
     total,
     items: allocation?.items ?? items,
     presentation: allocation ? { mode: "itemized" as const, printOptions: allocation.printOptions ?? [] } : presentation,
+    fee: allocation ? allocation.fee : partnerFeeSchedule(items, presentation),
     allocation,
     realCompletionDeadline: rights?.completeByDate ?? null,
   };
@@ -129,6 +135,7 @@ export async function draftMouProposal(
   const printOptions =
     presentation?.mode === "itemized" ? presentation.printOptions : [];
   const { baseCents } = partnerQuotePrices(ctx.items, printOptions);
+  const choices = printChoicesFor(baseCents, printOptions ?? [], ctx.fee);
   const totalLabel = printOptions?.length
     ? `funding from ${moneyLabel(total, currency)}, depending on the print quantity chosen`
     : moneyLabel(total, currency);
@@ -145,19 +152,24 @@ export async function draftMouProposal(
     !realCompletionDeadline && project.proposedCompletionDate
       ? formatDate(project.proposedCompletionDate)
       : null;
+  const scopeLabel = ctx.allocation?.quote.title;
+  const organizationName = workspace.orgName?.trim() || "Sastra workspace";
+  const fallback = fundingProposalFallback({
+    recipientFirstName: firstName,
+    projectTitle: project.title,
+    totalLabel,
+    scopeLabel: scopeLabel && INTERNAL_PROPOSAL_WORDING.test(scopeLabel)
+      ? "this portion of the work"
+      : scopeLabel,
+    completionLabel: proposedCompletionLabel,
+    senderName: actor.name,
+    organizationName,
+  });
 
   const draft = await draftWithAi({
     purpose:
       "Propose a funding partnership to a partner and invite them to review the attached budget quotation. The partner may fund it through an MoU, by agreeing without an MoU, or by giving a donation.",
-    fallback: fundingProposalFallback({
-      recipientFirstName: firstName,
-      projectTitle: project.title,
-      totalLabel,
-      scopeLabel: ctx.allocation?.quote.title,
-      completionLabel: proposedCompletionLabel,
-      senderName: actor.name,
-      organizationName: workspace.orgName?.trim() || "Sastra workspace",
-    }),
+    fallback,
     actorUserId: actor.id,
     projectId,
     operation: "draft_mou_proposal",
@@ -179,12 +191,9 @@ export async function draftMouProposal(
       totalAmount: totalLabel,
       ...(printOptions?.length
         ? {
-            printingChoices: printOptions.map((option) => ({
-              quantity: option.quantity,
-              projectPrice: moneyLabel(
-                (baseCents + option.partnerAmountCents) / 100,
-                currency,
-              ),
+            printingChoices: choices.map(choice => ({
+              quantity: choice.quantity,
+              projectPrice: moneyLabel(choice.totalCents / 100, currency),
             })),
             printingChoiceInstructions:
               "These are alternative quantities. Ask the partner to choose one. Do not add prices together or present a single agreed total.",
@@ -194,12 +203,9 @@ export async function draftMouProposal(
       ...(proposedCompletionLabel
         ? { proposedCompletionDate: proposedCompletionLabel }
         : {}),
-      attachment:
-        presentation?.mode === "per_copy"
-          ? "the partner quotation PDF is attached"
-          : "the partner-safe project quotation spreadsheet (.xlsx) is attached",
+      attachment: "the attached quotation",
       senderName: actor.name,
-      organizationName: workspace.orgName?.trim() || "Sastra workspace",
+      organizationName,
       requestedTone:
         "Warm, concise, and appreciative. State the requested amount and project first, identify the attached quotation, and give the concrete next step: reply to say how they would like to proceed (we can prepare an MoU, they can agree by email, or they can give a donation) or reply with changes. Do not assume an MoU is required." +
         (proposedCompletionLabel
@@ -208,9 +214,12 @@ export async function draftMouProposal(
     },
   });
 
+  const message = INTERNAL_PROPOSAL_WORDING.test(`${draft.subject}\n${draft.body}`)
+    ? fallback
+    : draft;
   return {
-    subject: draft.subject,
-    body: draft.body,
+    subject: message.subject,
+    body: message.body,
     recipientEmail: settings.partnerContactEmail ?? "",
     recipientName: fullName ?? settings.partnerName ?? "",
     defaultCcEmails: workspace.defaultCcEmails,
@@ -322,6 +331,9 @@ export async function sendMouProposal(
   // Build and persist the exact quotation file that gets sent (for history).
   const workspace = await getWorkspaceSettings();
   const perCopy = !quotationId && presentation?.mode === "per_copy";
+  if (perCopy && budgetApprovalFingerprint(settings, ctx.items, presentation) !== approval.snapshot.fingerprint) {
+    return { error: "The partner quote changed. Review the current quote before sending." };
+  }
   if (
     perCopy &&
     (!(presentation?.perCopyQuantity && presentation.perCopyQuantity > 0) ||
@@ -362,6 +374,7 @@ export async function sendMouProposal(
             quantity: presentation.perCopyQuantity ?? 0,
             unitPrice: Number(presentation.perCopyUnitPrice ?? 0),
             currency: settings.currency,
+            administrationFee: ctx.fee,
           })
         : presentation
           ? await buildPartnerQuotationBuffer(
@@ -486,6 +499,13 @@ export async function sendMouProposal(
       .join(" ") ||
     settings.partnerName ||
     null;
+  // Keep each printing option's price as sent, so the partner's choice can be
+  // recorded and invoiced at the price they saw.
+  const sentPrintOptions =
+    ctx.presentation?.mode === "itemized" ? ctx.presentation.printOptions ?? [] : [];
+  const printChoices = sentPrintOptions.length
+    ? printChoicesFor(partnerQuotePrices(ctx.items, sentPrintOptions).baseCents, sentPrintOptions, ctx.fee)
+    : null;
   const [submission] = await db
     .insert(proposalSubmissions)
     .values({
@@ -507,6 +527,7 @@ export async function sendMouProposal(
         : null,
       fileId,
       emailThreadId,
+      printChoices,
       status: "sent",
     })
     .returning({
@@ -523,6 +544,22 @@ export async function sendMouProposal(
       approvedTotal,
       approvedCurrency,
     )})`,
+  });
+  // The project's status feed should show that a proposal went out, not only
+  // the audit log.
+  const printOptions =
+    presentation?.mode === "itemized" ? (presentation.printOptions ?? []) : [];
+  await postAutomaticProjectUpdate({
+    projectId,
+    projectSlug: project.slug,
+    userId: actor.id,
+    body: proposalSentUpdateBody({
+      recipientName,
+      partnerName: settings.partnerName?.trim() || null,
+      recipientEmail: to,
+      amountLabel: moneyLabel(approvedTotal, approvedCurrency),
+      hasPrintOptions: printOptions.length > 0,
+    }),
   });
   await removeEmailDraftForUser(
     actor.id,

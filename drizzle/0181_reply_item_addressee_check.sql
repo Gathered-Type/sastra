@@ -1,0 +1,1 @@
+ALTER TABLE "email_reply_items" ADD COLUMN "addressee_checked_at" timestamp;

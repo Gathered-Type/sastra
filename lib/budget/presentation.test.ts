@@ -7,6 +7,7 @@ import {
   partnerQuoteTotalCents,
   suggestedPerCopyPriceCents,
   suggestPartnerRates,
+  uncoveredAdministrationFeeCents,
 } from "./compute";
 
 describe("deduction-aware partner quotations", () => {
@@ -23,6 +24,14 @@ describe("deduction-aware partner quotations", () => {
 
   it("rounds per-copy pricing upward to a cent", () => {
     expect(suggestedPerCopyPriceCents(1_241_375, 750, 7_250)).toBe(186);
+  });
+
+  it("adds the uncovered fee while keeping existing coverage and unrelated shortfalls out of the line", () => {
+    expect(uncoveredAdministrationFeeCents(100000, 100000, 1250)).toBe(14286);
+    expect(uncoveredAdministrationFeeCents(107000, 100000, 1250)).toBe(7286);
+    expect(uncoveredAdministrationFeeCents(115000, 100000, 1250)).toBe(0);
+    const fee = uncoveredAdministrationFeeCents(87500, 100000, 1250);
+    expect(expectedNetCents(87500 + fee, 1250)).toBe(87500);
   });
 
   it("puts the gross-up into selected public rates", () => {

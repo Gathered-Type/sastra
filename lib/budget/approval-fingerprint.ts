@@ -6,7 +6,7 @@ import type {
   BudgetSettings,
 } from "@/lib/budget/queries";
 import type { PartnerQuotationDTO } from "./partner-quotations";
-import { partnerBaseItems, partnerQuotePrices } from "./print-options";
+import { partnerBaseItems, partnerFeeCents, partnerFeeSchedule, partnerPerCopySubtotalCents, partnerQuotePrices } from "./print-options";
 
 function decimal(value: string | number | null | undefined): string | null {
   if (value == null) return null;
@@ -89,6 +89,7 @@ export function budgetApprovalFingerprint(
       ? {
           mode: presentation.mode,
           deductionBps: presentation.deductionBps,
+          ...(presentation.showAdministrationFee ? { separateAdministrationFee: true } : {}),
           publicDescription: presentation.publicDescription,
           perCopyQuantity: presentation.perCopyQuantity,
           perCopyUnitPrice: decimal(presentation.perCopyUnitPrice),
@@ -111,14 +112,13 @@ export function budgetApprovalTotal(
       .reduce((sum, item) => sum + Number(item.amount || 0), 0)
       .toFixed(2);
   }
+  const fee = partnerFeeSchedule(items, presentation);
   if (presentation.mode === "per_copy") {
-    return (
-      (presentation.perCopyQuantity ?? 0) *
-      Number(presentation.perCopyUnitPrice ?? 0)
-    ).toFixed(2);
+    const subtotal = partnerPerCopySubtotalCents(presentation);
+    return ((subtotal + partnerFeeCents(fee, subtotal)) / 100).toFixed(2);
   }
   // Legacy single-amount records use the lowest available choice, never the sum.
   return (
-    partnerQuotePrices(items, presentation.printOptions).minimumCents / 100
+    partnerQuotePrices(items, presentation.printOptions, fee).minimumCents / 100
   ).toFixed(2);
 }

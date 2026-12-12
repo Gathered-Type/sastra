@@ -2,7 +2,7 @@
 title: "Home & My Work"
 category: "Work"
 roles: [member, manager, admin]
-keywords: [dashboard, my work, agenda, board, home, today, focus, overdue, due this week, deadlines, calendar, what to do next, active projects, recent email, inbound email, project activity, needs your review, AI suggestions, project follow-up, funding status]
+keywords: [replies you owe, reply owed, waiting for my answer, dashboard, my work, agenda, board, home, today, focus, overdue, due this week, deadlines, calendar, what to do next, active projects, recent email, inbound email, project activity, needs your review, AI suggestions, project follow-up, funding status]
 order: 34
 summary: "Your task-first Home and the Focus, Board, and Agenda work views."
 ---
@@ -53,6 +53,13 @@ Open **My Work** from the **Today** navigation and choose:
 - **Agenda** for the date-ordered operational schedule.
 
 The former standalone Agenda link now opens the Agenda view inside My Work.
+
+Managers and admins also see **Replies you owe** in Focus: questions and
+requests from people outside the team that are waiting for their answer. Each
+one quotes the sender, links to the email and project, and can be snoozed,
+marked done, or given to another manager. See **Correspondence → Replies owed**.
+Replies you owe count in the **My Work** badge, except ones that can wait or are
+snoozed.
 
 ## Agenda
 

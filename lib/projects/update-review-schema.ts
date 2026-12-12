@@ -1,4 +1,4 @@
-export const PROJECT_UPDATE_REVIEW_PROMPT_VERSION = 2;
+export const PROJECT_UPDATE_REVIEW_PROMPT_VERSION = 3;
 
 export const PROJECT_UPDATE_REVIEW_SCHEMA = {
   name: "project_update_reviews",

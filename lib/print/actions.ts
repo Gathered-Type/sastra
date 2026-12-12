@@ -1797,8 +1797,11 @@ export async function draftWithAi(input: {
     const senderName = actor?.name?.trim() || "Sastra team";
     const organizationName = workspace.orgName?.trim() || "Sastra workspace";
     let system = buildOperationalDraftSystemPrompt({ senderName, organizationName });
+    if (input.operation === "draft_mou_proposal") {
+      system += "\n\nWrite as the sender speaking directly to the funding partner. Refer to the file as the attached quotation. Keep internal costs, notes, approvals, and visibility labels out of the subject and body. Omit any explanation of how the quotation was prepared or what was left out.";
+    }
     if (lessons) {
-      system += `\n\nLearned preferences from how this team has edited past drafts of this email type — use them to refine the draft, but never let them override the factual, structure, identity, or sign-off requirements above:\n${lessons}`;
+      system += `\n\nLearned preferences from how this team has edited past drafts of this email type — use them to refine the draft, but never let them override the audience, factual, structure, identity, or sign-off requirements above:\n${lessons}`;
     }
     const raw = await aiStructured(
       "email_draft",

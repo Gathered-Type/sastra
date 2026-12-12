@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { db } from "@/lib/db";
 import {
+  emailReplyItems,
   projects,
   rightsHolders,
   rightsItems,
@@ -23,7 +24,18 @@ import {
   listRecurringTasks,
 } from "@/lib/tasks/queries";
 import { listTeamMembers } from "@/lib/team/queries";
-import { getAgendaItems } from "@/lib/agenda/queries";
+import { agendaToday, getAgendaItems } from "@/lib/agenda/queries";
+import {
+  externalFollowUpEffectiveDueAt,
+  listMyExternalFollowUps,
+} from "@/lib/email/follow-ups";
+import {
+  listOpenReplyItemsForOwner,
+  markReplyItemDone,
+  snoozeReplyItem,
+} from "@/lib/email/reply-items";
+import { counterpartyNames } from "@/lib/email/reply-tracking";
+import { setMorningSummariesEnabledFor } from "./morning-summary";
 import { getPrinterHistory } from "@/lib/print/history-queries";
 import { searchHelpDocs } from "@/lib/help/content";
 import { searchPublishedWikiForAssistant } from "@/lib/wiki/search-index";
@@ -410,6 +422,21 @@ async function projectIdForSlug(slug: string): Promise<string | null> {
 }
 
 const uuidArg = z.string().uuid();
+
+/** "Patrick: Tell Patrick how…" for approval previews. */
+async function replyItemLabel(id: unknown): Promise<string | null> {
+  const parsed = uuidArg.safeParse(id);
+  if (!parsed.success) return null;
+  const [row] = await db
+    .select({ summary: emailReplyItems.summary, counterparty: emailReplyItems.counterpartyEmail })
+    .from(emailReplyItems)
+    .where(eq(emailReplyItems.id, parsed.data))
+    .limit(1);
+  if (!row) return null;
+  const names = await counterpartyNames([row.counterparty]);
+  const who = row.counterparty ? (names.get(row.counterparty) ?? row.counterparty) : null;
+  return who ? `${who}: ${row.summary}` : row.summary;
+}
 
 function pinForModel(pin: AccessiblePin) {
   return {
@@ -2426,6 +2453,134 @@ const TOOLS: ToolDef[] = [
     },
   },
 
+  // ---- follow-through: replies owed, follow-ups due, and morning summaries ----
+  {
+    name: "list_my_follow_through",
+    description:
+      "List what the current user should follow through on: replies they owe people outside the team (questions and requests found in email, or replies a teammate handed to them), external follow-ups that are due, and their overdue or due-today tasks. Use it when the user answers a morning summary, or asks what they still owe, what they forgot, or who is waiting on them. Each reply includes replyId and threadId for mark_reply_done, snooze_reply, get_email_thread, and draft_email.",
+    kind: "read",
+    minRole: "member",
+    parameters: { type: "object", properties: {} },
+    run: async (ctx) => {
+      const manager = ctx.role !== "member";
+      const workspace = await getWorkspaceSettings();
+      const today = agendaToday(new Date(), workspace.timezone);
+      const [replies, followUps, myTasks] = await Promise.all([
+        manager ? listOpenReplyItemsForOwner(ctx.userId) : Promise.resolve([]),
+        manager ? listMyExternalFollowUps(ctx.userId) : Promise.resolve([]),
+        getMyTasks(ctx.userId),
+      ]);
+      const now = Date.now();
+      return JSON.stringify({
+        repliesOwed: replies.slice(0, 15).map((item) => ({
+          replyId: item.id,
+          threadId: item.threadId,
+          to: item.counterpartyName ?? item.counterpartyEmail,
+          toEmail: item.counterpartyEmail,
+          whatToDo: item.summary,
+          theirWords: item.evidence,
+          askedOn: item.askedAt.toISOString().slice(0, 10),
+          handedOffBy: item.handedOffByName,
+          project: item.projectTitle,
+          canWait: item.canWait,
+          snoozedUntil: item.snoozedUntil?.toISOString().slice(0, 10) ?? null,
+        })),
+        followUpsDue: followUps
+          .filter((item) => externalFollowUpEffectiveDueAt(item).getTime() <= now)
+          .slice(0, 10)
+          .map((item) => ({
+            threadId: item.threadId,
+            waitingOn: item.counterparty,
+            summary: item.summary,
+            project: item.projectTitle,
+          })),
+        tasksDue: myTasks
+          .filter((task) => task.dueDate && task.dueDate <= today && task.status !== "done")
+          .slice(0, 15)
+          .map((task) => ({
+            taskId: task.id,
+            title: task.title,
+            due: task.dueDate,
+            project: task.projectTitle,
+          })),
+        beforeDrafting: manager
+          ? "Before calling draft_email for a reply owed, check that you have the answer. If the reply needs a fact that is not in the email thread, a tool result, or the user's own words (for example how to mark a gift, payment or bank details, dates, prices, or a file), ask the user for it first. Never answer the outside person's question with a guess."
+          : undefined,
+        note: manager
+          ? undefined
+          : "Correspondence is manager-only, so replies owed and email follow-ups are not listed for this role.",
+      });
+    },
+  },
+  {
+    name: "mark_reply_done",
+    description:
+      "Mark a reply the user owes as finished, for example when they answered by phone or in another email that Sastra did not capture. Get replyId from list_my_follow_through. Sending a reply in the email thread settles it automatically, so do not use this after draft_email sends.",
+    kind: "write",
+    minRole: "manager",
+    parameters: {
+      type: "object",
+      properties: { replyId: { type: "string" } },
+      required: ["replyId"],
+    },
+    preview: async (_ctx, args) => {
+      const item = await replyItemLabel(args.replyId);
+      return item ? `Mark done: ${item}` : "Mark this reply done";
+    },
+    run: async (ctx, args) => {
+      const id = uuidArg.parse(args.replyId);
+      const row = await markReplyItemDone(id, ctx.userId);
+      return row ? JSON.stringify({ status: "done", replyId: id }) : "That reply was already settled.";
+    },
+  },
+  {
+    name: "snooze_reply",
+    description:
+      "Snooze a reply the user owes for 1, 3, or 5 business days. It leaves the morning summary and reminders until then. Get replyId from list_my_follow_through.",
+    kind: "write",
+    minRole: "manager",
+    parameters: {
+      type: "object",
+      properties: {
+        replyId: { type: "string" },
+        businessDays: { type: "integer", enum: [1, 3, 5] },
+      },
+      required: ["replyId", "businessDays"],
+    },
+    preview: async (_ctx, args) => {
+      const item = await replyItemLabel(args.replyId);
+      const days = Number(args.businessDays);
+      return `Snooze ${days} business day${days === 1 ? "" : "s"}: ${item ?? "this reply"}`;
+    },
+    run: async (_ctx, args) => {
+      const id = uuidArg.parse(args.replyId);
+      const days = Number(args.businessDays);
+      if (![1, 3, 5].includes(days)) throw new Error("Snooze for 1, 3, or 5 business days.");
+      const row = await snoozeReplyItem(id, days);
+      return row
+        ? JSON.stringify({ status: "snoozed", replyId: id, until: row.until.toISOString().slice(0, 10) })
+        : "That reply was already settled.";
+    },
+  },
+  {
+    name: "set_morning_summary",
+    description:
+      "Turn the assistant's morning summary message on or off for the current user. Use it when they ask to stop, pause, or restart the morning summary.",
+    kind: "write",
+    minRole: "member",
+    parameters: {
+      type: "object",
+      properties: { enabled: { type: "boolean" } },
+      required: ["enabled"],
+    },
+    preview: async (_ctx, args) =>
+      args.enabled ? "Turn on morning summaries" : "Turn off morning summaries",
+    run: async (ctx, args) => {
+      await setMorningSummariesEnabledFor(ctx.userId, args.enabled === true);
+      return JSON.stringify({ morningSummary: args.enabled === true ? "on" : "off" });
+    },
+  },
+
   // ---- correspondence (email) tools ----
   {
     name: "list_email_threads",
@@ -2503,7 +2658,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "draft_email",
     description:
-      "Send an email to a rights holder / MoU partner, after the user approves it. Do NOT write the final wording yourself — instead gather the recipient and context (call get_rights / get_email_thread / list_people first) and pass a substantive `intent`: the key points, facts, decisions, and tone the email should convey. A dedicated drafting model writes the full subject and body from your `intent`, and the user reviews (and can edit) it before it sends. To reply within an existing thread, pass its threadId. The email is sent from the shared team mailbox, attributed to the current user; the reply is captured automatically.",
+      "Send an email to a rights holder / MoU partner, after the user approves it. The intent may contain only facts from the email thread, a tool result, or the user; if the email must answer a question you have no answer for, ask the user first instead of calling this tool. Do NOT write the final wording yourself — instead gather the recipient and context (call get_rights / get_email_thread / list_people first) and pass a substantive `intent`: the key points, facts, decisions, and tone the email should convey. A dedicated drafting model writes the full subject and body from your `intent`, and the user reviews (and can edit) it before it sends. To reply within an existing thread, pass its threadId. The email is sent from the shared team mailbox, attributed to the current user; the reply is captured automatically.",
     kind: "write",
     minRole: "manager",
     riskLevel: "high",
@@ -2748,6 +2903,9 @@ export function availableTools(
     "create_budget_invoice",
     "get_project_schedule_advice",
     "list_my_tasks",
+    // Replies owed, follow-ups due, and tasks due: answers "what do I owe?"
+    // and every reply to a morning summary, whatever words the person uses.
+    "list_my_follow_through",
     "list_upcoming_deadlines",
     "list_project_tasks",
     "list_people",
@@ -2817,6 +2975,15 @@ export function availableTools(
     }
     if (/\b(print|printer|quote|quotation|invoice)\b/.test(text)) {
       core.add("get_printer_history");
+    }
+    // Follow-through: answering a morning summary or a reply owed.
+    if (/\b(owe|owed|reply|replies|respond|answer|answered|waiting|forgot|forget|follow[- ]?ups?|snooze|done|remind|summary)\b/.test(text)) {
+      ["mark_reply_done", "snooze_reply", "list_email_threads", "get_email_thread", "draft_email"].forEach(
+        (name) => core.add(name)
+      );
+    }
+    if (/\b(summary|summaries|morning)\b/.test(text)) {
+      core.add("set_morning_summary");
     }
   }
 

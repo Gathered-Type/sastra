@@ -39,3 +39,15 @@ export type AssistantConversationSummary = {
 };
 
 export type AssistantLessonScope = "global" | "tool" | "workflow";
+
+/** One line of an assistant morning summary, with where it links. */
+export type AssistantMorningSummaryItem = {
+  /** Stable identity across days, e.g. "reply:<id>" or "task:<id>". */
+  key: string;
+  kind: "reply" | "follow_up" | "task";
+  title: string;
+  detail: string | null;
+  href: string;
+  /** True when this line was not in the person's previous summary. */
+  isNew: boolean;
+};

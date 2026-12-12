@@ -2,7 +2,7 @@
 title: "Projects & stages"
 category: "Work"
 roles: [member, manager, admin]
-keywords: [project people, default project team, default people, add people, chat access, optional work roles, book details, English pages, English page count, source page count, book size, trim size, language expansion factor, proposal budget, estimated budget, proposed book, project funding, available funds, promised funding, grant funding, donations received, net funding, copy project, duplicate project, new volume, project manager, assigned projects, project management access, delegate projects, sponsorship funds, funds used, available sponsorship funds, publishing, current work, project details, stages and team, create project, shared draft, Lectio, Sastra only, Sastra and Lectio, guided setup, project actions, project, project name, rename project, edit project name, phase, proposal stage, proposed project, project status, planning, active, on hold, book, ebook, ebook only, ebook for now, print, print plan, book format, format plan not set, article, podcast, video series, videos, create project, new project, guided setup, guided project, step by step, one page form, overview, portfolio, filter, sort, print funding, print covered, print funding not assigned, funding assigned, no funding, seeking funding, partially funded, funded, no printing planned yet, due date, start date, schedule, estimated duration, planned finish, timeline, gantt, drive, file note, attachment note, delete project, completed project, reopen project, undo completion, mark incomplete, project archive, archived project, reprint, status update, recent correspondence, project email, linked email, AI recommendation, daily review, mention, note, shared mou, shared agreement, project type, change project type, set project type, work path, wrong path]
+keywords: [replies owed, proposal sent update, proposal update, project people, default project team, default people, add people, chat access, optional work roles, book details, English pages, English page count, source page count, book size, trim size, language expansion factor, proposal budget, estimated budget, proposed book, project funding, available funds, promised funding, grant funding, donations received, net funding, copy project, duplicate project, new volume, project manager, assigned projects, project management access, delegate projects, sponsorship funds, funds used, available sponsorship funds, publishing, current work, project details, stages and team, create project, shared draft, Lectio, Sastra only, Sastra and Lectio, guided setup, project actions, project, project name, rename project, edit project name, phase, proposal stage, proposed project, project status, planning, active, on hold, book, ebook, ebook only, ebook for now, print, print plan, book format, format plan not set, article, podcast, video series, videos, create project, new project, guided setup, guided project, step by step, one page form, overview, portfolio, filter, sort, print funding, print covered, print funding not assigned, funding assigned, no funding, seeking funding, partially funded, funded, no printing planned yet, due date, start date, schedule, estimated duration, planned finish, timeline, gantt, drive, file note, attachment note, delete project, completed project, reopen project, undo completion, mark incomplete, project archive, archived project, reprint, status update, recent correspondence, project email, linked email, AI recommendation, daily review, mention, note, shared mou, shared agreement, project type, change project type, set project type, work path, wrong path, latest status update, AI summary]
 order: 20
 summary: "Manage project people and optional work roles, save a default project team, assign project managers, edit project details, reopen completed projects, and link a Google Drive folder."
 ---
@@ -279,10 +279,11 @@ completion is a later lifecycle action.
 
 ## Reading a project overview
 
-The overview starts with the latest team update and **Current work**: open
-stages, progress, and your next saved task with its owner and due date. Parallel
-work can show several stages. If prerequisites are incomplete, the task is
-labelled as waiting. Issues show a short preview and links to their full records.
+**Latest status update** appears at the top of **Overview**, just below the tabs.
+It shows the latest posted update, its author, and the **AI summary** when ready.
+**Current work** shows open stages, progress, and your next saved task with its
+owner and due date. Parallel work can show several stages. If prerequisites are
+incomplete, the task is labelled as waiting. Issues link to their full records.
 
 The project brief stays visible. Expand **Timeline**, **Stages and team**,
 **Project resources**, **Project record**, or manager-only **Recent correspondence** and **Project analytics**
@@ -320,6 +321,16 @@ can **reply** to a status update, and you can **@mention** a teammate in an upda
 or reply — as well as in **Budget notes** and **Rights & MOUs notes** — to notify them.
 See **@mentions**.
 
+Managers also see **Replies owed** when someone outside the team asked a
+question in linked correspondence that nobody has answered yet. It shows the
+sender's words, who replies, and the same actions as on the email. See
+**Correspondence → Replies owed**.
+
+Sending a funding proposal from **Budget** posts a project status update, for
+example "Sent the funding proposal to Mara Quill from $1,840.00, depending on
+the print quantity." Recording the partner's answer posts another one. A partner's
+email reply to the proposal becomes a suggested update for a manager to post.
+
 Managers also see **External follow-up** when linked correspondence is waiting
 for a reply. It shows the counterparty, current request, owner, last-sent time,
 and reminder state. It is derived from correspondence and remains separate from
@@ -335,12 +346,11 @@ and is shortened responsively. Open a row for the complete thread, or choose
 proofs, quote review, and other print-specific email details remain on the
 **Print** tab.
 
-New and edited status updates are reviewed by AI during the daily scheduled
-review. The review compares the update with current tasks, blockers, budget,
-rights, and deadlines, then shows up to three advisory follow-ups beneath the
-update. It may suggest creating a missing task, clarifying an owner or decision,
-resolving a blocker, updating the plan, or monitoring a concrete event. It does
-not create work, change project status, publish content, or contact anyone.
+The daily AI review checks the latest status update when someone posts or edits
+it. The review compares the update with current tasks, blockers, budget, rights,
+and deadlines. The **AI summary** includes up to three suggested follow-ups,
+such as creating a missing task, clarifying an owner, or resolving a blocker.
+People decide which suggestions to act on and when to change the project status.
 
 Managers can **Mark reviewed** after considering an actionable recommendation.
 That removes it from the Home and portfolio Overview review queues while

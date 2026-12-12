@@ -73,6 +73,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/hosted-plan-card.tsx`
 - `components/settings/invoice-sequence-card.tsx`
 - `components/settings/modules-settings.tsx`
+- `components/settings/morning-summary-settings.tsx`
 - `components/settings/notification-prefs.tsx`
 - `components/settings/partners-manager.test.tsx`
 - `components/settings/partners-manager.tsx`
@@ -95,5 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/timezone-control.test.tsx`
 - `components/settings/timezone-control.tsx`
 - `components/settings/typesafe-toggle.tsx`
-- `components/settings/workspace-branding-card.tsx`
-... 28 more
+... 29 more

@@ -59,7 +59,7 @@ export function navigationBadgeFor(
     const parts = [
       counts.dueTasks > 0 ? `${quantity(counts.dueTasks, "task")} due or overdue` : null,
       counts.taskSuggestions > 0 ? `${quantity(counts.taskSuggestions, "task suggestion")} to review` : null,
-      counts.followUps > 0 ? `${quantity(counts.followUps, "follow-up")} due` : null,
+      counts.followUps > 0 ? `${quantity(counts.followUps, "email reply or follow-up", "email replies and follow-ups")}` : null,
     ].filter(Boolean);
     badge = {
       count: counts.dueTasks + counts.taskSuggestions + counts.followUps,

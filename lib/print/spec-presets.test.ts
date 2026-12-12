@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookSpecPresets, suggestedBookSpecs, type PrintSpecPreset } from "./spec-presets";
+import { bookSpecPresets, findBookSpecPreset, suggestedBookSpecs, type PrintSpecPreset } from "./spec-presets";
 
 function preset(id: string, projectId = id, fields: Partial<PrintSpecPreset> = {}): PrintSpecPreset {
   return { id, projectId, projectTitle: projectId, runTitle: id, trimWidthIn: "6", trimHeightIn: "9", textPaper: "95 gsm ivory", coverPaper: "280 gsm matte", binding: "Perfect bound", ...fields };
@@ -23,5 +23,12 @@ describe("reusing book specifications", () => {
     expect(suggestedBookSpecs(rows, "current")?.id).toBe("custom");
     expect(suggestedBookSpecs(rows, "new-book")?.id).toBe("common");
     expect(suggestedBookSpecs([], "new-book")).toBeNull();
+  });
+
+  it("copies the uniquely named book and leaves an ambiguous title for review", () => {
+    const book = preset("first", "one", { projectTitle: "The Orchard Atlas: A Guide" });
+    const similar = preset("second", "two", { projectTitle: "The Orchard Atlas" });
+    expect(findBookSpecPreset([book, similar], '“the orchard atlas a guide”')?.id).toBe("first");
+    expect(findBookSpecPreset([book, similar, preset("third", "three", { projectTitle: similar.projectTitle })], "the orchard atlas")).toBeNull();
   });
 });

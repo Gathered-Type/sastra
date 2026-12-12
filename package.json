@@ -21,6 +21,7 @@
     "test:browser:guards": "node --test scripts/browser-tests-lib.test.mjs",
     "eval": "tsx scripts/eval-print-extraction.ts",
     "eval:assistant": "tsx scripts/eval-assistant.ts",
+    "eval:reply-tracking": "tsx scripts/eval-reply-tracking.ts",
     "ai:map": "node scripts/generate-repo-map.mjs",
     "agent-browser": "node scripts/agent-browser-dev.mjs",
     "agent-browser:install": "node scripts/agent-browser-dev.mjs install",

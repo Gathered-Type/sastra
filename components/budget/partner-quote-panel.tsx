@@ -21,19 +21,22 @@ import { applySuggestedPartnerRates, undoSuggestedPartnerRates } from "@/lib/bud
 import { savePartnerQuote } from "@/lib/budget/partner-quote-save";
 import type { BudgetPresentationInput, PartnerQuotePresentation as Presentation } from "@/lib/budget/presentation-input";
 import {
+  ADMINISTRATION_FEE_LABEL,
   expectedNetCents,
   grossTargetCents,
   lineAmountCents,
   suggestPartnerRates,
+  suggestedPerCopyPriceCents,
 } from "@/lib/budget/compute";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { fundPartnerPrintOptionsForRates, partnerBaseItems, partnerQuotePrices, printOptionCostCents, type PartnerPrintCandidate, type PartnerPrintOption } from "@/lib/budget/print-options";
+import { fundPartnerPrintOptionsForRates, partnerBaseItems, partnerFeeCents, partnerFeeSchedule, partnerPerCopySubtotalCents, partnerQuotePrices, printOptionCostCents, type PartnerPrintCandidate, type PartnerPrintOption } from "@/lib/budget/print-options";
 import { PartnerPrintOptions } from "./partner-print-options";
 
 type LineDraft = Partial<Pick<PartnerLine, "partnerLabel" | "partnerUnitPrice">>;
@@ -114,18 +117,20 @@ export function PartnerQuotePanel({
   );
 
   const printOptions = presentation?.mode === "itemized" ? presentation.printOptions ?? [] : [];
+  const fee = partnerFeeSchedule(items, presentation);
   const baseItems = partnerBaseItems(items, printOptions);
   // Lines whose public rate "Apply fee coverage" may change.
   const adjustIds = baseItems
     .filter((item) => item.partnerVisible && selected.has(item.id) && Number(item.amount) > 0)
     .map((item) => item.id);
   const internalCents = baseItems.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
-  const { baseCents: itemizedCents, minimumCents, maximumCents } = partnerQuotePrices(items, printOptions);
-  const perCopyCents =
-    Math.max(0, presentation?.perCopyQuantity ?? 0) *
-    Math.round(Number(presentation?.perCopyUnitPrice ?? 0) * 100);
+  const { baseCents: itemizedCents, minimumCents, maximumCents } = partnerQuotePrices(items, printOptions, fee);
+  const perCopyCents = presentation ? partnerPerCopySubtotalCents(presentation) : 0;
+  const feeLineCents = presentation?.mode === "per_copy"
+    ? partnerFeeCents(fee, perCopyCents)
+    : partnerFeeCents(fee, itemizedCents);
   const quoteCents =
-    presentation?.mode === "per_copy" ? perCopyCents : minimumCents;
+    presentation?.mode === "per_copy" ? perCopyCents + feeLineCents : minimumCents;
   const expectedCents = expectedNetCents(
     printOptions.length ? itemizedCents : quoteCents,
     presentation?.deductionBps ?? 0
@@ -136,10 +141,17 @@ export function PartnerQuotePanel({
   );
   const reserveCents = targetCents - internalCents;
   const coverageCents = printOptions.length
-    ? Math.min(...printOptions.map((option) => expectedNetCents(itemizedCents + option.partnerAmountCents, presentation?.deductionBps ?? 0) - internalCents - printOptionCostCents(option)))
+    ? Math.min(...printOptions.map(option => {
+      const subtotal = itemizedCents + option.partnerAmountCents;
+      return expectedNetCents(subtotal + partnerFeeCents(fee, subtotal, option.sourceQuoteId), presentation?.deductionBps ?? 0) - internalCents - printOptionCostCents(option);
+    }))
     : expectedCents - internalCents;
   const presentationDirty = !sameValue(presentation, savedPresentation);
   const feePercent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format((presentation?.deductionBps ?? 0) / 100);
+  let feeHint = "Add any uncovered fee as a separate line. Current rates stay in place.";
+  if (fee && printOptions.length) feeHint = "The fee is calculated separately for each print quantity.";
+  else if (feeLineCents > 0) feeHint = `Adds ${money(feeLineCents, currency)} as a separate line.`;
+  else if (fee && quoteCents > 0 && presentation?.deductionBps) feeHint = "Current pricing already covers the fee.";
   const quoteNotSaved = presentationDirty || saving || hasLineDrafts;
   const coverageBlocked = hasLineDrafts
     ? "Finish the line you are editing first."
@@ -182,6 +194,7 @@ export function PartnerQuotePanel({
       printRunId,
       mode: value.mode,
       deductionPercent: value.deductionBps / 100,
+      showAdministrationFee: value.showAdministrationFee,
       publicDescription: value.publicDescription,
       perCopyQuantity: value.perCopyQuantity,
       printOptions: value.printOptions ?? [],
@@ -224,6 +237,7 @@ export function PartnerQuotePanel({
    */
   function changeFeeCoverage(undoing: boolean) {
     if (!presentation || saving || hasLineDrafts) return;
+    if (!undoing && presentation.showAdministrationFee) return;
     if (undoing ? !coverageUndo || presentationDirty : coverageBlocked) return;
     const draft = presentation;
     const draftOptions = printOptions;
@@ -353,8 +367,7 @@ export function PartnerQuotePanel({
             <h3 className="font-semibold">Set up the partner quote</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Keep your real costs internal, then choose what the partner sees.
-              This also covers the workspace organization donation fee without
-              adding a visible fee line.
+              You can choose to show the Administration Fee on the quote.
             </p>
           </div>
           {canEdit ? (
@@ -384,8 +397,8 @@ export function PartnerQuotePanel({
               Partner quote
               <HelpTip label="About the partner quote">
                 This is the amount and detail a funding partner can see.
-                Internal costs, internal notes, and the organization donation
-                fee are never included in partner-facing files.
+                Keep internal costs and notes private. Show the Administration Fee
+                to add the fee coverage still needed as a separate line.
               </HelpTip>
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -431,8 +444,8 @@ export function PartnerQuotePanel({
               Organization donation fee
               <HelpTip label="About the organization donation fee">
                 The percentage your organization retains from every donation.
-                The project receives the remainder. This fee is used only for
-                internal coverage math and is not itemized to partners.
+                The project receives the remainder. Use the checkbox below to
+                show the amount retained on the partner quote.
               </HelpTip>
             </Label>
             <div className="relative">
@@ -470,6 +483,22 @@ export function PartnerQuotePanel({
           </div>
         </div>
 
+        {canEdit ? (
+          <Field className="gap-1">
+            <FieldLabel className="pointer-coarse:min-h-11">
+              <Checkbox
+                checked={presentation.showAdministrationFee ?? false}
+                disabled={pending || applyingCoverage}
+                onCheckedChange={(checked) => patchPresentation({ showAdministrationFee: checked })}
+              />
+              Show {ADMINISTRATION_FEE_LABEL}
+            </FieldLabel>
+            <FieldDescription className="pl-6 text-xs">
+              {feeHint}
+            </FieldDescription>
+          </Field>
+        ) : null}
+
         {presentation.mode === "per_copy" ? (
           <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <div className="grid gap-1.5">
@@ -489,7 +518,7 @@ export function PartnerQuotePanel({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="per-copy-price">Price per copy ({currency})</Label>
+              <Label htmlFor="per-copy-price">{fee ? "Base price per copy" : "Price per copy"} ({currency})</Label>
               <Input
                 id="per-copy-price"
                 type="number"
@@ -506,29 +535,38 @@ export function PartnerQuotePanel({
               <Button
                 variant="outline"
                 disabled={pending || !presentation.perCopyQuantity}
-                onClick={() =>
+                onClick={() => {
+                  const copies = presentation.perCopyQuantity ?? 0;
+                  if (fee || presentationDirty) {
+                    const basePrice = suggestedPerCopyPriceCents(internalCents, fee ? 0 : presentation.deductionBps, copies);
+                    patchPresentation({ perCopyUnitPrice: (basePrice / 100).toFixed(2) });
+                    return;
+                  }
                   run(
                     () =>
                       applySuggestedPerCopyPrice(
                         projectId,
                         printRunId,
-                        presentation.perCopyQuantity ?? 0
+                        copies
                       ),
                     "Coverage price applied"
-                  )
-                }
+                  );
+                }}
               >
                 <Sparkles className="size-4" />
-                Suggest price
+                {fee ? "Suggest base price" : "Suggest price"}
               </Button>
             ) : null}
+            {fee ? <div className="flex items-center justify-between gap-3 border-t pt-3 text-sm font-medium sm:col-span-full">
+              <span>{ADMINISTRATION_FEE_LABEL}</span><span className="tabular-nums">{money(feeLineCents, currency)}</span>
+            </div> : null}
           </div>
         ) : (
           <div className="space-y-3">
             {printOptions.length ? <div><h4 className="font-semibold">Shared project costs</h4><p className="mt-1 text-sm text-muted-foreground">These lines apply to every print quantity. Printing is priced separately below.</p></div> : null}
             <p className="text-sm text-muted-foreground">
               Choose visible lines and edit the partner-safe wording and rates.
-              {canEdit ? " Fee coverage changes the rate of each line marked “adjust”." : null}
+              {canEdit && !fee ? " Fee coverage changes the rate of each line marked “adjust”." : null}
             </p>
             <div className="divide-y overflow-hidden rounded-lg border">
               {baseItems.map((item) => {
@@ -601,7 +639,7 @@ export function PartnerQuotePanel({
                       }
                     />
                     <div className="flex items-center justify-between gap-2 text-sm md:justify-end">
-                      {canEdit && item.partnerVisible ? (
+                      {canEdit && item.partnerVisible && !fee ? (
                         <label className="inline-flex items-center gap-1 text-xs text-muted-foreground pointer-coarse:min-h-11">
                           <Checkbox
                             checked={selected.has(item.id)}
@@ -623,6 +661,12 @@ export function PartnerQuotePanel({
                   </div>
                 );
               })}
+              {fee && !printOptions.length ? (
+                <div className="flex items-center justify-between gap-3 bg-muted/25 p-3 text-sm font-medium">
+                  <span>{ADMINISTRATION_FEE_LABEL}</span>
+                  <span className="tabular-nums">{money(feeLineCents, currency)}</span>
+                </div>
+              ) : null}
             </div>
             {printOptions.length ? <div className="flex items-center justify-between gap-3 px-3 text-sm"><span className="font-medium">Shared costs subtotal</span><span className="font-semibold tabular-nums">{money(itemizedCents, currency)}</span></div> : null}
           </div>
@@ -631,6 +675,7 @@ export function PartnerQuotePanel({
         {presentation.mode === "itemized" && (canEdit || printOptions.length > 0) ? <PartnerPrintOptions
           options={printOptions} candidates={printCandidates} currency={currency}
           items={items} deductionBps={presentation.deductionBps}
+          fee={fee}
           disabled={saving} canEdit={canEdit} onChange={(options) => patchPresentation({ printOptions: options })}
         /> : null}
 
@@ -644,7 +689,7 @@ export function PartnerQuotePanel({
           )}
         >
           <div className="min-w-0 flex-1 basis-80 space-y-1">
-            <p className="flex items-start gap-2">
+            <p role="status" className="flex items-start gap-2">
               {coverageCents < 0 ? (
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               ) : (
@@ -655,10 +700,10 @@ export function PartnerQuotePanel({
                   ? `At least one quantity is short after the ${feePercent}% organization donation fee.`
                   : `Every included quantity covers its costs after the ${feePercent}% organization donation fee.`
                   : <>Partner quote {money(quoteCents, currency)} → expected available {money(expectedCents, currency)} → internal costs {money(internalCents, currency)}.
-                    {coverageCents < 0 ? ` Short by ${money(Math.abs(coverageCents), currency)}.` : ` Covers costs by ${money(coverageCents, currency)}.`}</>}
+                    {coverageCents < 0 ? ` Short by ${money(Math.abs(coverageCents), currency)}.` : coverageCents > 0 ? ` Covers costs by ${money(coverageCents, currency)}.` : " Covers all project costs."}</>}
               </span>
             </p>
-            {canEdit && presentation.mode === "itemized" ? (
+            {!fee && canEdit && presentation.mode === "itemized" ? (
               <p className="pl-6 text-xs opacity-80">
                 {coverageBlocked ?? (
                   printOptions.length
@@ -670,7 +715,7 @@ export function PartnerQuotePanel({
               </p>
             ) : null}
           </div>
-          {canEdit && presentation.mode === "itemized" ? (
+          {canEdit && presentation.mode === "itemized" && (!fee || coverageUndo) ? (
             <div className="flex flex-wrap items-center gap-2">
               {coverageUndo ? (
                 <Button
@@ -684,7 +729,7 @@ export function PartnerQuotePanel({
                   Undo fee coverage
                 </Button>
               ) : null}
-              <Button
+              {!fee ? <Button
                 variant={coverageCents < 0 ? "default" : "outline"}
                 size="sm"
                 disabled={saving || Boolean(coverageBlocked)}
@@ -692,7 +737,7 @@ export function PartnerQuotePanel({
               >
                 <Sparkles className="size-4" />
                 Apply {feePercent}% fee coverage
-              </Button>
+              </Button> : null}
             </div>
           ) : null}
         </div>

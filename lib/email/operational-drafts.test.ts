@@ -16,6 +16,12 @@ const identity = {
 };
 
 describe("operational email drafts", () => {
+  it("does not tell an invoice-only partner that they must sign an agreement", () => {
+    const draft = invoiceEmailFallback({ ...identity, invoiceNumber: "INV-93", projectTitles: ["Field Guide"], paymentTrigger: "on_signing", fundingBasis: "invoice_only" });
+    expect(draft.body).toContain("first installment for Field Guide");
+    expect(draft.body).not.toMatch(/signing|MoU/);
+  });
+
   it("makes shared invoice drafts self-contained without inventing payment terms", () => {
     const draft = invoiceEmailFallback({ ...identity, invoiceNumber: "INV-42", projectTitles: ["Article series", "Video series"], agreementName: "Example Exhibit MoU", amountLabel: "USD 5,300.00", paymentTrigger: "on_signing", evidence: [{ requirement: "Delivery list", url: "https://example.test/delivery" }, { requirement: "Missing", url: "" }] });
     expect(draft.subject).toBe("Invoice INV-42: Article series; Video series");

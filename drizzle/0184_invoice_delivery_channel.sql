@@ -1,0 +1,3 @@
+ALTER TABLE "invoice_deliveries" ADD COLUMN "channel" text DEFAULT 'sastra' NOT NULL;--> statement-breakpoint
+ALTER TABLE "invoice_deliveries" ADD COLUMN "email_message_id" uuid;--> statement-breakpoint
+ALTER TABLE "invoice_deliveries" ADD CONSTRAINT "invoice_deliveries_email_message_id_email_messages_id_fk" FOREIGN KEY ("email_message_id") REFERENCES "public"."email_messages"("id") ON DELETE set null ON UPDATE no action;

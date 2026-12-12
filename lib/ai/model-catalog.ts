@@ -196,6 +196,13 @@ export const TASK_META: Record<string, TaskMeta> = {
     recommended: "openai/gpt-5.4-mini",
     order: 7,
   },
+  email_reply_tracking: {
+    label: "Replies owed",
+    description:
+      "Finds questions and requests that outside senders ask the team, picks who owes the reply, and marks them answered or handed off when a teammate replies. Also reads which print quantity a partner chose in reply to a proposal.",
+    recommended: "openai/gpt-5.4-mini",
+    order: 7,
+  },
   email_rights_document: {
     label: "Email rights documents",
     description:

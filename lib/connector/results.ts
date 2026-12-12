@@ -352,7 +352,7 @@ const expectedPaymentSchema = z.strictObject({
   amount: z.string(),
   currency: z.string(),
   partner: z.string().nullable(),
-  basis: z.enum(["mou", "no_mou"]).nullable().describe("Whether an MoU backs this promise."),
+  basis: z.enum(["mou", "no_mou", "invoice_only"]).nullable().describe("How the partner agreed to fund this payment."),
   dueDate: z.string().nullable(),
   description: z.string().nullable(),
   status: paymentStatus,
@@ -440,8 +440,8 @@ const PAYMENT_NOTES = [
   "Funding received lists amounts and dates only. It does not say who paid.",
 ];
 
-function basis(value: string | null): "mou" | "no_mou" | null {
-  return value === "mou" || value === "no_mou" ? value : null;
+function basis(value: string | null): "mou" | "no_mou" | "invoice_only" | null {
+  return value === "mou" || value === "no_mou" || value === "invoice_only" ? value : null;
 }
 
 export function buildProjectPaymentsResult(input: {

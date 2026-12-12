@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { grossTargetCents, partnerQuoteTotalCents, sumAmountCents } from "./compute";
+import { grossTargetCents, partnerQuoteTotalCents, sumAmountCents, uncoveredAdministrationFeeCents } from "./compute";
 import { applyPartnerRates, type PartnerQuoteLine } from "./partner-line-state";
+import type { PartnerQuotePresentation } from "./presentation-input";
 
 export const partnerPrintOptionSchema = z.object({
   sourceQuoteId: z.uuid(),
@@ -48,7 +49,7 @@ export function fundPartnerPrintOptionsForRates<T extends PartnerQuoteLine>(item
 }
 
 /** Add every reviewed quantity without duplicating sources or replacing edited prices. */
-export function addPartnerPrintOptions(existing: PartnerPrintOption[], candidates: PartnerPrintCandidate[], currency: string, baseCents: number, internalBaseCents: number, deductionBps: number): PartnerPrintOption[] {
+export function addPartnerPrintOptions(existing: PartnerPrintOption[], candidates: PartnerPrintCandidate[], currency: string, baseCents: number, internalBaseCents: number, deductionBps: number, showAdministrationFee = false): PartnerPrintOption[] {
   const included = new Set(existing.map((option) => option.sourceQuoteId));
   const additions = candidates.flatMap((candidate) => {
     if (candidate.currency !== currency || included.has(candidate.sourceQuoteId)) return [];
@@ -59,7 +60,10 @@ export function addPartnerPrintOptions(existing: PartnerPrintOption[], candidate
       partnerAmountCents: 0, label: candidate.shippingCostCents ? "Printing and shipping" : "Printing" }];
   });
   if (existing.length + additions.length > 30) throw new Error("A partner quote can include up to 30 printing options.");
-  return [...existing, ...fundPartnerPrintOptions(additions, baseCents, internalBaseCents, deductionBps)];
+  const priced = showAdministrationFee
+    ? additions.map(option => ({ ...option, partnerAmountCents: printOptionCostCents(option) }))
+    : fundPartnerPrintOptions(additions, baseCents, internalBaseCents, deductionBps);
+  return [...existing, ...priced];
 }
 
 /** Keep the working printing and shipping amounts out of per-quantity totals. */
@@ -72,10 +76,56 @@ export function partnerBaseItems<T extends { category?: string }>(
   return items.filter(item => item.category !== "print_ship" && (!hasPerQuantityShipping || item.category !== "shipping_handling"));
 }
 
-export function partnerQuotePrices(items: (PartnerQuoteLine & { category?: string })[], options: PartnerPrintOption[] = []) {
+type FeeBasis = { subtotalCents: number; feeCents: number };
+export type PartnerFeeSchedule = { deductionBps: number; base: FeeBasis; options: Record<string, FeeBasis> };
+
+export function partnerPerCopySubtotalCents(presentation: Pick<PartnerQuotePresentation, "perCopyQuantity" | "perCopyUnitPrice">): number {
+  return (presentation.perCopyQuantity ?? 0) * Math.round(Number(presentation.perCopyUnitPrice ?? 0) * 100);
+}
+
+export function partnerFeeSchedule(items: PartnerQuoteLine[], presentation: PartnerQuotePresentation | null | undefined): PartnerFeeSchedule | null {
+  if (!presentation?.showAdministrationFee) return null;
+  const options = presentation.mode === "itemized" ? presentation.printOptions ?? [] : [];
+  const baseItems = partnerBaseItems(items, options);
+  const internalCents = sumAmountCents(baseItems);
+  const subtotalCents = presentation.mode === "per_copy"
+    ? partnerPerCopySubtotalCents(presentation)
+    : partnerQuoteTotalCents(baseItems);
+  const feeBasis = (subtotalCents: number, costs: number): FeeBasis => ({
+    subtotalCents,
+    feeCents: uncoveredAdministrationFeeCents(subtotalCents, costs, presentation.deductionBps),
+  });
+  return {
+    deductionBps: presentation.deductionBps,
+    base: feeBasis(subtotalCents, internalCents),
+    options: Object.fromEntries(options.map(option => [option.sourceQuoteId,
+      feeBasis(subtotalCents + option.partnerAmountCents, internalCents + printOptionCostCents(option)),
+    ])),
+  };
+}
+
+export function partnerShareFeeSchedule(items: PartnerQuoteLine[], presentation: PartnerQuotePresentation | null | undefined): PartnerFeeSchedule | null {
+  return partnerFeeSchedule(items, presentation?.mode === "per_copy"
+    ? { ...presentation, mode: "itemized", printOptions: [] }
+    : presentation);
+}
+
+/** An allocated quote pays its proportion of the fee for the same print choice. */
+export function partnerFeeCents(schedule: PartnerFeeSchedule | null | undefined, subtotalCents: number, sourceQuoteId?: string): number {
+  const basis = sourceQuoteId ? schedule?.options[sourceQuoteId] : schedule?.base;
+  return basis && basis.subtotalCents > 0
+    ? Math.round(basis.feeCents * (Math.max(0, subtotalCents) / basis.subtotalCents))
+    : 0;
+}
+
+export function partnerQuotePrices(items: PartnerQuoteLine[], options: PartnerPrintOption[] = [], fee?: PartnerFeeSchedule | null) {
   const baseCents = partnerQuoteTotalCents(partnerBaseItems(items, options));
-  const prices = options.map((option) => baseCents + option.partnerAmountCents);
-  return { baseCents, minimumCents: prices.length ? Math.min(...prices) : baseCents, maximumCents: prices.length ? Math.max(...prices) : baseCents };
+  const prices = options.map(option => {
+    const subtotal = baseCents + option.partnerAmountCents;
+    return subtotal + partnerFeeCents(fee, subtotal, option.sourceQuoteId);
+  });
+  const total = baseCents + partnerFeeCents(fee, baseCents);
+  return { baseCents, minimumCents: prices.length ? Math.min(...prices) : total, maximumCents: prices.length ? Math.max(...prices) : total };
 }
 
 /** Only copy a quote from this project's eligible scope, in the budget currency. */

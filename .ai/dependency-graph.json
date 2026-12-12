@@ -152,7 +152,9 @@
     "@/components/correspondence/project-update-suggestions",
     "@/lib/partners/queries",
     "@/lib/email/draft-store",
-    "@/lib/workspace/queries"
+    "@/lib/workspace/queries",
+    "@/lib/email/reply-items",
+    "@/components/correspondence/reply-items-card"
   ],
   "app/(app)/correspondence/[threadId]/review/page.tsx": [
     "next/link",
@@ -360,6 +362,7 @@
     "@/lib/episodes/queries",
     "@/lib/budget/queries",
     "@/lib/budget/print-options",
+    "@/lib/proposals/print-choice",
     "@/lib/budget/shipping-estimate-queries",
     "@/lib/print/quote-shipping",
     "@/lib/budget/shipping-estimate",
@@ -545,6 +548,8 @@
     "@/lib/email/follow-ups",
     "@/lib/email/queries",
     "@/components/correspondence/external-follow-up-card",
+    "@/components/correspondence/reply-items-card",
+    "@/lib/email/reply-items",
     "@/components/correspondence/project-correspondence-preview",
     "@/lib/workspace/queries",
     "@/lib/workspace/modules",
@@ -929,6 +934,9 @@
     "@/components/settings/avatar-uploader",
     "@/components/settings/auto-timer-toggle",
     "@/components/settings/guidance-toggle",
+    "@/components/settings/morning-summary-settings",
+    "@/lib/assistant/morning-summary",
+    "@/lib/workspace/queries",
     "@/components/auth/google-drive-connect-button",
     "@/lib/tasks/drive-actions"
   ],
@@ -1090,7 +1098,8 @@
     "@/lib/email/task-suggestions",
     "@/lib/email/task-rule-queries",
     "@/lib/projects/visibility",
-    "@/lib/email/follow-ups"
+    "@/lib/email/follow-ups",
+    "@/lib/email/reply-items"
   ],
   "app/(app)/wiki/[subjectSlug]/[pageSlug]/edit/page.tsx": [
     "next/navigation",
@@ -1265,6 +1274,9 @@
     "@/lib/cron/legacy-route"
   ],
   "app/api/cron/donation-upload-cleanup/route.ts": [
+    "@/lib/cron/legacy-route"
+  ],
+  "app/api/cron/follow-through/route.ts": [
     "@/lib/cron/legacy-route"
   ],
   "app/api/cron/gmail-poll/route.ts": [
@@ -1501,6 +1513,7 @@
     "next/server",
     "@/lib/auth/guards",
     "@/lib/budget/pdf",
+    "@/lib/budget/print-options",
     "@/lib/budget/queries",
     "@/lib/projects/queries",
     "@/lib/workspace/queries",
@@ -1850,6 +1863,12 @@
   "components/assistant/assistant-message-content.tsx": [
     "next/link"
   ],
+  "components/assistant/assistant-morning-summary.tsx": [
+    "next/link",
+    "lucide-react",
+    "@/components/ui/badge",
+    "@/lib/assistant/types"
+  ],
   "components/assistant/assistant-shortcut.tsx": [
     "lucide-react",
     "@/components/ui/button",
@@ -1867,6 +1886,7 @@
     "@/lib/assistant/memory",
     "@/components/assistant/memory-manager",
     "@/components/assistant/assistant-message-content",
+    "@/components/assistant/assistant-morning-summary",
     "@/components/tasks/learn-terms",
     "@/components/ui/button",
     "@/components/ui/input",
@@ -1879,6 +1899,7 @@
     "@/hooks/use-conversation-viewport",
     "@/hooks/use-conversation-scroll",
     "@/lib/chat/composer-key",
+    "@/lib/chat/conversation",
     "@/hooks/use-prop-state",
     "Walk me through this"
   ],
@@ -2271,6 +2292,12 @@
     "@/lib/budget/funding-partner-actions",
     "@/lib/utils"
   ],
+  "components/budget/funding-path-panel.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./funding-path-panel"
+  ],
   "components/budget/funding-path-panel.tsx": [
     "react",
     "next/link",
@@ -2285,12 +2312,16 @@
     "@/components/ui/input",
     "@/components/ui/radio-group",
     "@/components/ui/label",
+    "@/components/ui/select",
     "@/components/ui/textarea",
     "@/hooks/use-prop-state",
     "@/hooks/use-settle",
     "@/lib/budget/funding-path",
+    "@/lib/budget/actions",
+    "@/lib/budget/invoice-review-event",
     "@/lib/format",
     "@/lib/proposals/answer-actions",
+    "@/lib/proposals/print-choice",
     "@/lib/utils"
   ],
   "components/budget/funding-receipts.tsx": [
@@ -2320,6 +2351,14 @@
     "@/lib/files/upload-client",
     "@/lib/imports/actions"
   ],
+  "components/budget/mark-invoice-sent-dialog.tsx": [
+    "react",
+    "lucide-react",
+    "@/components/ui/button",
+    "@/components/ui/dialog",
+    "@/components/ui/field",
+    "@/components/ui/input"
+  ],
   "components/budget/mou-payments.test.tsx": [
     "react",
     "react-dom/client",
@@ -2331,6 +2370,8 @@
     "@/lib/email/operational-drafts",
     "@/lib/dialog-requests",
     "react",
+    "@/lib/budget/invoice-review-event",
+    "@/components/budget/mark-invoice-sent-dialog",
     "next/navigation",
     "lucide-react",
     "sonner",
@@ -2401,6 +2442,14 @@
     "@/lib/dialog-requests",
     " : "
   ],
+  "components/budget/partner-quote-panel.test.tsx": [
+    "@ui-sdk/react/agent",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "@/lib/budget/presentation-input",
+    "./partner-quote-panel"
+  ],
   "components/budget/partner-quote-panel.tsx": [
     "@/components/files/file-link",
     "react",
@@ -2416,6 +2465,7 @@
     "@/components/ui/checkbox",
     "@/components/ui/button",
     "@/components/ui/card",
+    "@/components/ui/field",
     "@/components/ui/help-tip",
     "@/components/ui/input",
     "@/components/ui/label",
@@ -2971,6 +3021,22 @@
     "@/components/ui/textarea",
     "@/lib/email/actions",
     "@/lib/email/project-update-suggestion-policy"
+  ],
+  "components/correspondence/reply-items-card.tsx": [
+    "react",
+    "next/link",
+    "next/navigation",
+    "lucide-react",
+    "@/lib/email/reply-items",
+    "@/lib/email/reply-item-actions",
+    "@/lib/assistant/launcher",
+    "@/hooks/use-optimistic-action",
+    "@/components/ui/badge",
+    "@/components/ui/button",
+    "@/components/ui/collapsible",
+    "@/components/ui/dropdown-menu",
+    "@/lib/utils",
+    "@/lib/format"
   ],
   "components/correspondence/reprocess-feedback.ts": [
     "@/lib/email/actions"
@@ -3603,6 +3669,7 @@
     "lucide-react",
     "sonner",
     "@/lib/print/estimate-intake-actions",
+    "@/lib/print/estimate-intake",
     "@/components/ui/button",
     "@/components/ui/checkbox",
     "@/components/ui/label",
@@ -3641,6 +3708,7 @@
     "@/components/ui/checkbox",
     "@/lib/print/estimate",
     "@/lib/print/spec-presets",
+    "@/lib/print/estimate-intake",
     "./print-estimate-intake"
   ],
   "components/print/print-estimate-section.tsx": [
@@ -4455,6 +4523,19 @@
     "./workspace-modules-provider",
     "@/lib/workspace/modules"
   ],
+  "components/settings/morning-summary-settings.tsx": [
+    "react",
+    "lucide-react",
+    "@/lib/assistant/actions",
+    "@/lib/assistant/morning-summary-compose",
+    "@/lib/assistant/morning-summary",
+    "@/hooks/use-optimistic-action",
+    "@/components/ui/card",
+    "@/components/ui/field",
+    "@/components/ui/radio-group",
+    "@/components/ui/switch",
+    "@/components/ui/time-input"
+  ],
   "components/settings/notification-prefs.tsx": [
     "lucide-react",
     "react",
@@ -5056,6 +5137,8 @@
     "@/lib/email/task-rule-queries",
     "@/lib/email/follow-ups",
     "@/components/correspondence/external-follow-up-card",
+    "@/components/correspondence/reply-items-card",
+    "@/lib/email/reply-items",
     "@/components/tasks/task-search",
     "@/lib/tasks/search",
     "@/components/navigation-badges-provider",
@@ -5608,6 +5691,10 @@
     "@ui-sdk/react/textarea",
     "@/lib/utils"
   ],
+  "components/ui/time-input.tsx": [
+    "@ui-sdk/react/time-input",
+    "@/lib/utils"
+  ],
   "components/ui/toggle.tsx": [
     "@ui-sdk/react/toggle",
     "class-variance-authority",
@@ -6138,6 +6225,7 @@
     "./queries",
     "./tools",
     "./trace",
+    "./morning-summary",
     "./memory"
   ],
   "lib/assistant/agent-util.test.ts": [
@@ -6231,6 +6319,24 @@
     "@/lib/db/schema",
     "./types"
   ],
+  "lib/assistant/morning-summary-compose.test.ts": [
+    "vitest",
+    "./morning-summary-compose"
+  ],
+  "lib/assistant/morning-summary-compose.ts": [
+    "./types"
+  ],
+  "lib/assistant/morning-summary.ts": [
+    "drizzle-orm",
+    "uuidv7",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/email/reply-tracking",
+    "@/lib/email/reply-tracking-policy",
+    "@/lib/notifications",
+    "@/lib/workspace/queries",
+    "./morning-summary-compose"
+  ],
   "lib/assistant/pending.ts": [
     "drizzle-orm",
     "@/lib/db",
@@ -6256,7 +6362,8 @@
     "@/lib/db/schema",
     "./budget-math",
     "./tools",
-    "./usage-math"
+    "./usage-math",
+    "./types"
   ],
   "lib/assistant/reflection.ts": [
     "node:crypto",
@@ -6306,6 +6413,10 @@
     "@/lib/tasks/queries",
     "@/lib/team/queries",
     "@/lib/agenda/queries",
+    "@/lib/email/follow-ups",
+    "@/lib/email/reply-items",
+    "@/lib/email/reply-tracking",
+    "./morning-summary",
     "@/lib/print/history-queries",
     "@/lib/help/content",
     "@/lib/wiki/search-index",
@@ -6687,6 +6798,7 @@
     "@/lib/budget/mou-payments",
     "@/lib/agreements/readiness",
     "./revalidate",
+    "./invoice-delivery",
     "./presentation-input",
     "@/lib/agreements/readiness-engine",
     "@/lib/workspace/queries",
@@ -6771,6 +6883,7 @@
     "./partner-quotation-queries",
     "@/lib/budget/queries",
     "@/lib/budget/approval-fingerprint",
+    "@/lib/budget/print-options",
     "@/lib/notifications",
     "@/lib/budget/approval-rules"
   ],
@@ -6783,7 +6896,9 @@
     "vitest",
     "@/lib/budget/compute"
   ],
-  "lib/budget/compute.ts": [],
+  "lib/budget/compute.ts": [
+    "@/lib/print/expansion-default"
+  ],
   "lib/budget/export.test.ts": [
     "vitest",
     "exceljs",
@@ -6831,6 +6946,14 @@
     "./funding-path"
   ],
   "lib/budget/funding-path.ts": [],
+  "lib/budget/invoice-delivery.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/notifications",
+    "@/lib/tasks/create",
+    "@/lib/agreements/readiness-engine"
+  ],
   "lib/budget/invoice-description.test.ts": [
     "vitest",
     "./invoice-description"
@@ -6849,6 +6972,22 @@
     "./invoice-description",
     "./line-invoice"
   ],
+  "lib/budget/invoice-email-match.test.ts": [
+    "vitest",
+    "drizzle-orm",
+    "./invoice-email-match"
+  ],
+  "lib/budget/invoice-email-match.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/logger",
+    "@/lib/r2",
+    "./invoice-delivery",
+    "./invoice-email-recipients"
+  ],
+  "lib/budget/invoice-email-recipients.ts": [],
   "lib/budget/invoice-number.ts": [
     "drizzle-orm",
     "@/lib/db",
@@ -6866,6 +7005,7 @@
     "zod",
     "@/lib/files/document-name"
   ],
+  "lib/budget/invoice-review-event.ts": [],
   "lib/budget/line-invoice-actions.test.ts": [
     "vitest",
     "drizzle-orm",
@@ -7020,6 +7160,8 @@
   "lib/budget/payment-percentage.ts": [],
   "lib/budget/pdf.ts": [
     "pdfkit",
+    "./compute",
+    "./print-options",
     "@/lib/workspace/document-colors",
     "@/lib/workspace/queries"
   ],
@@ -7040,7 +7182,8 @@
   "lib/budget/print-options.ts": [
     "zod",
     "./compute",
-    "./partner-line-state"
+    "./partner-line-state",
+    "./presentation-input"
   ],
   "lib/budget/proposal-actions.test.ts": [
     "drizzle-orm",
@@ -7086,6 +7229,7 @@
   ],
   "lib/budget/quotation-file.ts": [
     "@/lib/budget/queries",
+    "./compute",
     "./partner-quotation-context",
     "./print-options",
     "@/lib/budget/export",
@@ -7640,6 +7784,8 @@
     "@/lib/backup/service",
     "@/lib/agreements/readiness-engine",
     "@/lib/assistant/reflection",
+    "@/lib/assistant/morning-summary",
+    "@/lib/after-response",
     "@/lib/blockers/engine",
     "@/lib/blockers/snapshots",
     "@/lib/budget/actions",
@@ -7650,7 +7796,9 @@
     "@/lib/agenda/bucket",
     "@/lib/email/follow-ups",
     "@/lib/email/signal-reflection",
+    "@/lib/email/reply-tracking",
     "@/lib/email/task-reflection",
+    "@/lib/budget/invoice-email-match",
     "@/lib/gmail",
     "@/lib/notifications",
     "@/lib/notifications/email-queue",
@@ -7771,6 +7919,8 @@
     "@/lib/ai/types"
   ],
   "lib/db/schema/app.ts": [
+    "@/lib/installation-defaults",
+    "@/lib/print/expansion-default",
     "drizzle-orm/pg-core",
     "drizzle-orm",
     "./auth"
@@ -7800,6 +7950,7 @@
     "./projects"
   ],
   "lib/db/schema/budget.ts": [
+    "@/lib/installation-defaults",
     "drizzle-orm/pg-core",
     "drizzle-orm",
     "./projects",
@@ -7815,6 +7966,7 @@
     "@/lib/budget/line-invoice",
     "@/lib/budget/partner-quotations",
     "@/lib/budget/print-options",
+    "@/lib/proposals/print-choice",
     "@/lib/budget/funding-path"
   ],
   "lib/db/schema/chat.ts": [
@@ -7855,6 +8007,7 @@
   ],
   "lib/db/schema/email.ts": [
     "drizzle-orm/pg-core",
+    "@/lib/email/reply-tracking-policy",
     "./auth",
     "./files",
     "./projects",
@@ -7968,6 +8121,7 @@
     "./auth"
   ],
   "lib/db/schema/print.ts": [
+    "@/lib/print/expansion-default",
     "drizzle-orm/pg-core",
     "drizzle-orm",
     "./auth",
@@ -8581,6 +8735,52 @@
   "lib/email/renderTemplate.ts": [
     "./transport"
   ],
+  "lib/email/reply-item-actions.ts": [
+    "next/cache",
+    "drizzle-orm",
+    "zod",
+    "@/lib/actions/result",
+    "@/lib/auth/guards",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./reply-items"
+  ],
+  "lib/email/reply-items.ts": [
+    "drizzle-orm/pg-core",
+    "drizzle-orm",
+    "@/lib/auth/guards",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/workspace/queries",
+    "./follow-up-policy",
+    "./reply-tracking-policy",
+    "./reply-tracking"
+  ],
+  "lib/email/reply-tracking-policy.test.ts": [
+    "vitest",
+    "./reply-tracking-policy"
+  ],
+  "lib/email/reply-tracking-policy.ts": [
+    "node:crypto",
+    "@typesafe-ai/sdk"
+  ],
+  "lib/email/reply-tracking.ts": [
+    "drizzle-orm",
+    "date-fns-tz",
+    "@/lib/ai/openrouter",
+    "@/lib/ai/typesafe",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/notifications",
+    "@/lib/logger",
+    "@/lib/workspace/queries",
+    "./body-segments",
+    "@/lib/proposals/print-choice",
+    "@/lib/proposals/print-choice-source",
+    "./follow-up-policy",
+    "./follow-ups",
+    "./reply-tracking-policy"
+  ],
   "lib/email/resend-webhook.test.ts": [
     "vitest",
     "./resend-webhook"
@@ -9025,7 +9225,8 @@
     "@/lib/email/follow-up-policy",
     "@/lib/print/proof-attachment",
     "@/lib/print/run-status",
-    "@/lib/email/project-update-suggestions"
+    "@/lib/email/project-update-suggestions",
+    "@/lib/email/reply-tracking"
   ],
   "lib/gmail/types.ts": [],
   "lib/gmail/verify.test.ts": [
@@ -9285,6 +9486,7 @@
     "@/lib/budget/compute",
     "@/lib/projects/kinds"
   ],
+  "lib/installation-defaults.ts": [],
   "lib/lectio/actions.ts": [
     "./rotation",
     "node:crypto",
@@ -9757,6 +9959,7 @@
     "@/lib/auth/policy",
     "@/lib/email/task-suggestions",
     "@/lib/email/follow-ups",
+    "@/lib/email/reply-items",
     "./badges",
     "@/lib/email/queries"
   ],
@@ -9858,6 +10061,7 @@
     "./push-gate"
   ],
   "lib/notifications/queries.ts": [
+    "@/lib/installation-defaults",
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema",
@@ -10232,7 +10436,10 @@
     "vitest",
     "@/lib/print/estimate"
   ],
-  "lib/print/estimate.ts": [],
+  "lib/print/estimate.ts": [
+    "@/lib/print/expansion-default"
+  ],
+  "lib/print/expansion-default.ts": [],
   "lib/print/extract-schema.test.ts": [
     "vitest",
     "./extract-schema"
@@ -10320,6 +10527,7 @@
   ],
   "lib/print/proof-attachment.ts": [],
   "lib/print/queries.ts": [
+    "@/lib/installation-defaults",
     "drizzle-orm",
     "@/lib/db",
     "@/lib/budget/compute",
@@ -10438,6 +10646,13 @@
     "./activity-time"
   ],
   "lib/projects/activity-time.ts": [],
+  "lib/projects/automatic-updates.ts": [
+    "next/cache",
+    "@/lib/activity/log",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/logger"
+  ],
   "lib/projects/book-format.ts": [
     "./print-funding"
   ],
@@ -10773,6 +10988,11 @@
     "./update-review-schema"
   ],
   "lib/projects/update-review-schema.ts": [],
+  "lib/projects/update-review.test.ts": [
+    "drizzle-orm",
+    "vitest",
+    "./update-review"
+  ],
   "lib/projects/update-review.ts": [
     "drizzle-orm",
     "@/lib/ai/openrouter",
@@ -10788,6 +11008,8 @@
   "lib/projects/visibility.ts": [],
   "lib/proposals/actions.test.ts": [
     "vitest",
+    "@/lib/budget/approval-fingerprint",
+    "@/lib/budget/queries",
     "@/lib/budget/partner-quotations",
     "drizzle-orm",
     "./actions"
@@ -10811,13 +11033,16 @@
     "@/lib/gmail",
     "@/lib/r2",
     "@/lib/activity/log",
+    "@/lib/projects/automatic-updates",
+    "./project-update-copy",
     "@/lib/budget/approval-service",
     "@/lib/email/operational-drafts",
     "@/lib/workspace/queries",
     "@/lib/email/draft-store",
     "@/lib/budget/partner-quotations",
     "@/lib/budget/partner-quotation-queries",
-    "@/lib/budget/partner-quotation-context"
+    "@/lib/budget/partner-quotation-context",
+    "./print-choice"
   ],
   "lib/proposals/answer-actions.test.ts": [
     "vitest",
@@ -10830,9 +11055,13 @@
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/activity/log",
+    "@/lib/projects/automatic-updates",
+    "./project-update-copy",
     "@/lib/budget/queries",
     "@/lib/budget/revalidate",
     "@/lib/budget/funding-path",
+    "./print-choice",
+    "./print-choice-source",
     "./answer-plan"
   ],
   "lib/proposals/answer-plan.test.ts": [
@@ -10841,6 +11070,24 @@
   ],
   "lib/proposals/answer-plan.ts": [
     "zod",
+    "@/lib/budget/funding-path",
+    "./print-choice"
+  ],
+  "lib/proposals/print-choice-source.ts": [
+    "@/lib/budget/partner-quotation-queries",
+    "@/lib/budget/print-options",
+    "@/lib/budget/queries",
+    "./print-choice"
+  ],
+  "lib/proposals/print-choice.test.ts": [
+    "vitest",
+    "./print-choice"
+  ],
+  "lib/proposals/print-choice.ts": [
+    "zod",
+    "@/lib/budget/print-options"
+  ],
+  "lib/proposals/project-update-copy.ts": [
     "@/lib/budget/funding-path"
   ],
   "lib/proposals/queries.ts": [
@@ -11751,6 +11998,18 @@
     "../lib/print/text-extract-schema",
     "../lib/ai/prompts",
     "./eval/email-text-cases"
+  ],
+  "scripts/eval-reply-tracking.ts": [
+    "node:fs",
+    "node:os",
+    "node:path",
+    "@typesafe-ai/sdk",
+    "postgres",
+    "../lib/email/follow-up-policy",
+    "../lib/email/reply-tracking-policy",
+    "../lib/budget/print-options",
+    "../lib/proposals/print-choice",
+    "user"
   ],
   "scripts/eval/assistant-cases.ts": [],
   "scripts/eval/email-text-cases.ts": [],

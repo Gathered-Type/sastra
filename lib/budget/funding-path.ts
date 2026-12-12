@@ -4,8 +4,8 @@
  * agreement without an MoU, a donation, or a decline. Safe for client use.
  */
 
-export type ProposalFundingPath = "mou" | "no_mou" | "donation";
-export type ExpectedPaymentBasis = "mou" | "no_mou";
+export type ProposalFundingPath = "mou" | "no_mou" | "invoice_only" | "donation";
+export type ExpectedPaymentBasis = "mou" | "no_mou" | "invoice_only";
 
 export type ProposalAnswer =
   | "waiting"
@@ -17,6 +17,7 @@ export type ProposalAnswer =
 export const FUNDING_PATHS: readonly ProposalFundingPath[] = [
   "mou",
   "no_mou",
+  "invoice_only",
   "donation",
 ];
 
@@ -25,6 +26,7 @@ export const PROPOSAL_ANSWER_LABELS: Record<ProposalAnswer, string> = {
   accepted: "Accepted",
   mou: "MoU",
   no_mou: "Agreed, no MoU",
+  invoice_only: "Invoice only",
   donation: "Donation",
   declined: "Declined",
 };
@@ -43,6 +45,7 @@ export function proposalAnswer(proposal: {
 export const EXPECTED_PAYMENT_BASIS_LABELS: Record<ExpectedPaymentBasis, string> = {
   mou: "MoU",
   no_mou: "No MoU",
+  invoice_only: "Invoice only",
 };
 
 /** The first payment is due "on signing" only when there is an MoU to sign. */
@@ -51,6 +54,7 @@ export function expectedPaymentTriggerLabel(
   basis?: string | null
 ): string {
   if (trigger === "on_signing") {
+    if (basis === "invoice_only") return "On invoice";
     return basis === "no_mou" ? "On agreement" : "On signing";
   }
   if (trigger === "on_completion") return "On completion";
@@ -62,7 +66,7 @@ export function expectedPaymentTriggerLabel(
 export function basisForFundingPath(
   path: string | null | undefined
 ): ExpectedPaymentBasis | null {
-  return path === "mou" || path === "no_mou" ? path : null;
+  return path === "mou" || path === "no_mou" || path === "invoice_only" ? path : null;
 }
 
 function cents(value: string | number | null | undefined): number {
@@ -84,6 +88,10 @@ export type FundingPathPayment = {
   amount: string;
   paidAt?: string | Date | null;
   receiptId?: string | null;
+  /** When the partner pays: on signing or agreement, on completion, or a date. */
+  trigger?: string | null;
+  /** The active invoice's status, or null when none has been created. */
+  invoiceStatus?: string | null;
 };
 
 export type FundingPathReceipt = {
@@ -97,6 +105,8 @@ export type FundingNextStep =
   | "record_answer"
   /** Partner agreed to a set amount but nothing is scheduled. */
   | "add_payments"
+  /** A payment is due now and its invoice has not been sent. */
+  | "send_invoice"
   /** Expected payments exist and some are not received. */
   | "open_payments"
   /** A donation is promised and has not fully arrived. */
@@ -115,6 +125,8 @@ export type FundingPathRow = {
   unpaidPaymentCount: number;
   waitingDays: number;
   nextStep: FundingNextStep;
+  /** The expected payment to invoice next, when one is due now. */
+  invoicePayment: { id: string; amountCents: number; hasInvoice: boolean } | null;
 };
 
 function daysSince(value: string | Date, today: Date): number {
@@ -160,19 +172,30 @@ export function buildFundingPath(input: {
     const unpaidPaymentCount = linkedPayments.filter(
       (payment) => !payment.paidAt
     ).length;
+    // The payment due on signing or agreement is invoiced right away. Payments
+    // due on completion or on a set date wait in Payments until their time.
+    const toInvoice = linkedPayments.find(
+      (payment) =>
+        payment.trigger === "on_signing" &&
+        !payment.paidAt &&
+        cents(payment.amount) > 0 &&
+        payment.invoiceStatus !== "sent"
+    );
 
     let promisedCents: number | null = null;
     let nextStep: FundingNextStep = "none";
     if (answer === "waiting" || answer === "accepted") {
       nextStep = "record_answer";
-    } else if (answer === "mou" || answer === "no_mou") {
+    } else if (basisForFundingPath(answer)) {
       promisedCents = linkedPayments.length > 0 ? scheduledCents : agreedCents;
       nextStep =
         linkedPayments.length === 0
           ? "add_payments"
-          : unpaidPaymentCount > 0
-            ? "open_payments"
-            : "done";
+          : toInvoice
+            ? "send_invoice"
+            : unpaidPaymentCount > 0
+              ? "open_payments"
+              : "done";
     } else if (answer === "donation") {
       promisedCents = agreedCents;
       nextStep =
@@ -195,6 +218,14 @@ export function buildFundingPath(input: {
       unpaidPaymentCount,
       waitingDays: daysSince(proposal.sentAt, today),
       nextStep,
+      invoicePayment:
+        nextStep === "send_invoice" && toInvoice
+          ? {
+              id: toInvoice.id,
+              amountCents: cents(toInvoice.amount),
+              hasInvoice: Boolean(toInvoice.invoiceStatus),
+            }
+          : null,
     };
   });
 }
@@ -235,9 +266,19 @@ export function fundingPathAttention(rows: FundingPathRow[]): {
   waitingCount: number;
   oldestWaitingDays: number;
   agreedWithoutPaymentsCount: number;
+  /** The proposal to answer when only one is waiting, so a link can open it. */
+  waitingProposalId: string | null;
+  /** Payments due now whose invoice has not been sent. */
+  invoiceDue: { proposalId: string; paymentId: string; amountCents: number }[];
 } {
   const waiting = rows.filter((row) => row.nextStep === "record_answer");
   return {
+    waitingProposalId: waiting.length === 1 ? waiting[0].proposalId : null,
+    invoiceDue: rows.flatMap((row) =>
+      row.invoicePayment
+        ? [{ proposalId: row.proposalId, paymentId: row.invoicePayment.id, amountCents: row.invoicePayment.amountCents }]
+        : []
+    ),
     waitingCount: waiting.length,
     oldestWaitingDays: waiting.reduce(
       (max, row) => Math.max(max, row.waitingDays),

@@ -21,11 +21,13 @@ import {
   markJobSucceeded,
 } from "@/lib/print/extraction-jobs";
 import { normalizePrintQuoteExtract } from "@/lib/print/extract-schema";
-import { withQuoteSourceFlag } from "@/lib/print/estimate-intake";
+import { readPrintEstimateNote, withQuoteSourceFlag, type PrintEstimateNote } from "@/lib/print/estimate-intake";
 import type { ParsedPrinterQuote } from "@/lib/print/parser";
 import { quoteRevisionKey } from "@/lib/print/quote-reconciliation";
 import type { PrintExtractionSource, PrintReviewFlag } from "@/lib/print/review-flags";
 import {
+  PRINT_ESTIMATE_NOTE_JSON_SCHEMA,
+  PRINT_ESTIMATE_NOTE_SYSTEM_PROMPT,
   PRINT_TEXT_QUOTE_JSON_SCHEMA,
   PRINT_TEXT_QUOTE_SYSTEM_PROMPT,
 } from "@/lib/print/text-extract-schema";
@@ -44,16 +46,18 @@ function hasQuoteValues(parsed: ParsedPrinterQuote): boolean {
 /** Ask the model to extract quote tiers from the email body. Throws on failure. */
 async function aiExtractTextQuotes(
   bodyText: string,
-  meta: { projectId: string; runId: string; actorUserId: string | null }
-): Promise<ParsedPrinterQuote[]> {
+  meta: { projectId: string; runId: string; actorUserId: string | null; includePlanning?: boolean }
+): Promise<{ quotes: ParsedPrinterQuote[]; planning?: Partial<PrintEstimateNote> }> {
   const guidance = await localDocumentGuidance("print_quote", bodyText);
+  const prompt = meta.includePlanning ? PRINT_ESTIMATE_NOTE_SYSTEM_PROMPT : PRINT_TEXT_QUOTE_SYSTEM_PROMPT;
+  const schema = meta.includePlanning ? PRINT_ESTIMATE_NOTE_JSON_SCHEMA : PRINT_TEXT_QUOTE_JSON_SCHEMA;
   const raw = await aiStructured(
     "print_text_quote_extract",
     [
-      { role: "system", content: PRINT_TEXT_QUOTE_SYSTEM_PROMPT + guidance },
+      { role: "system", content: prompt + guidance },
       { role: "user", content: bodyText.slice(0, 20_000) },
     ],
-    { name: "print_text_quotes", schema: PRINT_TEXT_QUOTE_JSON_SCHEMA },
+    { name: meta.includePlanning ? "print_estimate_note" : "print_text_quotes", schema },
     {
       metering: {
         scope: "workspace",
@@ -67,12 +71,13 @@ async function aiExtractTextQuotes(
       },
     }
   );
-  const list = Array.isArray((raw as { quotes?: unknown[] }).quotes)
-    ? (raw as { quotes: unknown[] }).quotes
-    : [];
-  return list
-    .map((item) => normalizePrintQuoteExtract(item))
-    .filter(hasQuoteValues);
+  const result = raw as { quotes?: unknown[]; planning?: Partial<PrintEstimateNote> };
+  return {
+    quotes: (Array.isArray(result.quotes) ? result.quotes : [])
+      .map((item) => normalizePrintQuoteExtract(item))
+      .filter(hasQuoteValues),
+    planning: meta.includePlanning ? result.planning : undefined,
+  };
 }
 
 type QuoteToInsert = {
@@ -128,7 +133,8 @@ export async function extractTextQuoteSuggestions(input: {
   projectId: string;
   runId: string;
   actorUserId: string | null;
-}): Promise<{ quotes: QuoteToInsert[]; usedAi: boolean; aiError: string | null }> {
+  includePlanning?: boolean;
+}): Promise<{ quotes: QuoteToInsert[]; usedAi: boolean; aiError: string | null; planning?: PrintEstimateNote }> {
   const sourceText = input.bodyText.trim();
   const regexQuotes = parsedTextQuotes(sourceText, { includeQuotedHistory: true });
   // Manual intake is an explicit AI request and can use formats the pattern
@@ -136,13 +142,17 @@ export async function extractTextQuoteSuggestions(input: {
   if (!sourceText) return { quotes: [], usedAi: false, aiError: null };
   const currencyStated = currencyStatedIn(sourceText);
   let aiQuotes: ParsedPrinterQuote[] | null = null;
+  let aiPlanning: Partial<PrintEstimateNote> | undefined;
   let aiError: string | null = null;
   try {
-    aiQuotes = await aiExtractTextQuotes(sourceText, {
+    const extracted = await aiExtractTextQuotes(sourceText, {
       projectId: input.projectId,
       runId: input.runId,
       actorUserId: input.actorUserId,
+      includePlanning: input.includePlanning,
     });
+    aiQuotes = extracted.quotes;
+    aiPlanning = extracted.planning;
   } catch (err) {
     aiError = extractionErrorMessage(err);
   }
@@ -174,6 +184,7 @@ export async function extractTextQuoteSuggestions(input: {
   return {
     quotes: toInsert.map(item => ({ ...item, flags: withQuoteSourceFlag(item.flags, sourceText) })),
     usedAi, aiError,
+    ...(input.includePlanning ? { planning: readPrintEstimateNote(sourceText, aiPlanning) } : {}),
   };
 }
 

@@ -20,7 +20,7 @@ import { files } from "./files";
 import { printRuns } from "./print";
 import { tasks } from "./tasks";
 import { user } from "./auth";
-import { emailThreads } from "./email";
+import { emailMessages, emailThreads } from "./email";
 import { partnerContacts, partners } from "./partners";
 import { budgetCategory, budgetGroup, budgetUnit } from "./enums";
 import { sharedMouGroups, sharedMouMemberships } from "./agreements";
@@ -28,6 +28,7 @@ import { sponsorships } from "./sponsorships";
 import type { BudgetInvoiceSnapshot } from "@/lib/budget/line-invoice";
 import type { PartnerQuotationLine } from "@/lib/budget/partner-quotations";
 import type { PartnerPrintOption } from "@/lib/budget/print-options";
+import type { ProposalPrintChoice } from "@/lib/proposals/print-choice";
 import type {
   ExpectedPaymentBasis,
   ProposalFundingPath,
@@ -103,6 +104,7 @@ export const budgetScopePresentations = pgTable(
       .notNull()
       .default("itemized"),
     deductionBps: integer("deduction_bps").notNull().default(installationDefaults.defaultFundingDeductionBps),
+    showAdministrationFee: boolean("show_administration_fee").notNull().default(false),
     publicDescription: text("public_description"),
     printOptions: jsonb("print_options").$type<PartnerPrintOption[]>().notNull().default([]),
     perCopyQuantity: integer("per_copy_quantity"),
@@ -381,6 +383,16 @@ export const proposalSubmissions = pgTable(
     answeredBy: text("answered_by").references(() => user.id, {
       onDelete: "set null",
     }),
+    /** The printing options exactly as sent: each quantity and its full price. */
+    printChoices: jsonb("print_choices").$type<ProposalPrintChoice[]>(),
+    /** The printing option the partner chose, as they saw it. */
+    chosenPrintChoice: jsonb("chosen_print_choice").$type<ProposalPrintChoice>(),
+    /** The option Sastra read in the partner's email; a manager confirms it. */
+    suggestedPrintChoice: jsonb("suggested_print_choice").$type<ProposalPrintChoice>(),
+    suggestedChoiceEvidence: text("suggested_choice_evidence"),
+    suggestedChoiceMessageId: uuid("suggested_choice_message_id").references(() => emailMessages.id, { onDelete: "set null" }),
+    /** When the partner's replies were last read for a choice. */
+    choiceCheckedAt: timestamp("choice_checked_at"),
     notes: text("notes"),
     sentAt: timestamp("sent_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -727,9 +739,21 @@ export const invoiceDeliveries = pgTable(
     emailThreadId: uuid("email_thread_id").references(() => emailThreads.id, {
       onDelete: "set null",
     }),
+    /**
+     * How the invoice reached the partner: sent from Sastra, marked as sent by
+     * a person who sent it from their own email, or found by Sastra attached
+     * to an email the team sent.
+     */
+    channel: text("channel").$type<InvoiceDeliveryChannel>().notNull().default("sastra"),
+    /** The captured email that carried the invoice, when Sastra found it. */
+    emailMessageId: uuid("email_message_id").references(() => emailMessages.id, {
+      onDelete: "set null",
+    }),
     sentAt: timestamp("sent_at").defaultNow().notNull(),
   },
   (t) => [
     index("invoice_deliveries_invoice_idx").on(t.invoiceId, t.sentAt),
   ]
 );
+
+export type InvoiceDeliveryChannel = "sastra" | "marked_sent" | "found_in_email";

@@ -37,6 +37,7 @@ const DESTINATIONS: Record<string, { href: string; instruction: string; action: 
   "Project updates": { href: "#review-project-updates", instruction: "Post the suggested update or dismiss it.", action: "Review updates" },
   "Rights documents": { href: "#review-rights-documents", instruction: "Approve the document or dismiss the suggestion.", action: "Review Rights & MOUs" },
   "Unassigned follow-up": { href: "#review-follow-up", instruction: "Choose an owner below, snooze the follow-up, or resolve it.", action: "Review follow-up" },
+  "Reply with no owner": { href: "#review-replies", instruction: "Choose who replies, or mark the reply done.", action: "Review replies owed" },
 };
 
 export function ThreadReviewChecklist({ threadId, reviewLabels, quotes, fundingReviews }: {

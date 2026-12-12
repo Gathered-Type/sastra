@@ -39,6 +39,8 @@ import { ProjectUpdateSuggestions } from "@/components/correspondence/project-up
 import { listPartnersWithContacts } from "@/lib/partners/queries";
 import { getEmailDraftForUser } from "@/lib/email/draft-store";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
+import { listReplyItemsForThread, listReplyOwners } from "@/lib/email/reply-items";
+import { ReplyItemsCard } from "@/components/correspondence/reply-items-card";
 
 export const metadata = { title: "Thread" };
 export const dynamic = "force-dynamic";
@@ -65,6 +67,8 @@ export default async function ThreadPage({
     workspaceSettings,
     fundingReviews,
     suggestedQuotes,
+    replyItems,
+    replyOwners,
   ] = await Promise.all([
     getThread(threadId),
     listThreadProjects(threadId),
@@ -84,6 +88,8 @@ export default async function ThreadPage({
       totalAmount: printQuotes.totalAmount, unitPrice: printQuotes.unitPrice, currency: printQuotes.currency })
       .from(printQuotes).innerJoin(projectTable, eq(projectTable.id, printQuotes.projectId))
       .where(and(eq(printQuotes.sourceThreadId, threadId), eq(printQuotes.reviewStatus, "suggested"))),
+    listReplyItemsForThread(threadId),
+    listReplyOwners(),
   ]);
   if (!data) notFound();
   const { thread, messages } = data;
@@ -227,6 +233,14 @@ export default async function ThreadPage({
             />
           </div>
 
+          <ReplyItemsCard
+            items={replyItems}
+            managers={replyOwners}
+            currentUserId={user.id}
+            context="thread"
+            replyAnchor={canSend && recipient ? "thread-reply" : undefined}
+          />
+
           {externalFollowUp ? (
             <div id="review-follow-up" className="space-y-2 scroll-mt-24">
               {!externalFollowUp.ownerUserId ? <a href="#thread-controls" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">Choose follow-up owner</a> : null}
@@ -267,7 +281,7 @@ export default async function ThreadPage({
         </div>
 
         {canSend && recipient && (
-          <Card className="min-w-0 @[80rem]/thread:col-start-1 @[80rem]/thread:row-start-2">
+          <Card id="thread-reply" className="min-w-0 scroll-mt-24 @[80rem]/thread:col-start-1 @[80rem]/thread:row-start-2">
             <CardHeader>
               <CardTitle className="text-base">Reply</CardTitle>
             </CardHeader>

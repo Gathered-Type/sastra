@@ -206,6 +206,11 @@ async function main() {
       fallbackModels: ["anthropic/claude-haiku-5.5"],
     },
     {
+      taskKey: "email_reply_tracking",
+      model: "openai/gpt-5.4-mini",
+      fallbackModels: ["anthropic/claude-haiku-5.5"],
+    },
+    {
       taskKey: "email_rights_document",
       model: "openai/gpt-5.4-mini",
       fallbackModels: ["anthropic/claude-haiku-5.5"],

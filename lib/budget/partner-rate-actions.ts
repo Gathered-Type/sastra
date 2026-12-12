@@ -32,6 +32,7 @@ export async function applySuggestedPartnerRates(projectId: string, printRunId: 
       const [presentation] = await tx.select().from(budgetScopePresentations)
         .where(scopeFilter(budgetScopePresentations, projectId, printRunId)).for("update");
       if (!presentation) throw new Error("Set up the partner quote first.");
+      if (presentation.showAdministrationFee) throw new Error("The Administration Fee line already calculates fee coverage.");
       const allItems = await tx.select().from(budgetItems)
         .where(scopeFilter(budgetItems, projectId, printRunId)).orderBy(budgetItems.id).for("update");
       const items = partnerBaseItems(allItems, presentation.mode === "itemized" ? presentation.printOptions : []);

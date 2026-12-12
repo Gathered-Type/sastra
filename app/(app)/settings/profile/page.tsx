@@ -15,6 +15,9 @@ import { ProfileForm } from "@/components/settings/profile-form";
 import { AvatarUploader } from "@/components/settings/avatar-uploader";
 import { AutoTimerToggle } from "@/components/settings/auto-timer-toggle";
 import { GuidanceToggle } from "@/components/settings/guidance-toggle";
+import { MorningSummarySettings } from "@/components/settings/morning-summary-settings";
+import { morningSummaryPreferencesFor } from "@/lib/assistant/morning-summary";
+import { getWorkspaceSettings } from "@/lib/workspace/queries";
 import { GoogleDriveConnectButton } from "@/components/auth/google-drive-connect-button";
 import { getDriveAttachContext } from "@/lib/tasks/drive-actions";
 
@@ -23,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ProfileSettingsPage({ searchParams }: { searchParams: Promise<{ drive?: string; section?: string }> }) {
   const { user } = await requireUser();
-  const [autoStartTimer, prefs, rules, drive, params] = await Promise.all([isAutoStartEnabled(user.id), getEmailPreferences(user.id), listEmailTaskRulesForUser(user.id), getDriveAttachContext(), searchParams]);
+  const [autoStartTimer, prefs, rules, drive, params, morningSummary, workspace] = await Promise.all([isAutoStartEnabled(user.id), getEmailPreferences(user.id), listEmailTaskRulesForUser(user.id), getDriveAttachContext(), searchParams, morningSummaryPreferencesFor(user.id), getWorkspaceSettings()]);
   const choices = await ssoChoices();
   // Account owners can remove an existing binding even while its connection is disabled.
   const identities = await db.select({ id: lectioSsoIdentities.id }).from(lectioSsoIdentities).where(eq(lectioSsoIdentities.userId, user.id));
@@ -55,6 +58,19 @@ export default async function ProfileSettingsPage({ searchParams }: { searchPara
         <p className="text-sm font-medium">Guidance</p>
         <GuidanceToggle defaultEnabled={guidanceEnabled} />
       </div>
+      <section id="morning-summary" aria-labelledby="morning-summary-title" className="scroll-mt-24 space-y-3 border-t pt-6">
+        <h2 id="morning-summary-title" className="text-sm font-medium">Morning summary</h2>
+        <MorningSummarySettings
+          initial={morningSummary}
+          workspace={{
+            timezone: workspace.timezone || "UTC",
+            workDays: workspace.workDays,
+            workHoursStart: workspace.workHoursStart,
+            workHoursEnd: workspace.workHoursEnd,
+          }}
+          profileTimeZone={user.timezone ?? "UTC"}
+        />
+      </section>
       <SectionDisclosure
         contentId="email-assistant"
         title="Email assistant preferences"

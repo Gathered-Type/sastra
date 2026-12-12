@@ -19,6 +19,7 @@ import { channelAccessCondition } from "@/lib/chat/access-sql";
 import { canManage } from "@/lib/auth/policy";
 import { listPendingEmailTaskSuggestionsForUser } from "@/lib/email/task-suggestions";
 import { externalFollowUpEffectiveDueAt, listMyExternalFollowUps } from "@/lib/email/follow-ups";
+import { countReplyItemsNeedingOwner } from "@/lib/email/reply-items";
 import { countDueWorkTasks, type NavigationBadgeCounts } from "./badges";
 import { countThreadsNeedingReview } from "@/lib/email/queries";
 
@@ -75,7 +76,7 @@ export async function getNavigationBadgeCounts(
   timeZone: string,
   now = new Date()
 ): Promise<NavigationBadgeCounts> {
-  const [work, suggestions, followUps, chat, standupCount, correspondence] = await Promise.all([
+  const [work, suggestions, followUps, chat, standupCount, correspondence, repliesOwed] = await Promise.all([
     db.select({
       status: tasks.status,
       assignedTo: tasks.assignedTo,
@@ -94,11 +95,15 @@ export async function getNavigationBadgeCounts(
     unreadChatCount(viewer.id),
     openStandupCount(viewer.id, now),
     canManage(viewer.role) ? countThreadsNeedingReview(now) : Promise.resolve(0),
+    canManage(viewer.role) ? countReplyItemsNeedingOwner(viewer.id, now) : Promise.resolve(0),
   ]);
   return {
     dueTasks: countDueWorkTasks(work, viewer.id, formatInTimeZone(now, timeZone, "yyyy-MM-dd"), timeZone),
     taskSuggestions: suggestions.length,
-    followUps: followUps.filter((item) => externalFollowUpEffectiveDueAt(item) <= now).length,
+    // Email follow-through in My Work: due follow-ups plus replies owed.
+    followUps:
+      followUps.filter((item) => externalFollowUpEffectiveDueAt(item) <= now).length +
+      repliesOwed,
     chat,
     standups: standupCount,
     correspondence,

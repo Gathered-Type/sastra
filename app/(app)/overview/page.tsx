@@ -46,6 +46,7 @@ const CRON_LABEL: Record<string, string> = {
   "project-update-review": "Project update review",
   "wiki-search-index": "Wiki search index",
   "agreement-index": "Agreement search index",
+  "follow-through": "Replies & morning summaries",
 };
 // The cron tick runs each job only when it has work, so the "stale" windows
 // allow for the idle cadence: hourly index backstops, hourly mailbox polling
@@ -59,6 +60,7 @@ const CRON_STALE_MS: Record<string, number> = {
   "project-update-review": 36 * 3_600_000,
   "wiki-search-index": 2 * 3_600_000,
   "agreement-index": 2 * 3_600_000,
+  "follow-through": 4 * 24 * 3_600_000,
 };
 import { HealthDot } from "@/components/badges";
 import { Card, CardContent } from "@/components/ui/card";

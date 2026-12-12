@@ -10,6 +10,24 @@ import { cn } from "@/lib/utils";
 
 const ChatImageViewer = lazy(() => import("./chat-image-viewer"));
 
+/**
+ * A single image's frame matches the image, so a wide screenshot does not sit
+ * in a tall box with empty bands above and below. The frame is at most 40rem
+ * wide and 28rem tall (the old fixed 10:7 frame), and very wide or very tall
+ * images are limited so a preview never becomes a sliver.
+ */
+const DEFAULT_RATIO = 10 / 7;
+const MIN_RATIO = 0.35;
+const MAX_RATIO = 5;
+// Ratios seen in this session, so a revisited message reserves the right
+// frame immediately instead of resizing after the image loads again.
+const knownRatios = new Map<string, number>();
+
+function previewRatio(width: number, height: number): number | null {
+  if (!(width > 0) || !(height > 0)) return null;
+  return Math.min(MAX_RATIO, Math.max(MIN_RATIO, width / height));
+}
+
 type Selection = { images: ChatImage[]; index: number; trigger: HTMLElement };
 
 export function ChatImageGallery({ attachments }: { attachments: Attachment[] }) {
@@ -78,6 +96,16 @@ function ImagePreview({
   onOpen: (trigger: HTMLElement) => void;
 }) {
   const [previewFailed, setPreviewFailed] = useState(false);
+  const [ratio, setRatio] = useState<number | null>(() => knownRatios.get(image.fileId) ?? null);
+  const frameRatio = ratio ?? DEFAULT_RATIO;
+
+  const measure = (img: HTMLImageElement | null) => {
+    if (!img || grouped || !img.complete) return;
+    const next = previewRatio(img.naturalWidth, img.naturalHeight);
+    if (!next) return;
+    knownRatios.set(image.fileId, next);
+    if (next !== ratio) setRatio(next);
+  };
 
   return (
     <button
@@ -88,22 +116,31 @@ function ImagePreview({
       onClick={(event) => onOpen(event.currentTarget)}
       className={cn(
         "relative block max-w-full min-w-0 cursor-zoom-in overflow-hidden bg-background/80 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-        grouped ? "aspect-square w-full" : "aspect-[10/7] w-160",
+        grouped && "aspect-square w-full",
         featured && "col-span-2 aspect-[2/1]"
       )}
+      style={
+        grouped
+          ? undefined
+          : // A fixed width sizes the bubble; max-w-full keeps it inside narrow screens.
+            { aspectRatio: frameRatio, width: `min(40rem, calc(28rem * ${frameRatio}))` }
+      }
     >
       {!previewFailed ? (
         // Authenticated private images keep using the protected file route.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          ref={measure}
           src={image.src}
           alt={image.name}
           loading="lazy"
           decoding="async"
+          onLoad={(event) => measure(event.currentTarget)}
           onError={() => setPreviewFailed(true)}
           className={cn(
-            // Reserve the preview frame before private media loads. Its natural
-            // dimensions must not resize the bubble and move the whole thread.
+            // Reserve a frame before private media loads; once the image's
+            // shape is known, the frame takes that shape (remembered for the
+            // session). The chat follows the newest message through resizes.
             "absolute inset-0 size-full outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10",
             grouped ? "object-cover" : "object-contain"
           )}

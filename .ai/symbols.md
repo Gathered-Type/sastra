@@ -372,6 +372,10 @@
 
 - GET, POST, dynamic, runtime
 
+## `app/api/cron/follow-through/route.ts`
+
+- GET, POST, dynamic, runtime
+
 ## `app/api/cron/gmail-poll/route.ts`
 
 - GET, POST, dynamic, runtime
@@ -648,6 +652,10 @@
 
 - AssistantMessageContent, tokenizeAssistantWikiLinks
 
+## `components/assistant/assistant-morning-summary.tsx`
+
+- AssistantMorningSummaryContent
+
 ## `components/assistant/assistant-shortcut.tsx`
 
 - AssistantShortcut
@@ -795,6 +803,10 @@
 ## `components/budget/invoice-import-button.tsx`
 
 - InvoiceImportButton
+
+## `components/budget/mark-invoice-sent-dialog.tsx`
+
+- MarkInvoiceSentDialog, MarkInvoiceSentValues
 
 ## `components/budget/mou-payments.tsx`
 
@@ -987,6 +999,10 @@
 ## `components/correspondence/project-update-suggestions.tsx`
 
 - ProjectUpdateSuggestions
+
+## `components/correspondence/reply-items-card.tsx`
+
+- ReplyItemsCard
 
 ## `components/correspondence/reprocess-feedback.ts`
 
@@ -1556,6 +1572,10 @@
 
 - ModulesSettings
 
+## `components/settings/morning-summary-settings.tsx`
+
+- MorningSummarySettings
+
 ## `components/settings/notification-prefs.tsx`
 
 - NotificationPrefs
@@ -2090,11 +2110,11 @@
 
 ## `lib/assistant/actions.ts`
 
-- AssistantSnapshot, approveAllAssistantActions, approveAssistantAction, clearAssistantMemory, clearAssistantThread, declineAssistantAction, editAssistantMemoryFact, getAssistantSnapshot, rateAssistantMessage, reviewAssistantMemoryFact, sendAssistantMessage, setAssistantBudget, setAssistantEnabled, setAssistantMemoryEnabled, updateAssistantAction
+- AssistantSnapshot, approveAllAssistantActions, approveAssistantAction, clearAssistantMemory, clearAssistantThread, declineAssistantAction, editAssistantMemoryFact, getAssistantSnapshot, rateAssistantMessage, reviewAssistantMemoryFact, sendAssistantMessage, setAssistantBudget, setAssistantEnabled, setAssistantMemoryEnabled, setMorningSummaryPreferences, updateAssistantAction
 
 ## `lib/assistant/agent-util.ts`
 
-- ToolArgumentError, parseToolArgs, partitionToolCalls, strictToolParameters, stripReasoning
+- ToolArgumentError, parseToolArgs, partitionToolCalls, strictToolParameters, stripReasoning, toolRoutingText
 
 ## `lib/assistant/agent.ts`
 
@@ -2136,6 +2156,14 @@
 
 - MEMORY_FACT_MAX_CHARS, MemoryFact, appendMemory, clearMemoryFacts, formatMemoryForPrompt, getMemoryState, listMemoryFacts, loadMemory, setMemoryFactStatus, updateMemoryFact
 
+## `lib/assistant/morning-summary-compose.ts`
+
+- ComposedMorningSummary, MORNING_SUMMARY_LIMITS, MORNING_SUMMARY_REPEAT_DAYS, MorningSummaryFollowUp, MorningSummaryReply, MorningSummarySchedule, MorningSummarySource, MorningSummaryTask, composeMorningSummary, daysBetween, morningSummaryNotificationBody, morningSummaryScheduleFor, morningSummaryWindow, nextMorningSummaryStart, parseLocalTime, shouldPostMorningSummary
+
+## `lib/assistant/morning-summary.ts`
+
+- MorningSummaryPreferences, morningSummaryPreferencesFor, nextMorningSummaryDue, postDueMorningSummaries, setMorningSummariesEnabledFor, setMorningSummaryPreferencesFor
+
 ## `lib/assistant/pending.ts`
 
 - cancelAllPending
@@ -2174,7 +2202,7 @@
 
 ## `lib/assistant/types.ts`
 
-- AssistantConversationSummary, AssistantLessonScope, AssistantMemoryCategory, AssistantMessageRole, AssistantMessageStatus, PendingActionStatus, StoredToolCall, ToolKind
+- AssistantConversationSummary, AssistantLessonScope, AssistantMemoryCategory, AssistantMessageRole, AssistantMessageStatus, AssistantMorningSummaryItem, PendingActionStatus, StoredToolCall, ToolKind
 
 ## `lib/assistant/usage-math.ts`
 
@@ -2294,7 +2322,7 @@
 
 ## `lib/budget/actions.ts`
 
-- addAcceptedPrintQuoteBudgetLine, addCustomLine, addPayment, addReceipt, applySuggestedPerCopyPrice, deleteBudgetLine, deletePayment, deleteReceipt, enableBudgetPresentation, ensureRoyaltyReminderTasksForAllProjects, generateMouInvoice, markPaymentPaid, markPaymentUnpaid, markRoyaltyPaid, markRoyaltyUnpaid, refreshPartnerInvoices, requestCompletionMouInvoices, requestEpisodeMilestoneMouInvoices, requestMouInvoice, resetBudgetLineRate, saveBudgetPresentation, saveShippingEstimate, seedDefaultBudget, sendInvoiceEmail, splitFundingIntoTwoPayments, updateBudgetLine, updateBudgetSettings, updatePayment, updateProjectRoyalties, updateReceipt, voidMouInvoice
+- addAcceptedPrintQuoteBudgetLine, addCustomLine, addPayment, addReceipt, applySuggestedPerCopyPrice, deleteBudgetLine, deletePayment, deleteReceipt, enableBudgetPresentation, ensureRoyaltyReminderTasksForAllProjects, generateMouInvoice, markInvoiceSent, markPaymentPaid, markPaymentUnpaid, markRoyaltyPaid, markRoyaltyUnpaid, refreshPartnerInvoices, requestCompletionMouInvoices, requestEpisodeMilestoneMouInvoices, requestMouInvoice, resetBudgetLineRate, saveBudgetPresentation, saveShippingEstimate, seedDefaultBudget, sendInvoiceEmail, splitFundingIntoTwoPayments, updateBudgetLine, updateBudgetSettings, updatePayment, updateProjectRoyalties, updateReceipt, voidMouInvoice
 
 ## `lib/budget/approval-actions.ts`
 
@@ -2322,7 +2350,7 @@
 
 ## `lib/budget/compute.ts`
 
-- BudgetCategory, BudgetGroup, BudgetRates, BudgetUnit, DEFAULT_LANGUAGE_EXPANSION_FACTOR, QuantityBasis, STANDARD_LINES, budgetGroupLabel, committedFundingTotal, deductionPercentToBps, expectedNetCents, grossTargetCents, groupForCategory, lineAmount, lineAmountCents, lineQuantity, normalizeDeductionBps, partnerQuoteTotalCents, rateForCategory, receivedContributionsTotal, suggestPartnerRates, suggestedPerCopyPriceCents, sumAmountCents
+- ADMINISTRATION_FEE_LABEL, BudgetCategory, BudgetGroup, BudgetRates, BudgetUnit, DEFAULT_LANGUAGE_EXPANSION_FACTOR, QuantityBasis, STANDARD_LINES, administrationFeeCents, budgetGroupLabel, committedFundingTotal, deductionPercentToBps, expectedNetCents, formatAdministrationFeeLabel, grossTargetCents, groupForCategory, lineAmount, lineAmountCents, lineQuantity, normalizeDeductionBps, partnerQuoteTotalCents, rateForCategory, receivedContributionsTotal, suggestPartnerRates, suggestedPerCopyPriceCents, sumAmountCents, uncoveredAdministrationFeeCents
 
 ## `lib/budget/export.ts`
 
@@ -2344,6 +2372,10 @@
 
 - EXPECTED_PAYMENT_BASIS_LABELS, ExpectedPaymentBasis, FUNDING_PATHS, FundingNextStep, FundingPathPayment, FundingPathProposal, FundingPathReceipt, FundingPathRow, PROPOSAL_ANSWER_LABELS, ProposalAnswer, ProposalFundingPath, basisForFundingPath, buildFundingPath, expectedPaymentTriggerLabel, fundingPathAttention, openDonationPromiseCents, proposalAnswer, splitAgreedAmount
 
+## `lib/budget/invoice-delivery.ts`
+
+- InvoiceDelivery, finishInvoiceDelivery
+
 ## `lib/budget/invoice-description.ts`
 
 - describeInvoiceWork
@@ -2352,9 +2384,21 @@
 
 - getMouInvoiceDetails
 
+## `lib/budget/invoice-email-match.ts`
+
+- matchInvoicesSentByEmail
+
+## `lib/budget/invoice-email-recipients.ts`
+
+- invoiceEmailRecipients
+
 ## `lib/budget/invoice-number.ts`
 
 - nextInvoiceNumber
+
+## `lib/budget/invoice-review-event.ts`
+
+- REVIEW_INVOICE_EVENT, ReviewInvoiceDetail, requestInvoiceReview
 
 ## `lib/budget/line-invoice-actions.ts`
 
@@ -2410,7 +2454,7 @@
 
 ## `lib/budget/print-options.ts`
 
-- PartnerPrintCandidate, PartnerPrintOption, addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerPrintOptionSchema, partnerQuotePrices, printOptionCostCents, reviewPartnerPrintOptions
+- PartnerFeeSchedule, PartnerPrintCandidate, PartnerPrintOption, addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerFeeCents, partnerFeeSchedule, partnerPerCopySubtotalCents, partnerPrintOptionSchema, partnerQuotePrices, partnerShareFeeSchedule, printOptionCostCents, reviewPartnerPrintOptions
 
 ## `lib/budget/proposal-actions.ts`
 
@@ -2758,7 +2802,7 @@
 
 ## `lib/db/schema/assistant.ts`
 
-- assistantConversationSummaries, assistantEvalCases, assistantFeedback, assistantLessons, assistantMemory, assistantMemoryFacts, assistantMessages, assistantPendingActions, assistantReflectionRuns, assistantSettings, assistantTraceEvents, assistantTraceRuns, assistantUsage
+- assistantConversationSummaries, assistantEvalCases, assistantFeedback, assistantLessons, assistantMemory, assistantMemoryFacts, assistantMessages, assistantMorningSummaries, assistantPendingActions, assistantReflectionRuns, assistantSettings, assistantTraceEvents, assistantTraceRuns, assistantUsage
 
 ## `lib/db/schema/auth.ts`
 
@@ -2778,7 +2822,7 @@
 
 ## `lib/db/schema/budget.ts`
 
-- BudgetApprovalDecision, BudgetApprovalRequestStatus, BudgetPresentationMode, budgetApprovalAssignments, budgetApprovalRequests, budgetItems, budgetScopePresentations, fundingReceipts, invoiceDeliveries, invoiceSequences, invoices, mouPaymentProjects, mouPayments, projectBudgetSettings, projectPartnerQuotations, proposalSubmissions, royaltyPayments, sharedMouReceiptAllocations, sharedMouReceipts
+- BudgetApprovalDecision, BudgetApprovalRequestStatus, BudgetPresentationMode, InvoiceDeliveryChannel, budgetApprovalAssignments, budgetApprovalRequests, budgetItems, budgetScopePresentations, fundingReceipts, invoiceDeliveries, invoiceSequences, invoices, mouPaymentProjects, mouPayments, projectBudgetSettings, projectPartnerQuotations, proposalSubmissions, royaltyPayments, sharedMouReceiptAllocations, sharedMouReceipts
 
 ## `lib/db/schema/chat.ts`
 
@@ -2806,7 +2850,7 @@
 
 ## `lib/db/schema/email.ts`
 
-- EmailRightsReviewKind, EmailRightsReviewProposal, EmailRightsReviewStatus, correspondenceMailboxSettings, emailFollowUps, emailMessages, emailProjectSuggestions, emailProjectUpdateSuggestions, emailRightsReviews, emailSignalLessons, emailTaskFeedback, emailTaskRules, emailTaskSuggestions, emailThreadProjects, emailThreads, gmailAccounts
+- EmailRightsReviewKind, EmailRightsReviewProposal, EmailRightsReviewStatus, correspondenceMailboxSettings, emailFollowUps, emailMessages, emailProjectSuggestions, emailProjectUpdateSuggestions, emailReplyItems, emailRightsReviews, emailSignalLessons, emailTaskFeedback, emailTaskRules, emailTaskSuggestions, emailThreadProjects, emailThreads, gmailAccounts
 
 ## `lib/db/schema/enums.ts`
 
@@ -3144,6 +3188,22 @@
 
 - escapeHtml, htmlToPlainText, renderTemplate
 
+## `lib/email/reply-item-actions.ts`
+
+- assignReplyOwner, dismissReply, markReplyDone, snoozeReply
+
+## `lib/email/reply-items.ts`
+
+- ReplyItemView, countReplyItemsNeedingOwner, dismissReplyItem, listOpenReplyItemsForOwner, listOpenReplyItemsForProject, listReplyItemsForThread, listReplyOwners, markReplyItemDone, reassignReplyItem, replyItemEffectiveDue, replyItemThreads, snoozeReplyItem
+
+## `lib/email/reply-tracking-policy.ts`
+
+- ASK_FOR_TEAM_MIN, AddresseeView, AskCheckJudgment, AskCheckState, CONTEXT_MESSAGE_CHARS, ContextMessage, EmailRecipient, INBOUND_ASK_SKIP_MAX, INBOUND_SCHEMA, INBOUND_SYSTEM_PROMPT, InboundAskJudgment, InboundAskState, InboundItemCandidate, OUTBOUND_COMMITMENT_SKIP_MAX, OUTBOUND_SCHEMA, OUTBOUND_SYSTEM_PROMPT, OutboundCommitmentJudgment, OutboundCommitmentState, OutboundNewItem, OutboundResolution, PROPOSAL_CHOICE_MIN_CONFIDENCE, PROPOSAL_CHOICE_SCHEMA, PROPOSAL_CHOICE_SYSTEM_PROMPT, PrinterContactRef, PromptOpenItem, REPLY_ITEM_KINDS, REPLY_ITEM_MIN_CONFIDENCE, REPLY_ITEM_STATUSES, REPLY_REVIEW_MAX_ATTEMPTS, REPLY_TEXT_CHARS, REPLY_TRACKING_LOOKBACK_DAYS, ReplyItemKind, ReplyItemResolution, ReplyItemStatus, ReplyOwnerReason, ReplyTeammate, addressedOutsideTeam, analyzeAddressees, askCheckQuestions, askIsForTeam, buildAskCheckState, buildInboundAskState, buildInboundUserContent, buildOutboundCommitmentState, buildOutboundUserContent, buildProposalChoiceContent, canOwnReplyItems, evidenceInText, firstName, greetingNames, inboundAskQuestions, inboundQualifiesForReplyTracking, isInternalAddress, isPrinterAddress, isTeamAddress, looksAutomatedSender, nameFromAddress, outboundCommitmentQuestions, outboundTouchesItem, ownerPerspectiveSummary, qualifyInboundResult, qualifyOutboundResult, qualifyProposalChoice, replyItemCandidateKey, resolveInboundOwner, shouldSkipInboundExtraction, shouldSkipOutboundReview
+
+## `lib/email/reply-tracking.ts`
+
+- closePrinterReplyItems, counterpartyNames, notifyDueReplyItems, readProposalChoices, recheckOpenReplyAddressees, runReplyTrackingQueue
+
 ## `lib/email/resend-webhook.ts`
 
 - RESEND_API_BASE_URL, RESEND_SIGNATURE_TOLERANCE_SECONDS, ResendRawMessage, ResendWebhookEvent, SvixVerifyFailure, SvixVerifyResult, decodeSvixSecret, fetchResendRawMessage, parseResendEvent, receivedEmailId, signSvix, svixSigningString, verifySvixSignature
@@ -3463,6 +3523,10 @@
 ## `lib/imports/types.ts`
 
 - ExtractedBudgetLine, ExtractedFormats, ExtractedInvoice, ExtractedMouPayment, ExtractedObligation, ExtractedObligationCadence, ExtractedObligationKind, ExtractedProject, ExtractedProjectKind, ImportAgreementType, ImportExtraction
+
+## `lib/installation-defaults.ts`
+
+- installationDefaults
 
 ## `lib/lectio/actions.ts`
 
@@ -3830,7 +3894,7 @@
 
 ## `lib/print/estimate-intake.ts`
 
-- pastedEstimateSourceText, reusedQuoteFlag, withQuoteSourceFlag
+- PrintEstimateNote, pastedEstimateSourceText, readPrintEstimateNote, reusedQuoteFlag, withQuoteSourceFlag
 
 ## `lib/print/estimate-policy.ts`
 
@@ -3843,6 +3907,10 @@
 ## `lib/print/estimate.ts`
 
 - DEFAULT_FINANCIAL_EMAIL, DEFAULT_LANGUAGE_EXPANSION_FACTOR, DEFAULT_PRINT_CC_EMAILS, DEFAULT_PRINT_TRIM_HEIGHT_IN, DEFAULT_PRINT_TRIM_WIDTH_IN, MeasurementUnit, PrintEstimateInput, chooseEstimateQuote, estimatePrintPages, formatTrimSize, inToMm, measurementFromInches, measurementInputFromInches, measurementInputFromMm, measurementInputToMm, measurementToInches, measurementUnit, mmToIn
+
+## `lib/print/expansion-default.ts`
+
+- printDefaults
 
 ## `lib/print/extract-schema.ts`
 
@@ -3918,7 +3986,7 @@
 
 ## `lib/print/spec-presets.ts`
 
-- PrintSpecPreset, bookSpecPresets, suggestedBookSpecs
+- PrintSpecPreset, bookSpecPresets, findBookSpecPreset, suggestedBookSpecs
 
 ## `lib/print/steps.ts`
 
@@ -3930,7 +3998,7 @@
 
 ## `lib/print/text-extract-schema.ts`
 
-- PRINT_TEXT_QUOTE_JSON_SCHEMA, PRINT_TEXT_QUOTE_SYSTEM_PROMPT
+- PRINT_ESTIMATE_NOTE_JSON_SCHEMA, PRINT_ESTIMATE_NOTE_SYSTEM_PROMPT, PRINT_TEXT_QUOTE_JSON_SCHEMA, PRINT_TEXT_QUOTE_SYSTEM_PROMPT
 
 ## `lib/print/text-quote-reconcile.ts`
 
@@ -3947,6 +4015,10 @@
 ## `lib/projects/activity-time.ts`
 
 - serializeActivityTimestamp
+
+## `lib/projects/automatic-updates.ts`
+
+- postAutomaticProjectUpdate
 
 ## `lib/projects/book-format.ts`
 
@@ -4111,6 +4183,18 @@
 ## `lib/proposals/answer-plan.ts`
 
 - PlannedExpectedPayment, ProposalAnswerInput, ProposalAnswerPlan, ProposalAnswerValue, planProposalAnswer, proposalAnswerInput
+
+## `lib/proposals/print-choice-source.ts`
+
+- loadProposalPrintChoices
+
+## `lib/proposals/print-choice.ts`
+
+- ProposalPrintChoice, copiesLabel, printChoiceWork, printChoicesFor, proposalPrintChoiceSchema, readPrintChoice, readPrintChoices, rebuildPrintChoices
+
+## `lib/proposals/project-update-copy.ts`
+
+- proposalAnswerUpdateBody, proposalSentUpdateBody
 
 ## `lib/proposals/queries.ts`
 

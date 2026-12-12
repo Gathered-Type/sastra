@@ -1,0 +1,1 @@
+ALTER TABLE "budget_scope_presentations" ADD COLUMN "show_administration_fee" boolean DEFAULT false NOT NULL;

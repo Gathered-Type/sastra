@@ -2,7 +2,7 @@
 title: "Correspondence (email intake)"
 category: "Communication"
 roles: [manager, admin]
-keywords: [finish email review, review complete, dismiss quote suggestion, dismiss funding review, clear badge, correspondence badge, needs review, shared reviews, unassigned follow ups, correspondence address, in.sastra.cloud, sastra cloud address, copy address, forward address, cc address, connect gmail, app password, shared mailbox, connect mailbox, disconnect mailbox, 2-step verification, google workspace, search, pagination, next page, filters, subject, correspondence, email, inbox, gmail, webhook, resend, receiving email, original email file, thread, email history, newest email first, quoted history, forwarded history, recent correspondence, project email, project filter, expand message, reprocess message, reprocess thread, review as document, missed attachment, manual rights review, uncertain classification, project status suggestion, email project update, post project update, publisher, rights, partner, printer, reply, triage, mailbox, waiting, external follow up, follow-up reminder, snooze, draft follow-up, multiple projects, review projects, link projects, many projects from one email, multi-project mou, shared agreement pdf, attach mou to several projects, video series, original video, translated video, production mode, grant reminder, funder deadline, grant report due date, reminder from email, grant obligation, final report due, recurring report, duplicate project, funder already funds, existing grant, link to existing grant, not a new project, dismiss reason, intake learning, learns from dismissals, negative rules, stop re-suggesting, approve lesson, forwarded email task, proof review task, reply to printer, meeting task, secretary, assistant, signed license, payment receipt, license fee, print proof, proof attachment, restore proof, reprocess proof, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice]
+keywords: [replies owed, reply owed, reply due, who owes the reply, unanswered question, outside question, they asked us, waiting on us, left for you, handed to me, I'll let you respond, choose who replies, mark reply done, not a question for us, printer email in replies owed, printer questions, copied on email, cc only, asked of someone else, not for our team, reply with no owner, proposal reply, partner replied to proposal, ask the assistant, finish email review, review complete, dismiss quote suggestion, dismiss funding review, clear badge, correspondence badge, needs review, shared reviews, unassigned follow ups, correspondence address, in.sastra.cloud, sastra cloud address, copy address, forward address, cc address, connect gmail, app password, shared mailbox, connect mailbox, disconnect mailbox, 2-step verification, google workspace, search, pagination, next page, filters, subject, correspondence, email, inbox, gmail, webhook, resend, receiving email, original email file, thread, email history, newest email first, quoted history, forwarded history, recent correspondence, project email, project filter, expand message, reprocess message, reprocess thread, review as document, missed attachment, manual rights review, uncertain classification, project status suggestion, email project update, post project update, publisher, rights, partner, printer, reply, triage, mailbox, waiting, external follow up, follow-up reminder, snooze, draft follow-up, multiple projects, review projects, link projects, many projects from one email, multi-project mou, shared agreement pdf, attach mou to several projects, video series, original video, translated video, production mode, grant reminder, funder deadline, grant report due date, reminder from email, grant obligation, final report due, recurring report, duplicate project, funder already funds, existing grant, link to existing grant, not a new project, dismiss reason, intake learning, learns from dismissals, negative rules, stop re-suggesting, approve lesson, forwarded email task, proof review task, reply to printer, meeting task, secretary, assistant, signed license, payment receipt, license fee, print proof, proof attachment, restore proof, reprocess proof, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice]
 order: 100
 summary: "The correspondence address (name@in.sastra.cloud on Sastra Cloud, or a connected Gmail mailbox), how email arrives, and how to finish shared email reviews and clear the badge, search, triage, and reply to project email."
 ---
@@ -40,6 +40,8 @@ when it has several suggestions. Work through every listed item:
   file and does not change approved funding.
 - **Unassigned follow-up:** choose an owner in the thread controls, snooze it, or
   resolve it. Assigned follow-ups move to their owner's **My Work**.
+- **Reply with no owner:** in **Replies owed**, use **Choose who replies**, or
+  mark the reply done. Replies with an owner move to that person's **My Work**.
 
 When the last shared item is resolved, the section shows **Review complete**.
 The thread leaves **Needs review** and its badge count drops automatically.
@@ -149,11 +151,103 @@ as an editable review card on the thread and in that teammate's **My Work**.
 Managers can adjust its project and assignee. Useful booking or document links
 are preserved exactly, and no due date is invented when the email has none.
 
+## Replies owed
+
+When someone outside the team asks the team a question or asks for something,
+Sastra lists it under **Replies owed** on the thread. For example: "What is the
+timeline?", "How should I mark my gift?", or "Please send me the PDF". Each
+reply owed shows:
+
+- what to do next, written as a short instruction;
+- the sender's exact words and the date they asked;
+- who replies, and whether a teammate left it for them.
+
+Sastra reads only new email in conversations the team is part of: email linked
+to a project, email sent to a teammate, or a thread where a teammate already
+wrote. It reads only the newest text, not the quoted history. It skips machine
+mail and email from your own organization's domains (**Settings ▸ Workspace ▸
+Internal domains**). It only lists a question when it can quote it word for
+word from the email.
+
+**Printer email.** Email from a printer contact (saved under **Print defaults
+and printer contacts** on a project's **Print** tab) is not listed here.
+The Print tab tracks quotes, invoices, deposits, payments, and proofs, so the
+same work does not show twice. A contact matches by its email address, or by
+its domain when the contact has one. A teammate's reply to a printer does not
+create a reply owed either. Replies owed from a printer that are still open
+close by themselves and show **Closed · Printer email, tracked in Print**.
+
+**Asks for someone else.** Sastra lists only asks meant for your team. It knows
+who is on the team from teammates' names and email addresses and from your
+internal domains. When people outside the team write to each other, only copy
+you, and never name a teammate or your organization, Sastra skips the email.
+For other email, it checks whom the sender greets and whom each ask is for. In
+"Hi Sam, please ask the publisher for written permission", the ask is for Sam,
+so Sastra does not list it. Replies owed listed before this check are checked
+once. Any meant for someone else close by themselves and show **Closed · Asked
+of someone outside the team**. If Sastra still lists one by mistake, use
+**More ▸ Not a question for us**.
+
+**Who replies.** Sastra chooses, in this order: the teammate the sender
+addressed (for example "Hello Jonah"), the thread's assignee, the teammate who
+sent the email being answered, and then the thread owner. Only managers and
+admins can own a reply, because correspondence is manager-only. When nobody
+fits, the reply shows in **Needs review** as **Reply with no owner**.
+
+**When a teammate replies.** Sastra checks the reply against every open reply
+owed on the thread, and against the same person's open questions on other
+threads. Answered questions close by themselves and move to **Answered and
+closed**. If the reply gives a question to another teammate, for example "I'll
+let @Jonah respond about the donation", the question moves to that teammate,
+shows **Ines left this for you**, and Jonah gets a notification right away.
+Saying that someone else will answer does not count as an answer.
+
+**Waiting.** While the team still owes a reply on a thread, the thread stays
+**Open** and Sastra does not start an external follow-up for it. When every
+question is answered and the reply asks the other person nothing, there is
+nothing to wait for, so the thread is marked **Done**.
+
+**Reminders.** Each reply owed has one reminder for its owner after the
+workspace's reply reminder interval (**Settings ▸ Workspace**, 2 business days
+by default). If the sender asks the same thing again, the reply is due again
+and gets one more reminder. If the sender says it can wait ("when you are
+able"), the reply shows **Can wait** and gets no reminder. Replies owed also
+appear in the owner's **My Work** and in the assistant's **morning summary**.
+
+**What you can do.** On each reply owed:
+
+- **Reply** jumps to the reply box on the thread. Sending your answer from
+  Sastra closes the reply owed by itself.
+- **Ask the assistant** opens the assistant with the question filled in, so it
+  can help you draft the answer. It asks you for facts it does not have, and it
+  never sends without your approval.
+- **Snooze** hides the reminder for 1, 3, or 5 business days.
+- **Mark done** closes it when you answered another way, such as by phone.
+- **More ▸ Choose who replies** gives it to another manager; the reminder starts
+  again for them.
+- **More ▸ Not a question for us** closes an item Sastra should not have listed.
+
+These changes show at once and come back if saving fails.
+
+**Replies to a funding proposal.** When the partner replies on the email of a
+proposal you sent from Sastra, Sastra also suggests a project update, for
+example "Mara replied to the funding proposal: she chose 1,500 copies and asked
+about the delivery date." It appears under **Project updates** for review. The
+person who sent the proposal gets a notification. Nothing is posted until a
+manager chooses **Post update**.
+
+When this feature was added, Sastra also read email from the 45 days before.
+Email that is more than a day and a half old when Sastra reads it sends no
+notifications; its replies owed appear in **My Work** and in the morning summary.
+Mark done any reply that was already answered another way.
+
 ## Waiting on an external response
 
 When a project-linked message is sent to someone outside the organization,
 Sastra changes the thread to **Waiting** and records a concise external
-follow-up on every linked project's overview. The summary uses only the newest
+follow-up on every linked project's overview. If the team still owes that
+person a reply on the thread, the thread stays **Open** instead (see **Replies
+owed**). The summary uses only the newest
 message above quoted history. If AI cannot summarize it, the email subject is
 used instead. Internal forwards into the capture mailbox do not create a wait.
 

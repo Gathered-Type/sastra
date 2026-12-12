@@ -11,6 +11,32 @@ Sastra is **free software under the AGPL-3.0**. You can self-host it, or let
 [Sastra Cloud](https://sastra.cloud) host it for you. The public release
 includes the full application and defaults for self-hosting.
 
+## Launch Sastra with your AI agent
+
+Start with one publishing project. Your team can plan work without an AI subscription. You’ll need a domain, an email provider and private file storage.
+
+You own the hosting account and pay the provider directly. Copy this prompt into an AI coding agent that can run commands.
+
+```text
+Help me launch Sastra from https://github.com/Gathered-Type/sastra
+Read AGENTS.md and setup/README.md. Ask about my domain, budget and region.
+Compare my existing hosting, if any, with a low-cost server. Estimate the
+monthly bill including backups and email. Use Coolify or Docker in my account.
+Ask before spending money, changing DNS or making the site public.
+Keep secrets out of chat. Help me connect email and private file storage. Leave
+paid AI features off.
+Check sign-in, storage and backups. Show me how to restart and update it.
+```
+
+**Prefer to do it yourself?** [Set up Coolify](setup/README.md#recommended-for-a-dashboard), [use Docker with automatic HTTPS](setup/README.md#alternative-for-one-vps-without-a-dashboard) or [try it locally](setup/README.md#optional-local-trial) before renting a server.
+
+<details>
+<summary>Instructions for AI agents</summary>
+
+Read [AGENTS.md](AGENTS.md) and the [setup guide](setup/README.md) first. Preserve existing installations. For a new server, prepare private settings with `node setup/host.mjs YOUR_HOSTNAME --json`. After the owner fills in missing values, add `--check` to validate them. For a local trial only, use `node setup.mjs check --json`, then `node setup.mjs start --json`. Verify a running trial with `node setup.mjs verify --json`. Keep credentials in private settings.
+
+</details>
+
 ## Self-host
 
 The quickest path is the Compose bundle: Postgres, the app, migrations, and a

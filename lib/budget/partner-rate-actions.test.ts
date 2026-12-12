@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   rows: [] as Array<PartnerQuoteLine & { projectId: string; printRunId: string | null }>,
   writes: [] as string[],
   printOptions: [] as PartnerPrintOption[],
+  showAdministrationFee: false,
 }));
 vi.mock("@/lib/auth/guards", () => ({ requireRole: mocks.auth }));
 vi.mock("./revalidate", () => ({ revalidateBudget: mocks.revalidate }));
@@ -22,7 +23,7 @@ vi.mock("@/lib/db", async () => {
         orderBy: () => query,
         for: async () => {
           const { params } = new PgDialect().sqlToQuery(condition);
-          return getTableName(table) === "budget_scope_presentations" ? [{ deductionBps: 750, mode: "itemized", printOptions: mocks.printOptions }] :
+          return getTableName(table) === "budget_scope_presentations" ? [{ deductionBps: 750, mode: "itemized", printOptions: mocks.printOptions, showAdministrationFee: mocks.showAdministrationFee }] :
             structuredClone(mocks.rows.filter((row) => row.projectId === params[0] && row.printRunId === (params[1] ?? null)));
         },
       };
@@ -51,11 +52,18 @@ beforeEach(() => {
   mocks.auth.mockResolvedValue({ user: { id: "manager" } });
   mocks.writes = [];
   mocks.printOptions = [];
+  mocks.showAdministrationFee = false;
   mocks.rows = [
     { id: audioId, projectId, printRunId: null, label: "Audiobook", partnerLabel: "Audio production", partnerVisible: true, partnerUnitPrice: null, unit: "words", quantity: "43750", unitPrice: "0.012", amount: "525" },
     { id: printId, projectId, printRunId: null, label: "Printing", partnerLabel: null, partnerVisible: true, partnerUnitPrice: "1500.0000", unit: "flat", quantity: "1", unitPrice: "2000", amount: "2000" },
     { id: otherId, projectId, printRunId: null, label: "Cover", partnerLabel: null, partnerVisible: true, partnerUnitPrice: "75.0000", unit: "flat", quantity: "1", unitPrice: "100", amount: "100" },
   ];
+});
+
+it("rejects rate-based coverage when the quote uses a separate Administration Fee", async () => {
+  mocks.showAdministrationFee = true;
+  expect(await applySuggestedPartnerRates(projectId, null, [audioId])).toMatchObject({ error: expect.stringContaining("Administration Fee") });
+  expect(mocks.writes).toEqual([]);
 });
 
 it("covers shared costs without adding the selected print estimate again when offering quantity alternatives", async () => {

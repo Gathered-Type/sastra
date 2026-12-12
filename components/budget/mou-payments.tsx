@@ -5,7 +5,9 @@ import { FileLink } from "@/components/files/file-link";
 import { invoiceEmailFallback, type DraftIdentity } from "@/lib/email/operational-drafts";
 import { confirmDialog } from "@/lib/dialog-requests";
 
-import { useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransition } from "react";
+import { REVIEW_INVOICE_EVENT, type ReviewInvoiceDetail } from "@/lib/budget/invoice-review-event";
+import { MarkInvoiceSentDialog, type MarkInvoiceSentValues } from "@/components/budget/mark-invoice-sent-dialog";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -19,6 +21,7 @@ import {
   RotateCcw,
   Save,
   Send,
+  MailCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -33,6 +36,7 @@ import {
   requestMouInvoice,
   splitFundingIntoTwoPayments,
   sendInvoiceEmail,
+  markInvoiceSent,
   updatePayment,
   voidMouInvoice,
 } from "@/lib/budget/actions";
@@ -175,7 +179,8 @@ function AgreementFields({
           Agreement
           <HelpTip title="Agreement">
             Choose MoU when a signed MoU promises this money. Choose No MoU
-            when the partner agreed by email or in conversation.
+            when the partner agreed by email or in conversation. Choose Invoice
+            only when the partner needs invoices without a funding MoU.
           </HelpTip>
         </Label>
         <select
@@ -190,6 +195,7 @@ function AgreementFields({
         >
           <option value="mou">MoU</option>
           <option value="no_mou">No MoU</option>
+          <option value="invoice_only">Invoice only</option>
           <option value="">Not recorded</option>
         </select>
       </div>
@@ -572,12 +578,70 @@ export function MouPayments({
       projectTitles: [projectTitle],
       amountLabel: new Intl.NumberFormat(undefined, { style: "currency", currency: payment.currency, currencyDisplay: "code" }).format(Number(payment.amount)),
       paymentTrigger: payment.trigger,
+      fundingBasis: payment.fundingBasis,
+      // A payment from a proposal says what was agreed, such as the quantity.
+      workSummary: payment.proposalId ? payment.publicDescription : null,
     });
     setInvoiceSubject(saved?.subject ?? initial.subject);
     setInvoiceBody(saved?.body ?? initial.body);
     setInvoiceReviewed(false);
     setInvoiceDelivery(null);
     if (saved) toast.success("Saved draft restored");
+  }
+
+  // Another Budget panel asked to review one payment's invoice. A new invoice
+  // reaches this list after the page refreshes, so wait until it is here.
+  const [reviewRequestId, setReviewRequestId] = useState<string | null>(null);
+  const openRequestedReview = useEffectEvent(() => {
+    const payment = reviewRequestId
+      ? visiblePayments.find((item) => item.id === reviewRequestId)
+      : null;
+    if (!payment?.invoice || payment.paidAt) return;
+    setReviewRequestId(null);
+    if (payment.invoice.status === "issued") openInvoiceComposer(payment);
+  });
+  useEffect(() => {
+    function onRequest(event: Event) {
+      setReviewRequestId((event as CustomEvent<ReviewInvoiceDetail>).detail.paymentId);
+    }
+    window.addEventListener(REVIEW_INVOICE_EVENT, onRequest);
+    return () => window.removeEventListener(REVIEW_INVOICE_EVENT, onRequest);
+  }, []);
+  useEffect(() => {
+    if (!reviewRequestId) return;
+    const frame = requestAnimationFrame(() => openRequestedReview());
+    return () => cancelAnimationFrame(frame);
+  }, [reviewRequestId, visiblePayments]);
+
+  // An invoice the person sent from their own email is recorded as sent here.
+  const [markingSent, setMarkingSent] = useState<Payment | null>(null);
+  function confirmMarkSent(payment: Payment, values: MarkInvoiceSentValues) {
+    const invoice = payment.invoice;
+    if (!invoice) return;
+    const previous = visiblePayments;
+    setMarkingSent(null);
+    if (emailingInvoiceId === invoice.id) setEmailingInvoiceId(null);
+    setVisiblePayments((rows) =>
+      rows.map((row) =>
+        row.id === payment.id && row.invoice ? { ...row, invoice: { ...row.invoice, status: "sent" } } : row
+      )
+    );
+    start(async () => {
+      try {
+        const result = await markInvoiceSent(invoice.id, values);
+        if (result.error) throw new Error(result.error);
+        setInvoiceDrafts((current) =>
+          current.filter((draft) => !(draft.kind === "mou_invoice" && draft.contextId === invoice.id))
+        );
+        toast.success(`Invoice ${invoice.invoiceNumber} marked as sent.`);
+        router.refresh();
+      } catch (error) {
+        setVisiblePayments(previous);
+        toast.error(
+          error instanceof Error ? error.message : "Couldn’t mark the invoice as sent. Check your internet and try again."
+        );
+      }
+    });
   }
 
   async function closeInvoiceComposer() {
@@ -1147,6 +1211,7 @@ export function MouPayments({
                             catch (error) { toast.error(error instanceof Error ? error.message : "Could not assign the invoice task."); }
                           })}><Send className="size-4" />Request invoice task</DropdownMenuItem> : null}
                           {!p.paidAt && p.invoice?.status === "issued" && p.invoice.generated && fundingPartner?.name ? <DropdownMenuItem className="min-h-11" onClick={() => refreshSavedInvoice(p)}><FileText className="size-4" />Refresh invoice</DropdownMenuItem> : null}
+                          {!p.paidAt && p.invoice?.status === "issued" ? <DropdownMenuItem className="min-h-11" onClick={() => setMarkingSent(p)}><MailCheck className="size-4" />Mark as sent</DropdownMenuItem> : null}
                           {!p.paidAt && !isOutgoingPaymentTerms(p.notes) ? <InvoiceImportButton paymentId={p.id} asMenuItem disabled={pending || savingPaymentId === p.id} /> : null}
                           {p.paidAt && !p.donationLinked ? <DropdownMenuItem className="min-h-11" onClick={() => setPaid(p, false)}><RotateCcw className="size-4" />Undo received payment</DropdownMenuItem> : null}
                           {p.invoice && !p.paidAt && ["issued", "sent"].includes(p.invoice.status ?? "") ? <><DropdownMenuSeparator /><DropdownMenuItem className="min-h-11" variant="destructive" onClick={() => voidSavedInvoice(p)}><X className="size-4" />Void invoice</DropdownMenuItem></> : null}
@@ -1330,7 +1395,17 @@ export function MouPayments({
                           I reviewed the recipient, message, and attached
                           invoice.
                         </label>
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="mr-auto"
+                            disabled={pending || invoiceDraftPending}
+                            onClick={() => setMarkingSent(p)}
+                          >
+                            <MailCheck className="size-4" />
+                            I sent it myself
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1546,7 +1621,9 @@ export function MouPayments({
                   onClick={() => {
                     setTrigger("on_signing");
                     setNotes(
-                      fundingBasis === "no_mou"
+                      fundingBasis === "invoice_only"
+                        ? "Initial funding invoice; no funding MoU required"
+                        : fundingBasis === "no_mou"
                         ? "Initial invoice after the partner agreed"
                         : "Initial invoice on MoU signing"
                     );
@@ -1625,6 +1702,15 @@ export function MouPayments({
             </div>
           )
         ) : null}
+        <MarkInvoiceSentDialog
+          invoiceNumber={markingSent?.invoice?.invoiceNumber ?? null}
+          defaultEmail={markingSent?.invoice?.recipientEmail || fundingPartner?.email || ""}
+          todayIso={new Date().toLocaleDateString("en-CA")}
+          onCancel={() => setMarkingSent(null)}
+          onConfirm={(values) => {
+            if (markingSent) confirmMarkSent(markingSent, values);
+          }}
+        />
       </CardContent>
     </Card>
   );

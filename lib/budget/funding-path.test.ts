@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildFundingPath,
+  expectedPaymentTriggerLabel,
   fundingPathAttention,
   openDonationPromiseCents,
   splitAgreedAmount,
@@ -19,6 +20,29 @@ const proposal = (patch: Record<string, unknown> = {}) => ({
 });
 
 describe("buildFundingPath", () => {
+  it("keeps invoice-only commitments separate from receipts through invoice sending and payment", () => {
+    const input = {
+      proposals: [proposal({ status: "accepted", fundingPath: "invoice_only", agreedAmount: "1675.43" })],
+      payments: [
+        { id: "first", proposalId: "p1", amount: "837.71", paidAt: null as string | null, receiptId: null as string | null, trigger: "on_signing", invoiceStatus: null as string | null },
+        { id: "final", proposalId: "p1", amount: "837.72", paidAt: null as string | null, receiptId: null as string | null, trigger: "on_completion", invoiceStatus: null as string | null },
+      ],
+      receipts: [] as { id: string; proposalId: string; amount: string }[],
+      today,
+    };
+    expect(buildFundingPath(input)[0]).toMatchObject({
+      answer: "invoice_only", promisedCents: 167543, receivedCents: 0,
+      nextStep: "send_invoice", invoicePayment: { id: "first", amountCents: 83771 },
+    });
+    expect(expectedPaymentTriggerLabel("on_signing", "invoice_only")).toBe("On invoice");
+    input.payments[0].invoiceStatus = "sent";
+    expect(buildFundingPath(input)[0]).toMatchObject({ nextStep: "open_payments", receivedCents: 0 });
+    input.payments[0].paidAt = "2036-10-24";
+    input.payments[0].receiptId = "r1";
+    input.receipts.push({ id: "r1", proposalId: "p1", amount: "837.71" });
+    expect(buildFundingPath(input)[0]).toMatchObject({ promisedCents: 167543, receivedCents: 83771, unpaidPaymentCount: 1 });
+  });
+
   it("asks for an answer while a proposal waits, even after money arrives", () => {
     const [row] = buildFundingPath({
       proposals: [proposal()],
@@ -56,6 +80,29 @@ describe("buildFundingPath", () => {
       expectedPaymentCount: 2,
       nextStep: "open_payments",
     });
+  });
+
+  it("asks for the signing invoice until it is sent, then waits for the money", () => {
+    const input = (invoiceStatus: string | null) => ({
+      proposals: [proposal({ status: "accepted", fundingPath: "no_mou", agreedAmount: "2140.82" })],
+      payments: [
+        { id: "m2", proposalId: "p1", amount: "1070.41", paidAt: null, trigger: "on_completion", invoiceStatus: null },
+        { id: "m1", proposalId: "p1", amount: "1070.41", paidAt: null, trigger: "on_signing", invoiceStatus },
+      ],
+      receipts: [],
+      today,
+    });
+    const [ready] = buildFundingPath(input(null));
+    expect(ready).toMatchObject({
+      nextStep: "send_invoice",
+      invoicePayment: { id: "m1", amountCents: 107041, hasInvoice: false },
+    });
+    expect(fundingPathAttention([ready]).invoiceDue).toEqual([
+      { proposalId: "p1", paymentId: "m1", amountCents: 107041 },
+    ]);
+    expect(buildFundingPath(input("issued"))[0].invoicePayment?.hasInvoice).toBe(true);
+    // The completion payment is not invoiced yet.
+    expect(buildFundingPath(input("sent"))[0]).toMatchObject({ nextStep: "open_payments", invoicePayment: null });
   });
 
   it("flags an agreed proposal that has no expected payments", () => {

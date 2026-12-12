@@ -6,6 +6,7 @@ import {
   strictToolParameters,
   stripReasoning,
   ToolArgumentError,
+  toolRoutingText,
 } from "./agent-util";
 import type { StoredToolCall } from "./types";
 
@@ -131,5 +132,20 @@ describe("strictToolParameters", () => {
       required: ["title", "note"],
       additionalProperties: false,
     });
+  });
+});
+
+describe("tool routing across a short follow-up", () => {
+  it("keeps the previous exchange's topic for an answer that names none", () => {
+    const rows = [
+      { role: "user", content: "Draft the reply to Mara about the gift." },
+      { role: "assistant", content: "How should she mark the gift?" },
+      { role: "user", content: "Ask her to use the memo line." },
+    ];
+    const text = toolRoutingText(rows, "Ask her to use the memo line.");
+    expect(text).toContain("Draft the reply to Mara");
+    expect(text?.endsWith("Ask her to use the memo line.")).toBe(true);
+    // Approval continuations have no initiating text and keep the full catalog.
+    expect(toolRoutingText(rows, undefined)).toBeUndefined();
   });
 });

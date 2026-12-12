@@ -79,6 +79,18 @@ describe("budget approval fingerprint", () => {
     expect(after).not.toBe(before);
   });
 
+  it("requires review when the fee becomes visible and preserves approvals for old quotes", () => {
+    const legacy = { mode: "itemized", deductionBps: 1250 } as BudgetPresentation;
+    const hidden = { ...legacy, showAdministrationFee: false };
+    const shown = { ...hidden, showAdministrationFee: true };
+    const items = [{ ...item, partnerVisible: true }];
+    expect(budgetApprovalFingerprint(settings, items, hidden)).toBe(budgetApprovalFingerprint(settings, items, legacy));
+    expect(budgetApprovalFingerprint(settings, items, shown)).not.toBe(budgetApprovalFingerprint(settings, items, hidden));
+    expect(budgetApprovalTotal(items, hidden)).toBe("30.00");
+    expect(budgetApprovalTotal(items, shown)).toBe("34.29");
+    expect(budgetApprovalTotal([{ ...items[0], partnerUnitPrice: "0.035" }], shown)).toBe("35.00");
+  });
+
   it("keeps approval on a saved printing and shipping option when only the working budget's tier changes", () => {
     const presentation = { mode: "itemized", printOptions: [
       { sourceQuoteId: "quote", quantity: 1000, printingCostCents: 156000, shippingCostCents: 17000, partnerAmountCents: 200000, label: "Printing and shipping", currency: "USD" },

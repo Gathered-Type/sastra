@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   cleanup:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 20
     steps:
       - name: Remove only the closed PR merge-ref caches
         env:

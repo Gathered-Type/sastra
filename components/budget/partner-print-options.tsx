@@ -5,16 +5,17 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { expectedNetCents, partnerQuoteTotalCents, sumAmountCents } from "@/lib/budget/compute";
+import { ADMINISTRATION_FEE_LABEL, administrationFeeCents, expectedNetCents, partnerQuoteTotalCents, sumAmountCents } from "@/lib/budget/compute";
 import type { PartnerQuoteLine } from "@/lib/budget/partner-line-state";
-import { addPartnerPrintOptions, partnerBaseItems, printOptionCostCents, type PartnerPrintCandidate, type PartnerPrintOption } from "@/lib/budget/print-options";
+import { addPartnerPrintOptions, partnerBaseItems, partnerFeeCents, printOptionCostCents, type PartnerFeeSchedule, type PartnerPrintCandidate, type PartnerPrintOption } from "@/lib/budget/print-options";
 
-export function PartnerPrintOptions({ options, candidates, currency, items, deductionBps, disabled, canEdit, onChange }: {
+export function PartnerPrintOptions({ options, candidates, currency, items, deductionBps, fee, disabled, canEdit, onChange }: {
   options: PartnerPrintOption[];
   candidates: PartnerPrintCandidate[];
   currency: string;
   items: PartnerQuoteLine[];
   deductionBps: number;
+  fee: PartnerFeeSchedule | null;
   disabled: boolean;
   canEdit: boolean;
   onChange: (options: PartnerPrintOption[]) => void;
@@ -33,7 +34,7 @@ export function PartnerPrintOptions({ options, candidates, currency, items, dedu
   function addCandidates(choices: PartnerPrintCandidate[], replacing?: PartnerPrintOption) {
     const kept = options.filter(option => option.sourceQuoteId !== replacing?.sourceQuoteId);
     const shared = partnerBaseItems(items, [...kept, ...choices]);
-    const next = addPartnerPrintOptions(kept, choices, currency, partnerQuoteTotalCents(shared), sumAmountCents(shared), deductionBps);
+    const next = addPartnerPrintOptions(kept, choices, currency, partnerQuoteTotalCents(shared), sumAmountCents(shared), deductionBps, Boolean(fee));
     const replacement = replacing && next.find(option => option.sourceQuoteId === replacing.sourceQuoteId);
     if (replacement && !["Printing", "Printing and shipping"].includes(replacing.label)) replacement.label = replacing.label;
     onChange(next);
@@ -57,7 +58,7 @@ export function PartnerPrintOptions({ options, candidates, currency, items, dedu
           <p className="text-sm font-medium">Review the printer quantities to include</p>
           {eligible.length > 1 ? <Button size="sm" disabled={disabled || options.length + eligible.length > 30} onClick={() => addCandidates(eligible)}><Plus className="size-4" />Add all {eligible.length} quantities</Button> : null}
         </div>
-        <p className="mt-2 max-w-3xl text-xs text-muted-foreground">Review costs and specifications, then add one or all quantities. Project prices cover the {feePercent}% organization donation fee. The working estimate stays unchanged; no printer quote is accepted.</p>
+        <p className="mt-2 max-w-3xl text-xs text-muted-foreground">Review costs and specifications, then add one or all quantities. {fee ? "The Administration Fee is calculated for each quantity." : `Project prices cover the ${feePercent}% organization donation fee.`} The working estimate stays unchanged; no printer quote is accepted.</p>
         <ul className="mt-3 divide-y">
           {available.map((candidate) => <li key={candidate.sourceQuoteId} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 space-y-1">
@@ -74,15 +75,17 @@ export function PartnerPrintOptions({ options, candidates, currency, items, dedu
       </div>
     </CollapsiblePanel> : null}
     {options.length ? <p className="text-sm font-medium">{options.length === 1 ? "1 quantity included in the partner quote" : `${options.length} quantities included in the partner quote`}</p> : null}
-    {options.length ? <p className="text-xs text-muted-foreground">Printer costs, the organization fee, and available-funding checks are internal only.{canEdit ? <> After you change the fee or shared costs, <a href="#partner-fee-coverage" className="font-medium underline underline-offset-4">apply fee coverage</a> to update every printing price.</> : null}</p> : null}
+    {options.length ? <p className="text-xs text-muted-foreground">Printer costs and available-funding checks are internal only.{fee ? " Each quantity includes its own Administration Fee line." : canEdit ? <> After you change the fee or shared costs, <a href="#partner-fee-coverage" className="font-medium underline underline-offset-4">apply fee coverage</a> to update every printing price.</> : null}</p> : null}
     {options.length ? <div className="divide-y rounded-lg border">
       <div className="hidden gap-4 rounded-t-lg bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground @min-[58rem]/print-options:grid @min-[58rem]/print-options:grid-cols-[minmax(10rem,1fr)_minmax(12rem,1fr)_9rem_11rem_2rem]">
         <span>Print quantity</span><span>Partner description</span><span>{priceLabel} ({currency})</span><span className="text-right">Project price</span><span />
       </div>
       {[...options].sort((a, b) => a.quantity - b.quantity).map((option) => {
-        const projectCents = baseCents + option.partnerAmountCents;
+        const subtotalCents = baseCents + option.partnerAmountCents;
+        const separateFeeCents = partnerFeeCents(fee, subtotalCents, option.sourceQuoteId);
+        const projectCents = subtotalCents + separateFeeCents;
         const availableCents = expectedNetCents(projectCents, deductionBps);
-        const feeCents = projectCents - availableCents;
+        const feeCents = administrationFeeCents(projectCents, deductionBps);
         const shortfall = internalBaseCents + printOptionCostCents(option) - availableCents;
         const latest = candidates.find(candidate => candidate.sourceQuoteId === option.sourceQuoteId
           && candidate.currency === currency && candidate.quantity === option.quantity && candidate.printingCostCents === option.printingCostCents);
@@ -106,8 +109,10 @@ export function PartnerPrintOptions({ options, candidates, currency, items, dedu
           <div className="@min-[58rem]/print-options:text-right">
             <p className="text-xs text-muted-foreground @min-[58rem]/print-options:sr-only">Project price</p>
             <p className="text-lg font-semibold tabular-nums">{money(projectCents)}</p>
-            <p className="text-xs text-muted-foreground">Shared costs + this print quantity</p>
-            <p className="mt-1 text-xs text-muted-foreground">Organization fee ({feePercent}%): {money(feeCents)}</p>
+            <p className="text-xs text-muted-foreground">{fee ? "Shared costs + this quantity + fee" : "Shared costs + this print quantity"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {fee ? ADMINISTRATION_FEE_LABEL : `Organization fee (${feePercent}%)`} · {money(fee ? separateFeeCents : feeCents)}
+            </p>
             <p className="text-xs text-muted-foreground">Available after fee: {money(availableCents)}</p>
             {shortfall > 0 ? <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">Short by {money(shortfall)} after fee</p> : <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Covers costs after fee</p>}
           </div>
