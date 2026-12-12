@@ -12,13 +12,12 @@ import {
   constants,
   fstatSync,
   openSync,
-  renameSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 function sandbox(t) {
   const dir = mkdtempSync(join(tmpdir(), 'gt-setup-'))
@@ -61,31 +60,39 @@ test('hosting settings are private, unique, never overwritten and validated offl
   const domain = 'press.example.org'
   const init = run(host, domain)
   assert.equal(init.event, 'prepared')
-  assert.ok(init.file.startsWith(dir + '/'))
-  const fd = openSync(init.file, constants.O_RDONLY | constants.O_NOFOLLOW)
-  let env
-  try {
-    assert.equal(fstatSync(fd).mode & 0o777, 0o600)
-    env = readFileSync(fd, 'utf8')
-  } finally {
-    closeSync(fd)
+  const settingsPath = (home) => join(home, '.config', 'gathered-type', 'sastra', domain, 'production.env')
+  assert.equal(init.file, settingsPath(dir))
+  function readGeneratedSettings() {
+    const fd = openSync(init.file, constants.O_RDONLY | constants.O_NOFOLLOW)
+    try {
+      assert.equal(fstatSync(fd).mode & 0o777, 0o600)
+      return readFileSync(fd, 'utf8')
+    } finally {
+      closeSync(fd)
+    }
   }
+  const env = readGeneratedSettings()
   const secrets = env.match(/[a-f0-9]{64}/g)
   assert.ok(secrets.length >= 3)
   assert.equal(new Set(secrets).size, secrets.length)
   for (const secret of secrets) assert.ok(!JSON.stringify(init).includes(secret))
   assert.equal(run(host, domain).event, 'error')
-  if (init.inputs.length) assert.equal(run(host, domain, '--check').event, 'error')
-  const filled = env.replace(/^([A-Z0-9_]+)=$/gm, '$1=owner@example.org')
-  const original = join(dir, 'original.env')
-  renameSync(init.file, original)
-  assert.equal(readFileSync(original, 'utf8'), env)
-  writeFileSync(init.file, filled, { mode: 0o600, flag: 'wx' })
-  assert.equal(run(host, domain, '--check').event, 'checked')
-  const complete = join(dir, 'complete.env')
-  renameSync(init.file, complete)
-  symlinkSync(complete, init.file)
+  assert.ok(readGeneratedSettings() === env, 'A second setup must preserve the generated settings')
   assert.equal(run(host, domain, '--check').event, 'error')
+
+  // Keep the generated file untouched. Validate the same domain in independent homes.
+  const complete = sandbox(t)
+  const file = settingsPath(complete.dir)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const filled = env.replace(/^([A-Z0-9_]+)=$/gm, '$1=owner@example.org')
+  writeFileSync(file, filled, { mode: 0o600, flag: 'wx' })
+  assert.equal(complete.run(host, domain, '--check').event, 'checked')
+
+  const linked = sandbox(t)
+  const link = settingsPath(linked.dir)
+  mkdirSync(dirname(link), { recursive: true, mode: 0o700 })
+  symlinkSync(file, link)
+  assert.equal(linked.run(host, domain, '--check').event, 'error')
   const stack = readFileSync(new URL('../' + init.compose, import.meta.url), 'utf8')
   assert.doesNotMatch(stack, /^\s*ports:/m)
   for (const route of init.routes) {
