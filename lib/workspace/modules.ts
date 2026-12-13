@@ -11,7 +11,7 @@ export const WORKSPACE_MODULES = [{
 }, {
   key: "assistant-connector",
   label: "AI assistant connector",
-  description: "Let an approved AI assistant, such as ChatGPT, read project status and project payments to help draft replies. It cannot change anything.",
+  description: "Connect AI assistants to project status and payments. Managers can choose extra permissions and review requests.",
 }] as const;
 
 export type WorkspaceModule = (typeof WORKSPACE_MODULES)[number]["key"];

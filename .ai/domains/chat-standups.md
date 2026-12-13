@@ -67,6 +67,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/chat/conversation.test.ts`
 - `lib/chat/conversation.ts`
 - `lib/chat/create-channel-route.test.ts`
+- `lib/chat/direct-channel.ts`
 - `lib/chat/direct.test.ts`
 - `lib/chat/direct.ts`
 - `lib/chat/edit-actions.test.ts`
@@ -95,5 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/chat/pin-state.test.ts`
 - `lib/chat/pin-state.ts`
 - `lib/chat/pins.ts`
-- `lib/chat/preview-fetch.test.ts`
-... 42 more
+... 44 more

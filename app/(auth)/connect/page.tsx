@@ -158,14 +158,14 @@ export default async function ConnectAssistantPage({
           </ul>
         </section>
         <section className="grid gap-2">
-          <h2 className="font-semibold">It cannot</h2>
+          <h2 className="font-semibold">New connections cannot</h2>
           <ul className="grid list-disc gap-1 pl-5">
             <li>Change anything in Sastra</li>
             <li>Read donor records, email, chat, files, or tasks</li>
           </ul>
         </section>
         <p className="text-muted-foreground">
-          An admin can disconnect it at any time in Settings.
+          Manage extra permissions in Settings → AI connector. Reconnecting an existing assistant may keep permissions you already gave it. Channel messages and email always require your approval. An admin can disconnect it at any time.
         </p>
 
         <ConnectApproval />

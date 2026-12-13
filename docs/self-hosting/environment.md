@@ -79,18 +79,24 @@ production billing. Operator-managed approval is private, explicit, and revocabl
 
 An admin can enable the **AI assistant connector** module to let an external AI
 assistant (for example ChatGPT) read project status and project-linked payments
-through a read-only MCP endpoint at `/api/mcp`. It is off by default, and while
+through the MCP endpoint at `/api/mcp`. It is off by default, and while
 it is off the endpoint and its OAuth sign-in routes answer `404`.
 
 - `BETTER_AUTH_URL` must be the public **HTTPS** address. The connector is
   unavailable on a plain-HTTP address (other than `localhost` for development),
   and its sign-in components are not loaded there.
-- The connector needs no extra database user. Its reads run inside a
+- The connector needs no extra database user. The default project and payment lookups run inside a
   PostgreSQL `READ ONLY` transaction, so the database refuses any write. If
   `ASSISTANT_DATABASE_RO_URL` is set, it reads through that grant-restricted
   role instead, which adds a second barrier. That role needs `SELECT` on the
   project, budget, agreement, sponsorship, rights, print, and task tables. It
   never needs the donation tables.
+- Connections start read-only. Each manager controls their own additional
+  permissions in **Settings → AI connector**. Optional lookups, request records
+  and approved actions use the normal application database. Channel messages
+  and email require individual approval inside Sastra. Automatic personal
+  task creation has a separate permission. Disconnecting removes the grant
+  and request details. Activity entries retain the action type and outcome.
 - A reverse proxy must pass `/api/mcp`, `/api/auth/*`, and the
   `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`,
   and `/.well-known/openid-configuration` paths to Sastra, and must not strip the

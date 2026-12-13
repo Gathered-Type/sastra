@@ -42,7 +42,7 @@ import { escapeLikePattern } from "@/lib/tasks/search";
 /**
  * Database reads for the assistant connector.
  *
- * This file is the connector's data boundary. Every query names the columns it
+ * This file is the default project and payment lookup boundary. Every query names the columns it
  * returns; none selects a whole row. The donation tables (`donations`,
  * `donation_imports`, `donation_allocations`, `donation_reviews`,
  * `donation_csv_formats`) and the book-series ledgers are never read, and the

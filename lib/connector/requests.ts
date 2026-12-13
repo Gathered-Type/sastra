@@ -1,0 +1,100 @@
+import "server-only";
+
+import { isDeepStrictEqual } from "node:util";
+import { and, count, eq, gt, inArray } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { connectorActions as actions, connectorGrants as grants, oauthConsent, user } from "@/lib/db/schema";
+import { insertTaskInTransaction, revalidateForTask } from "@/lib/tasks/create";
+import { logActivity } from "@/lib/activity/log";
+import { canUseConnector, connectorResourceUrl } from "./config";
+import { operations, parseOperation, RequestError, type Operation } from "./operations";
+import { reviewPath } from "./permissions";
+import type { ConnectorRequestContext } from "./server";
+import { stageUpload } from "./uploads";
+import { prepareAction } from "./targets";
+
+type Receipt = Pick<typeof actions.$inferSelect, "id" | "status" | "expiresAt" | "resultId" | "operation">;
+export function actionStatus(action: Pick<Receipt, "status" | "expiresAt">) {
+  return action.status === "pending" && action.expiresAt <= new Date() ? "expired" : action.status;
+}
+
+function receipt(action: Receipt) {
+  const status = actionStatus(action);
+  return {
+    requestId: action.id, status, resultId: action.resultId,
+    ...(action.operation === "project_file" && status === "applied" && action.resultId ? {
+      fileLocation: new URL("/api/files/" + action.resultId + "/download", connectorResourceUrl()!).href,
+    } : {}),
+    ...(status === "pending" ? {
+      reviewUrl: new URL(reviewPath + "#request-" + action.id, connectorResourceUrl()!).href,
+      expiresAt: action.expiresAt.toISOString(),
+    } : {}),
+  };
+}
+
+export async function requestStatus(context: ConnectorRequestContext, id: string) {
+  const [row] = await db.select({ id: actions.id, operation: actions.operation, status: actions.status, expiresAt: actions.expiresAt, resultId: actions.resultId })
+    .from(actions).where(and(eq(actions.consentId, context.consentId), eq(actions.id, id)));
+  if (!row || (row.operation === "direct_message" && !context.permissions.includes("direct")) ||
+    (row.operation === "project_file" && !context.permissions.includes("uploads"))) {
+    throw new RequestError("Request not found.");
+  }
+  return receipt(row);
+}
+
+export async function submitRequest(context: ConnectorRequestContext, operation: Operation,
+  requestKey: string, raw: unknown, automatic = false, upload?: Buffer) {
+  const input = parseOperation(operation, raw);
+  const metadata = "recipientId" in input ? input.attachment : operation === "project_file" ? input : undefined;
+  if (Boolean(metadata) !== Boolean(upload)) throw new RequestError("A file is required.");
+  const scope = automatic ? "personal" : operations[operation].permission;
+  if (automatic && (operation !== "create_task" || "project" in input || "assigneeId" in input)) {
+    throw new RequestError("Only new personal tasks can skip review.");
+  }
+  const { userId, consentId } = context;
+  if (!context.permissions.includes(scope)) throw new RequestError("Permission unavailable.");
+  const { preview, fingerprint } = await prepareAction(operation, input, userId);
+  const result = await db.transaction(async tx => {
+    // Serialize retries, permission changes and the queue limit on one connection.
+    const [grant] = await tx.select({ revision: grants.revision, permissions: grants.permissions,
+      role: user.role, isActive: user.isActive, isBot: user.isBot })
+      .from(grants).innerJoin(oauthConsent, eq(oauthConsent.id, grants.consentId))
+      .innerJoin(user, eq(user.id, oauthConsent.userId))
+      .where(and(eq(grants.consentId, consentId), eq(user.id, userId), eq(oauthConsent.clientId, context.clientId)))
+      .for("update", { of: grants });
+    if (!grant || grant.revision !== context.revision || !grant.permissions.includes(scope) ||
+      grant.isBot || !canUseConnector(grant)) throw new RequestError("Permission changed. Refresh the tools.");
+    const [prior] = await tx.select().from(actions)
+      .where(and(eq(actions.consentId, consentId), eq(actions.requestKey, requestKey)));
+    if (prior) {
+      if (prior.operation !== operation || !isDeepStrictEqual(input, prior.input)) {
+        throw new RequestError("That request key was already used for different input.");
+      }
+      return { action: prior, created: false };
+    }
+    const now = new Date();
+    const [pending] = await tx.select({ n: count() }).from(actions)
+      .where(and(eq(actions.consentId, consentId), inArray(actions.status, ["pending", "uploading"]), gt(actions.expiresAt, now)));
+    if (pending.n >= 25) throw new RequestError("Review pending requests in Sastra first.");
+    let resultId: string | null = null;
+    if (automatic) {
+      const { title, description, priority, dueDate } = operations.create_task.schema.parse(input);
+      const task = await insertTaskInTransaction(tx, { title, description, priority, dueDate,
+        assignedTo: userId, dueDateIsManual: Boolean(dueDate) }, userId, "direct");
+      resultId = task.id;
+    }
+    const [action] = await tx.insert(actions).values({
+      consentId, requestKey, operation, input, preview, fingerprint, revision: grant.revision,
+      expiresAt: new Date(now.getTime() + 86400000), status: automatic ? "applied" : upload ? "uploading" : "pending",
+      decidedAt: automatic ? now : null, resultId,
+    }).returning();
+    return { action, created: true };
+  });
+  if (result.created) {
+    if (upload && metadata) result.action = await stageUpload(result.action.id, upload, metadata);
+    await logActivity({ actorId: userId, entityType: "connector_action", entityId: result.action.id,
+      action: result.action.status, summary: operations[operation].title, data: { clientId: context.clientId, automatic } });
+    if (automatic) await revalidateForTask(null);
+  }
+  return receipt(result.action);
+}

@@ -3,11 +3,11 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { oauthConsent, user } from "@/lib/db/schema";
+import { connectorGrants, oauthConsent, oauthClient, user } from "@/lib/db/schema";
 import { canUseConnector } from "./config";
 
 export type ConnectorAccess =
-  | { ok: true; userId: string }
+  | { ok: true; userId: string; consentId: string; connectedAt: string; permissions: string[]; revision: string | null }
   | { ok: false; reason: "unknown_user" | "not_allowed" | "disconnected" };
 
 /**
@@ -36,16 +36,19 @@ export async function checkConnectorAccess(input: {
   if (row.isBot || !canUseConnector(row)) return { ok: false, reason: "not_allowed" };
 
   const [consent] = await db
-    .select({ id: oauthConsent.id })
+    .select({ id: oauthConsent.id, connectedAt: oauthConsent.createdAt, permissions: connectorGrants.permissions, revision: connectorGrants.revision })
     .from(oauthConsent)
+    .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .leftJoin(connectorGrants, eq(connectorGrants.consentId, oauthConsent.id))
     .where(
       and(
         eq(oauthConsent.userId, input.userId),
+        eq(oauthClient.disabled, false),
         eq(oauthConsent.clientId, input.clientId)
       )
     )
     .limit(1);
   if (!consent) return { ok: false, reason: "disconnected" };
 
-  return { ok: true, userId: row.id };
+  return { ok: true, userId: row.id, consentId: consent.id, connectedAt: consent.connectedAt.toISOString(), permissions: consent.permissions ?? [], revision: consent.revision };
 }

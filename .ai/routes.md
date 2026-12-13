@@ -93,6 +93,7 @@
 - `GET` `/.well-known/oauth-protected-resource/api/mcp` -> `app/.well-known/oauth-protected-resource/api/mcp/route.ts`
 - `GET` `/.well-known/oauth-protected-resource` -> `app/.well-known/oauth-protected-resource/route.ts`
 - `GET` `/.well-known/openid-configuration/api/auth` -> `app/.well-known/openid-configuration/api/auth/route.ts`
+- `GET` `/api/assistant-connector/uploads/[id]` -> `app/api/assistant-connector/uploads/[id]/route.ts`
 - `POST` `/api/assistant/transcribe` -> `app/api/assistant/transcribe/route.ts`
 - `GET | POST` `/api/auth/[...all]` -> `app/api/auth/[...all]/route.ts`
 - `GET` `/api/chat/[channelId]/recent` -> `app/api/chat/[channelId]/recent/route.ts`

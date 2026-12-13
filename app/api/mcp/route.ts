@@ -62,10 +62,14 @@ const protectedHandler = resource && requireMcpAuth(
     const context: ConnectorRequestContext = {
       userId,
       clientId,
+      consentId: access.consentId,
+      connectedAt: access.connectedAt,
+      permissions: access.permissions,
+      revision: access.revision,
       timezone: settings.timezone,
       sponsorshipsEnabled: settings.sponsorshipsEnabled,
     };
-    return connectorHandler.fetch(request, {
+    return connectorHandler(context.permissions).fetch(request, {
       authInfo: {
         // Tools never need the token itself, so it is not passed on.
         token: "",

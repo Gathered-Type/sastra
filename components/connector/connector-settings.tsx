@@ -214,7 +214,7 @@ export function ConnectorSettings({
         <div className="space-y-1">
           <h3 className="text-base font-semibold">Connected assistants</h3>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Each assistant reads with one teammate&apos;s approval. Disconnecting ends its access right
+            Each connection belongs to one teammate. Disconnecting ends its access right
             away.
           </p>
         </div>

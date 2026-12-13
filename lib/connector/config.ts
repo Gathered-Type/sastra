@@ -1,7 +1,7 @@
 /**
- * Pure configuration for the assistant connector: a read-only MCP endpoint that
+ * Pure configuration for the assistant connector: an MCP endpoint that
  * lets an approved external AI assistant look up project status and
- * project-linked payments. No server-only imports, so the auth config, routes,
+ * project-linked payments and request permitted actions. No server-only imports, so the auth config, routes,
  * and tests can all share it.
  */
 

@@ -811,6 +811,9 @@
   ],
   "app/(app)/settings/assistant-connector/page.tsx": [
     "next/link",
+    "@/components/connector/action-reviews",
+    "@/lib/connector/reviews",
+    "@/lib/auth/policy",
     "@/components/connector/connector-settings",
     "@/lib/auth/guards",
     "@/lib/connector/connections",
@@ -1223,6 +1226,17 @@
     "@/components/theme-toggle",
     "@/lib/auth/guards",
     "@/lib/workspace/queries"
+  ],
+  "app/api/assistant-connector/uploads/[id]/route.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/auth/guards",
+    "@/lib/connector/access",
+    "@/lib/connector/settings",
+    "@/lib/connector/uploads",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/files/document-name"
   ],
   "app/api/assistant/transcribe/route.ts": [
     "next/server",
@@ -2920,6 +2934,21 @@
   ],
   "components/cockpit.tsx": [
     "react",
+    "@/lib/utils"
+  ],
+  "components/connector/action-reviews.tsx": [
+    "lucide-react",
+    "next/link",
+    "react",
+    "next/navigation",
+    "sonner",
+    "@/components/ui/button",
+    "@/components/ui/collapsible",
+    "@/components/ui/label",
+    "@/components/ui/switch",
+    "@/lib/connector/permissions",
+    "@/lib/connector/review-actions",
+    "@/lib/connector/reviews",
     "@/lib/utils"
   ],
   "components/connector/connect-approval.tsx": [
@@ -7369,18 +7398,14 @@
   "lib/chat/actions.ts": [
     "next/cache",
     "drizzle-orm",
-    "uuidv7",
     "zod",
     "@/lib/auth/guards",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/chat/access",
     "@/lib/chat/channel-members",
-    "@/lib/chat/direct",
-    "@/lib/mentions/notify",
-    "@/lib/mentions/roster",
-    "@/lib/standup/engine",
-    "@/lib/notifications"
+    "./direct-channel",
+    "./post"
   ],
   "lib/chat/channel-draft.test.ts": [
     "vitest",
@@ -7419,6 +7444,12 @@
   "lib/chat/create-channel-route.test.ts": [
     "vitest",
     "@/app/api/chat/channels/route"
+  ],
+  "lib/chat/direct-channel.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./direct"
   ],
   "lib/chat/direct.test.ts": [
     "vitest",
@@ -7544,6 +7575,19 @@
     "@/lib/chat/pin-state",
     "@/lib/chat/queries",
     "@/lib/files/queries"
+  ],
+  "lib/chat/post.ts": [
+    "drizzle-orm",
+    "uuidv7",
+    "zod",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./access",
+    "./channel-members",
+    "@/lib/mentions/notify",
+    "@/lib/mentions/roster",
+    "@/lib/standup/engine",
+    "@/lib/notifications"
   ],
   "lib/chat/preview-fetch.test.ts": [
     "node:events",
@@ -7690,6 +7734,21 @@
     "@/lib/db/schema",
     "./config"
   ],
+  "lib/connector/action-tools.ts": [
+    "@modelcontextprotocol/server",
+    "zod",
+    "@/lib/logger",
+    "./uploads",
+    "./upload-input",
+    "./decision",
+    "./review-proof",
+    "./review-widget",
+    "./operations",
+    "./permissions",
+    "./requests",
+    "./server",
+    "./targets"
+  ],
   "lib/connector/actions.ts": [
     "next/cache",
     "drizzle-orm",
@@ -7719,11 +7778,42 @@
     "@better-auth/oauth-provider",
     "@/lib/auth/auth"
   ],
+  "lib/connector/decision.ts": [
+    "./uploads",
+    "./review-proof",
+    "./server",
+    "drizzle-orm",
+    "next/cache",
+    "zod",
+    "@/lib/activity/log",
+    "@/lib/auth/policy",
+    "@/lib/chat/post",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./access",
+    "./operations",
+    "./permissions",
+    "./settings",
+    "./targets",
+    "@/lib/assistant/tools"
+  ],
   "lib/connector/discovery.ts": [
     "@better-auth/oauth-provider",
     "@/lib/auth/auth",
     "./settings"
   ],
+  "lib/connector/operations.test.ts": [
+    "vitest",
+    "zod",
+    "./operations"
+  ],
+  "lib/connector/operations.ts": [
+    "zod",
+    "@/lib/mentions/parse",
+    "./config",
+    "./permissions"
+  ],
+  "lib/connector/permissions.ts": [],
   "lib/connector/queries.ts": [
     "drizzle-orm",
     "drizzle-orm/pg-core",
@@ -7740,6 +7830,20 @@
     "@/lib/db",
     "@/lib/db/read-only"
   ],
+  "lib/connector/requests.ts": [
+    "node:util",
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/tasks/create",
+    "@/lib/activity/log",
+    "./config",
+    "./operations",
+    "./permissions",
+    "./server",
+    "./uploads",
+    "./targets"
+  ],
   "lib/connector/results.test.ts": [
     "vitest",
     "./results"
@@ -7749,9 +7853,42 @@
     "@/lib/forecast/velocity",
     "./queries"
   ],
+  "lib/connector/review-actions.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "next/cache",
+    "zod",
+    "@/lib/activity/log",
+    "@/lib/auth/guards",
+    "./decision",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./permissions",
+    "./settings"
+  ],
+  "lib/connector/review-proof.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./operations",
+    "./server"
+  ],
+  "lib/connector/review-widget.ts": [
+    "@modelcontextprotocol/server"
+  ],
+  "lib/connector/reviews.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./config",
+    "./operations",
+    "./requests"
+  ],
   "lib/connector/server.ts": [
     "@modelcontextprotocol/server",
     "zod",
+    "./action-tools",
     "@/lib/logger",
     "./queries",
     "./read-db",
@@ -7768,6 +7905,47 @@
     "./sign-in"
   ],
   "lib/connector/sign-in.ts": [],
+  "lib/connector/targets.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "@/lib/budget/compute",
+    "@/lib/chat/access",
+    "@/lib/chat/access-sql",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/gmail/config",
+    "@/lib/projects/people",
+    "@/lib/tasks/search",
+    "./config",
+    "./uploads",
+    "./operations"
+  ],
+  "lib/connector/upload-input.test.ts": [
+    "vitest",
+    "@/lib/files/upload-rules",
+    "./upload-input"
+  ],
+  "lib/connector/upload-input.ts": [
+    "node:crypto",
+    "zod",
+    "@/lib/files/upload-rules",
+    "./operations"
+  ],
+  "lib/connector/uploads.ts": [
+    "drizzle-orm",
+    "uuidv7",
+    "@/lib/chat/access",
+    "@/lib/chat/direct-channel",
+    "@/lib/chat/post",
+    "@/lib/files/upload-rules",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/files/target-access",
+    "@/lib/hosted/storage-usage",
+    "@/lib/r2",
+    "./operations",
+    "./upload-input"
+  ],
   "lib/cron/auth.ts": [
     "node:crypto"
   ],
@@ -7816,7 +7994,8 @@
     "@/lib/workspace/queries",
     "./runs",
     "./schedule",
-    "./tick"
+    "./tick",
+    "@/lib/connector/uploads"
   ],
   "lib/cron/legacy-route.test.ts": [
     "vitest",
@@ -7976,6 +8155,10 @@
     "./projects",
     "./enums"
   ],
+  "lib/db/schema/connector.ts": [
+    "drizzle-orm/pg-core",
+    "./oauth"
+  ],
   "lib/db/schema/cron.ts": [
     "drizzle-orm/pg-core"
   ],
@@ -8080,7 +8263,8 @@
     "./sponsorships",
     "./lectio",
     "./lectio-sso",
-    "./backup"
+    "./backup",
+    "./connector"
   ],
   "lib/db/schema/lectio-sso.ts": [
     "drizzle-orm/pg-core",
@@ -12000,9 +12184,6 @@
     "./eval/email-text-cases"
   ],
   "scripts/eval-reply-tracking.ts": [
-    "node:fs",
-    "node:os",
-    "node:path",
     "@typesafe-ai/sdk",
     "postgres",
     "../lib/email/follow-up-policy",
@@ -12049,6 +12230,9 @@
     "node:module",
     "postgres",
     "./browser-tests-lib.mjs",
+    "@playwright/test",
+    "@playwright/test",
+    "sharp",
     "user"
   ],
   "scripts/verify-lectio-integration.ts": [

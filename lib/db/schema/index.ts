@@ -41,3 +41,4 @@ export * from "./lectio";
 
 export * from "./lectio-sso";
 export * from "./backup";
+export * from "./connector";

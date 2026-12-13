@@ -113,6 +113,11 @@ Table and enum exports parsed from `lib/db/schema/`.
 - `messageReactions` (pgTable)
 - `projectChatPins` (pgTable)
 
+## `lib/db/schema/connector.ts`
+
+- `connectorActions` (pgTable)
+- `connectorGrants` (pgTable)
+
 ## `lib/db/schema/cron.ts`
 
 - `cronRuns` (pgTable)

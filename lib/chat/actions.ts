@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, gt, ilike, inArray, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
-import { uuidv7 } from "uuidv7";
 import { z } from "zod";
 
 import { requireRole, requireUser } from "@/lib/auth/guards";
@@ -22,102 +21,9 @@ import {
   requireChannelAccess,
   requireMessageAccess,
 } from "@/lib/chat/access";
-import {
-  isMemberScopedChannel,
-  type ChannelMember,
-} from "@/lib/chat/channel-members";
-import { directConversationKey } from "@/lib/chat/direct";
-import { notifyMentions } from "@/lib/mentions/notify";
-import {
-  listAllMentionTargets,
-  listMentionTargetsByIds,
-  listProjectMentionTargets,
-} from "@/lib/mentions/roster";
-import { handleStandupAnswer } from "@/lib/standup/engine";
-import { notify } from "@/lib/notifications";
-
-/**
- * @mention detection → notify tagged users (excluding the author). Suggestions
- * and matching are scoped to the channel's team: a project channel taps its
- * members + managers; a team channel, everyone active.
- */
-async function handleMentions(
-  channelId: string,
-  messageId: string,
-  content: string | undefined,
-  authorId: string,
-  authorName: string
-) {
-  if (!content || !content.includes("@")) return [] as string[];
-  const [channel] = await db
-    .select({
-      projectId: chatChannels.projectId,
-      kind: chatChannels.kind,
-      name: chatChannels.name,
-    })
-    .from(chatChannels)
-    .where(eq(chatChannels.id, channelId))
-    .limit(1);
-  if (!channel) return [] as string[];
-  const members = channel.projectId
-    ? await listProjectMentionTargets(channel.projectId)
-    : channel && isMemberScopedChannel(channel.kind)
-      ? await db
-          .select({ userId: chatChannelMembers.userId })
-          .from(chatChannelMembers)
-          .where(eq(chatChannelMembers.channelId, channelId))
-          .then((rows) =>
-            listMentionTargetsByIds(rows.map((row) => row.userId))
-          )
-      : await listAllMentionTargets();
-  return notifyMentions({
-    content,
-    members,
-    actorId: authorId,
-    actorName: authorName,
-    link: `/chat/${channelId}`,
-    data: { channelId, messageId },
-    channelMentions: channel.kind !== "direct" && channel.kind !== "standup",
-    context: `#${channel.name}`,
-  });
-}
-
-async function notifyDirectRecipient(
-  channelId: string,
-  messageId: string,
-  actorId: string,
-  actorName: string,
-  content: string | undefined,
-  alreadyNotified: string[]
-) {
-  const [recipient] = await db
-    .select({ userId: chatChannelMembers.userId })
-    .from(chatChannelMembers)
-    .innerJoin(chatChannels, eq(chatChannels.id, chatChannelMembers.channelId))
-    .where(
-      and(
-        eq(chatChannelMembers.channelId, channelId),
-        eq(chatChannels.kind, "direct"),
-        ne(chatChannelMembers.userId, actorId)
-      )
-    )
-    .limit(1);
-  if (!recipient || alreadyNotified.includes(recipient.userId)) return;
-
-  try {
-    await notify({
-      userId: recipient.userId,
-      type: "direct_message",
-      title: `${actorName} sent you a direct message`,
-      body: content?.trim().slice(0, 160) || "Shared an attachment",
-      link: `/chat/${channelId}`,
-      data: { channelId, messageId, sentBy: actorId },
-      email: false,
-    });
-  } catch (error) {
-    console.error("Direct-message notification failed:", error);
-  }
-}
+import type { ChannelMember } from "@/lib/chat/channel-members";
+import { resolveDirectChannel } from "./direct-channel";
+import { postAsUser, type MessageInput } from "./post";
 
 const createChannelSchema = z.object({
   name: z
@@ -314,65 +220,7 @@ export async function removeChannelMember(input: {
 export async function openDirectMessage(otherUserId: string) {
   const { user: actor } = await requireUser();
   const recipientId = z.string().min(1).max(200).parse(otherUserId);
-  if (recipientId === actor.id) {
-    throw new Error("Choose another teammate.");
-  }
-
-  const [recipient] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(
-      and(
-        eq(user.id, recipientId),
-        eq(user.isActive, true),
-        eq(user.isBot, false)
-      )
-    )
-    .limit(1);
-  if (!recipient) throw new Error("That teammate is not available.");
-
-  const directKey = directConversationKey(actor.id, recipientId);
-  const channelId = await db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select({ id: chatChannels.id })
-      .from(chatChannels)
-      .where(eq(chatChannels.directKey, directKey))
-      .limit(1);
-
-    const [created] = existing
-      ? [existing]
-      : await tx
-          .insert(chatChannels)
-          .values({
-            name: "Direct message",
-            kind: "direct",
-            directKey,
-          })
-          .onConflictDoNothing({ target: chatChannels.directKey })
-          .returning({ id: chatChannels.id });
-
-    const channel =
-      created ??
-      (
-        await tx
-          .select({ id: chatChannels.id })
-          .from(chatChannels)
-          .where(eq(chatChannels.directKey, directKey))
-          .limit(1)
-      )[0];
-    if (!channel) throw new Error("Could not open the conversation.");
-
-    await tx
-      .insert(chatChannelMembers)
-      .values([
-        { channelId: channel.id, userId: actor.id },
-        { channelId: channel.id, userId: recipientId },
-      ])
-      .onConflictDoNothing({
-        target: [chatChannelMembers.channelId, chatChannelMembers.userId],
-      });
-    return channel.id;
-  });
+  const channelId = await db.transaction(tx => resolveDirectChannel(tx, actor.id, recipientId));
 
   revalidatePath("/chat");
   return { id: channelId };
@@ -416,58 +264,9 @@ export async function setProjectPinned(input: {
 const statusEnum = z.enum(["sent", "uploading", "failed"]);
 
 /** Create a message immediately (status 'uploading' if attachments are pending). */
-export async function postMessage(input: {
-  channelId: string;
-  content?: string;
-  status?: "sent" | "uploading";
-  clientNonce?: string;
-  replyToId?: string;
-}): Promise<{ id: string }> {
-  const { user: actor } = await requireUser();
-  await requireChannelAccess(input.channelId, actor.id);
-  const replyToId = z.string().uuid().optional().parse(input.replyToId);
-  if (replyToId) {
-    // A reply can only quote a live message in this conversation, even when
-    // the caller can also read the conversation the supplied id belongs to.
-    const [original] = await db
-      .select({ channelId: chatMessages.channelId, deletedAt: chatMessages.deletedAt })
-      .from(chatMessages)
-      .where(eq(chatMessages.id, replyToId))
-      .limit(1);
-    if (!original || original.channelId !== input.channelId || original.deletedAt !== null) {
-      throw new Error("The message you are replying to is no longer available. Cancel the reply to send a new message.");
-    }
-  }
-  const id = uuidv7();
-  await db.insert(chatMessages).values({
-    id,
-    channelId: input.channelId,
-    userId: actor.id,
-    content: input.content?.trim() || null,
-    status: input.status ?? "sent",
-    clientNonce: input.clientNonce,
-    replyToId,
-  });
-  const mentionedIds = await handleMentions(
-    input.channelId,
-    id,
-    input.content,
-    actor.id,
-    actor.name
-  );
-  await notifyDirectRecipient(
-    input.channelId,
-    id,
-    actor.id,
-    actor.name,
-    input.content,
-    mentionedIds
-  );
-  // If this is a reply in the user's standup channel, advance the standup.
-  if (input.content?.trim()) {
-    await handleStandupAnswer(input.channelId, actor.id, input.content.trim());
-  }
-  return { id };
+export async function postMessage(input: MessageInput): Promise<{ id: string }> {
+  const { user } = await requireUser();
+  return postAsUser(user, input);
 }
 
 export async function setMessageStatus(messageId: string, status: string) {

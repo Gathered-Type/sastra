@@ -60,7 +60,7 @@ export function settingsNavigation(access: Access): NavigationGroup[] {
       { href: "/settings/workspace", label: "Workspace", icon: "workspace", access: "admin", description: "Organization identity, project defaults, and shipping and handling rates." },
       { href: "/settings/modules", label: "Modules", icon: "settings", access: "admin", description: "Enable optional tools, including book sponsorships." },
       ...(moduleEnabled(access.enabledModules ?? [], "lectio") ? [{ href: "/settings/lectio", label: "Lectio", icon: "projects", access: "admin" as const, description: "Connect translation projects and teams." }] : []),
-      ...(moduleEnabled(access.enabledModules ?? [], "assistant-connector") ? [{ href: "/settings/assistant-connector", label: "AI connector", icon: "assistant", access: "admin" as const, description: "Let an AI assistant read project status and project payments." }] : []),
+      ...(moduleEnabled(access.enabledModules ?? [], "assistant-connector") ? [{ href: "/settings/assistant-connector", label: "AI connector", icon: "assistant", access: "manager" as const, description: "Manage assistant permissions and review requests." }] : []),
       { href: "/settings/standups", label: "Standups", icon: "standups", access: "manager", description: "Set up team check-ins and their schedules." },
       { href: "/settings/backups", label: "Backups", icon: "backups", access: "super_admin", description: "Save a copy of the whole database and choose how many copies to keep." },
     ] },

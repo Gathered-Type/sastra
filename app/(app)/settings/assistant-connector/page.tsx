@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { ActionReviews } from "@/components/connector/action-reviews";
+import { ownConnectorSettings } from "@/lib/connector/reviews";
+import { isAdminRole } from "@/lib/auth/policy";
 import { ConnectorSettings } from "@/components/connector/connector-settings";
 import { requireRole } from "@/lib/auth/guards";
 import { listAssistantConnections } from "@/lib/connector/connections";
@@ -15,9 +18,8 @@ function Heading() {
     <header className="space-y-1">
       <h2 className="text-2xl font-semibold">AI assistant connector</h2>
       <p className="max-w-2xl text-sm text-muted-foreground">
-        Let an AI assistant, such as ChatGPT, read project status and project payments, so it can
-        help draft replies to partners. It cannot change anything, and it cannot read donor
-        records, email, chat, files, or tasks.{" "}
+        Assistants start with read-only access to project status and payments. You choose
+        which actions each assistant can request. Messages always need your approval.{" "}
         <Link href="/help?topic=ai-assistant-connector" className="font-medium text-primary underline underline-offset-4">
           How it works
         </Link>
@@ -27,7 +29,8 @@ function Heading() {
 }
 
 export default async function AssistantConnectorSettingsPage() {
-  await requireRole("admin");
+  const { user } = await requireRole("manager");
+  const admin = isAdminRole(user);
   const workspace = await getWorkspaceSettings();
   if (!moduleEnabled(workspace.enabledModules, CONNECTOR_MODULE)) {
     return (
@@ -60,11 +63,12 @@ export default async function AssistantConnectorSettingsPage() {
   return (
     <div className="space-y-6">
       <Heading />
-      <ConnectorSettings
+      <ActionReviews {...await ownConnectorSettings(user.id)} />
+      {admin ? <ConnectorSettings
         address={connector.resource}
         allowedHosts={connector.allowedHosts}
         connections={await listAssistantConnections()}
-      />
+      /> : <p className="text-sm [overflow-wrap:anywhere]">Add this address in your assistant and sign in to connect it. Ask an admin to allow the assistant’s address first. <code>{connector.resource}</code></p>}
     </div>
   );
 }

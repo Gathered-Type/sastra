@@ -332,6 +332,10 @@
 
 - dynamic, metadata
 
+## `app/api/assistant-connector/uploads/[id]/route.ts`
+
+- GET
+
 ## `app/api/assistant/transcribe/route.ts`
 
 - POST, dynamic, runtime
@@ -967,6 +971,10 @@
 ## `components/cockpit.tsx`
 
 - AppCanvas, ContentColumn, EmptyState, PageHero, PageShell, TabScroller, tabTriggerClass
+
+## `components/connector/action-reviews.tsx`
+
+- ActionReviews
 
 ## `components/connector/connect-approval.tsx`
 
@@ -2556,6 +2564,10 @@
 
 - continuesMessageGroup, conversationDay, conversationViewport, isNearConversationEnd, shouldSendConversationKey
 
+## `lib/chat/direct-channel.ts`
+
+- resolveDirectChannel
+
 ## `lib/chat/direct.ts`
 
 - directConversationKey
@@ -2607,6 +2619,10 @@
 ## `lib/chat/pins.ts`
 
 - AccessiblePin, getMessagePin, listAccessiblePins, listChannelPins
+
+## `lib/chat/post.ts`
+
+- MessageInput, notifyDirectDelivery, postAsUser
 
 ## `lib/chat/preview-fetch.ts`
 
@@ -2684,6 +2700,10 @@
 
 - ConnectorAccess, checkConnectorAccess
 
+## `lib/connector/action-tools.ts`
+
+- registerActionTools
+
 ## `lib/connector/actions.ts`
 
 - addAssistantConnectorHost, removeAssistantConnectorHost, revokeAssistantConnection
@@ -2700,9 +2720,21 @@
 
 - verifiedConsentRequest
 
+## `lib/connector/decision.ts`
+
+- decideRequest
+
 ## `lib/connector/discovery.ts`
 
 - authorizationServerMetadata, openIdConfiguration, protectedResourceMetadata
+
+## `lib/connector/operations.ts`
+
+- Operation, RequestError, channelPost, directFields, isOperation, operations, parseOperation, project, requestKey, tagRecipient
+
+## `lib/connector/permissions.ts`
+
+- Permission, connectorPermissions, permissionKeys, reviewPath
 
 ## `lib/connector/queries.ts`
 
@@ -2716,9 +2748,29 @@
 
 - ConnectorReader, connectorRead
 
+## `lib/connector/requests.ts`
+
+- actionStatus, requestStatus, submitRequest
+
 ## `lib/connector/results.ts`
 
 - CONNECTOR_MAX_PROJECTS, FindProjectsResult, ProjectPaymentsResult, ProjectStatusResult, buildFindProjectsResult, buildProjectPaymentsResult, buildProjectStatusResult, findProjectsOutput, projectPaymentsOutput, projectStatusOutput
+
+## `lib/connector/review-actions.ts`
+
+- submitConnectorDecision, submitConnectorPermissions
+
+## `lib/connector/review-proof.ts`
+
+- CardType, cardTypes, reviewCard, validCard
+
+## `lib/connector/review-widget.ts`
+
+- registerReviewResource, reviewUri
+
+## `lib/connector/reviews.ts`
+
+- OwnSettings, ownConnectorSettings
 
 ## `lib/connector/server.ts`
 
@@ -2731,6 +2783,18 @@
 ## `lib/connector/sign-in.ts`
 
 - assistantConnectionReturnPath
+
+## `lib/connector/targets.ts`
+
+- channelRoster, findTasks, findTeammates, listChannels, prepareAction, projectLinks, projectTeam
+
+## `lib/connector/upload-input.ts`
+
+- digest, generatedDirectFile, generatedFile, readUpload, suppliedDirectFile, suppliedFile
+
+## `lib/connector/uploads.ts`
+
+- attachUpload, cleanupUploads, copyProjectFile, discardUpload, projectSource, readStagedFile, sendDirectMessage, stageUpload
 
 ## `lib/cron/auth.ts`
 
@@ -2827,6 +2891,10 @@
 ## `lib/db/schema/chat.ts`
 
 - channelReads, chatChannelMembers, chatChannels, chatMessages, messageReactions, projectChatPins
+
+## `lib/db/schema/connector.ts`
+
+- connectorActions, connectorGrants
 
 ## `lib/db/schema/cron.ts`
 

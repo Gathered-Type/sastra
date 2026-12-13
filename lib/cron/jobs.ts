@@ -109,6 +109,7 @@ export const CRON_JOB_NAMES = [
   "wiki-search-index",
   "agreement-index",
   "recompute-blockers",
+  "connector-upload-cleanup",
   "donation-upload-cleanup",
   "wiki-media-cleanup",
   "security-monitor",
@@ -459,6 +460,18 @@ const recomputeBlockers: ScheduledJob = {
         overdueNotified,
       },
     };
+  },
+};
+
+const connectorUploadCleanup: ScheduledJob = {
+  name: "connector-upload-cleanup",
+  async nextDue({ now, lastRunAt, workspace }) {
+    return dailyDue(now, lastRunAt, workspace.timezone, "03:09");
+  },
+  async run({ now }) {
+    const { cleanupUploads } = await import("@/lib/connector/uploads");
+    const result = await cleanupUploads(now);
+    return { ok: !result.failed, note: result.removed + " expired assistant uploads removed", result };
   },
 };
 
@@ -833,6 +846,7 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   wikiSearchIndex,
   agreementIndex,
   recomputeBlockers,
+  connectorUploadCleanup,
   donationUploadCleanup,
   wikiMediaCleanup,
   securityMonitor,
