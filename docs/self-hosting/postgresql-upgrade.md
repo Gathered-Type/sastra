@@ -25,7 +25,7 @@ See the [self-hosting guides](./README.md) for installation and configuration.
 ## Upgrade a PostgreSQL 17 Compose installation
 
 The `v0.1.0` bundle used PostgreSQL 17. Upgrade the database before starting
-the 0.9.2 app or migration service. PostgreSQL 18 needs a fresh data volume and
+the 0.9.3 app or migration service. PostgreSQL 18 needs a fresh data volume and
 a logical restore. Keep your existing Compose project name and file storage.
 
 Run these commands from the installation directory. Use the same `-p` project
@@ -54,7 +54,7 @@ in their file bucket.
 
 ### Restore to PostgreSQL 18
 
-Replace `docker-compose.yml` with the [0.9.2 Compose bundle](https://github.com/Gathered-Type/sastra/releases/tag/v0.9.2).
+Replace `docker-compose.yml` with the [0.9.3 Compose bundle](https://github.com/Gathered-Type/sastra/releases/tag/v0.9.3).
 Keep any necessary local settings. The new bundle uses a separate
 `pgdata18` volume. Use an empty PostgreSQL 18 database. If you previously
 used that volume for a test, select a fresh volume before restoring.
@@ -71,7 +71,7 @@ docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U sastra -d sastra \
 
 Confirm PostgreSQL reports version 18 and that the extension and migration
 ledger are present. Check your workspace data before opening the app to
-writes. Set `SASTRA_TAG=0.9.2` and [apply the app upgrade](./compose.md#apply-the-upgrade).
+writes. Set `SASTRA_TAG=0.9.3` and [apply the app upgrade](./compose.md#apply-the-upgrade).
 The migration service reads the restored ledger and runs the remaining
 Sastra migrations.
 

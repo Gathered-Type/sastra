@@ -41,7 +41,7 @@ async function handleMentions(
   if (!channel) return [] as string[];
   const members = channel.projectId
     ? await listProjectMentionTargets(channel.projectId)
-    : channel && isMemberScopedChannel(channel.kind)
+    : isMemberScopedChannel(channel.kind)
       ? await db
           .select({ userId: chatChannelMembers.userId })
           .from(chatChannelMembers)

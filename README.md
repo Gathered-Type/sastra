@@ -41,6 +41,18 @@ Read [AGENTS.md](AGENTS.md) and the [setup guide](setup/README.md) first. Preser
 
 **Help other teams.** Did you make setup easier or fix a bug? Your agent can [prepare a pull request](CONTRIBUTING.md) for you to review. For example, you could share a fix for a task that loses its due date when reassigned while keeping the project names, manuscripts and team assignments private.
 
+## Connect your AI to a running workspace
+
+Ask ChatGPT or Grok how far along a translation is. A manager or admin can
+[connect an assistant](./content/help/ai-assistant-connector.md) on a plan
+that supports custom MCP connections. Each connection starts with access to
+project progress and payment details. Check your team’s sharing policy first.
+
+To let your assistant propose assignments, open **Settings → AI connector →
+Your assistants**. Choose **Edit permissions** for that connection and enable
+**Tasks**. Ask it to assign a glossary review, then check the project, teammate
+and date before approving. See the [walkthrough and prompts](https://gatheredtype.com/field-guide/#connect-planner).
+
 ## Self-host
 
 The quickest path is the Compose bundle: Postgres, the app, migrations, and a

@@ -91,12 +91,16 @@ it is off the endpoint and its OAuth sign-in routes answer `404`.
   role instead, which adds a second barrier. That role needs `SELECT` on the
   project, budget, agreement, sponsorship, rights, print, and task tables. It
   never needs the donation tables.
-- Connections start read-only. Each manager controls their own additional
-  permissions in **Settings → AI connector**. Optional lookups, request records
-  and approved actions use the normal application database. Channel messages
-  and email require individual approval inside Sastra. Automatic personal
-  task creation has a separate permission. Disconnecting removes the grant
-  and request details. Activity entries retain the action type and outcome.
+- Connections start with read access. Managers and admins can choose
+  [additional permissions](../../content/help/ai-assistant-connector.md)
+  for each of their assistants in **Settings → AI connector → Your assistants**.
+  Optional lookups, request records and approved actions use the normal
+  application database. Each message, email and file upload needs approval.
+  By default you review requests in Sastra. For supported assistants you can
+  enable in-chat review separately for channel posts, private messages and
+  uploads. Automatic personal task creation has its own permission.
+  Disconnecting removes the grant and request details. Activity entries retain
+  the action type and outcome.
 - A reverse proxy must pass `/api/mcp`, `/api/auth/*`, and the
   `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`,
   and `/.well-known/openid-configuration` paths to Sastra, and must not strip the
