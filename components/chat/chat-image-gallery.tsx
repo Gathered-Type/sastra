@@ -32,7 +32,7 @@ type Selection = { images: ChatImage[]; index: number; trigger: HTMLElement };
 
 export function ChatImageGallery({ attachments, localImages }: { attachments: Attachment[]; localImages?: File[] }) {
   const images = chatMessageImages(attachments);
-  const previews = localImages ?? images;
+  const previews = localImages?.map((file) => ({ file, name: file.name })) ?? images;
   const [selection, setSelection] = useState<Selection | null>(null);
   const grouped = previews.length > 1;
   const visibleImages = previews.slice(0, 4);
@@ -90,21 +90,21 @@ function ImagePreview({
   remaining,
   onOpen,
 }: {
-  image: ChatImage | File;
+  image: ChatImage | { file: File; name: string };
   grouped: boolean;
   featured: boolean;
   remaining: number;
   onOpen: (trigger: HTMLElement) => void;
 }) {
-  const local = "fileId" in image ? null : image;
+  const local = "file" in image ? image.file : null;
   const localPreview = useCallback((img: HTMLImageElement | null) => {
-    if (!img || !local) return;
+    if (!img || !(local instanceof File)) return;
     const url = URL.createObjectURL(local);
-    img.src = url;
+    if (/^blob:/.test(url)) img.src = url;
     return () => URL.revokeObjectURL(url);
   }, [local]);
   const [failedSource, setFailedSource] = useState<string | File | null>(null);
-  const source = "fileId" in image ? image.src : image;
+  const source = "fileId" in image ? image.src : image.file;
   const [ratio, setRatio] = useState<number | null>(() =>
     "fileId" in image ? knownRatios.get(image.fileId) ?? null : null);
   const frameRatio = ratio ?? DEFAULT_RATIO;
@@ -142,7 +142,7 @@ function ImagePreview({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           ref={local ? localPreview : measure}
-          src={typeof source === "string" ? source : undefined}
+          src={"fileId" in image ? image.src : undefined}
           alt={image.name}
           loading={local ? "eager" : "lazy"}
           decoding="async"

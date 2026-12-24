@@ -8,6 +8,8 @@
  *   pnpm eval:models --jobs chat                      # projects, chat, assistant
  *   pnpm eval:models --out /tmp/models.json --max-usd 3
  *
+ * --out creates a new, owner-only .json file. Existing files are never replaced.
+ *
  * Jobs, each with the prompt, schema, and checks production uses:
  *   projects   project update summaries (`project_update_review`)
  *   chat       what chat still asks of someone (`chat_follow_through`)
@@ -21,7 +23,8 @@
  * Requests use the privacy settings of the live app: no data collection, and
  * zero data retention unless OPENROUTER_ZDR=false.
  */
-import { writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { open } from "node:fs/promises";
 
 import { buildAssistantSystemPrompt } from "../lib/assistant/prompt";
 import {
@@ -79,6 +82,11 @@ const jobs = new Set(arg("--jobs")?.split(",") ?? ["projects", "chat", "assistan
 const trials = Math.max(1, Math.min(10, Number(arg("--trials") ?? 2)));
 const maxUsd = Number(arg("--max-usd") ?? 3);
 const outFile = arg("--out");
+if (process.argv.includes("--out") && !outFile?.endsWith(".json")) {
+  throw new Error("--out requires a new .json file.");
+}
+// Fail before spending money. Exclusive creation below also handles races and symlinks.
+if (outFile && existsSync(outFile)) throw new Error(`Output already exists: ${outFile}`);
 
 let spentUsd = 0;
 
@@ -597,14 +605,16 @@ async function main() {
   console.log(`\nTotal spent $${spentUsd.toFixed(4)} (judging $${(spentUsd - runUsd).toFixed(4)}).`);
 
   if (outFile) {
-    writeFileSync(
-      outFile,
-      JSON.stringify({
+    const report = await open(outFile, "wx", 0o600);
+    try {
+      await report.writeFile(JSON.stringify({
         ranAt: new Date().toISOString(), models, trials, judges: JUDGES, spentUsd,
         promptVersions: { projects: PROJECT_UPDATE_REVIEW_PROMPT_VERSION, chat: CHAT_FOLLOW_THROUGH_PROMPT_VERSION },
         summary, calls, chatRuns, judged: [...judged.values()], verdicts,
-      }, null, 1)
-    );
+      }, null, 1));
+    } finally {
+      await report.close();
+    }
     console.log(`Full answers and checklists: ${outFile}`);
   }
 }
