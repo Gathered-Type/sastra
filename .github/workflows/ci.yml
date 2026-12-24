@@ -6,20 +6,43 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    # Guides and documents are covered by the checks on main after merge.
     paths-ignore: ["docs/**", "*.md"]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    permissions:
+      contents: read
+      actions: read
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      container: ${{ steps.plan.outputs.container }}
+      postgres: ${{ steps.plan.outputs.postgres }}
+      browser: ${{ steps.plan.outputs.browser }}
+      reused: ${{ steps.plan.outputs.reused }}
+      tree: ${{ steps.plan.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts -p test_ci_plan.py
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+        run: python3 -B scripts/ci_plan.py
+
   container:
-    # Independent of verify. Hosted runners can build while checks run.
-    # Drafts are validated when marked ready for review. In a private
-    # working copy the merged result reruns only `verify`: the pull
-    # request already ran this job on the same change.
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'push' || !github.event.repository.private)
+    needs: plan
+    if: needs.plan.outputs.container == 'true'
     timeout-minutes: 45
     runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     services:
@@ -75,10 +98,8 @@ jobs:
             -e SASTRA_CLOUD_MANAGEMENT_SECRET=smoke-management-secret
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/internal/management/status)" = 401
   postgres18:
-    # Drafts are validated when marked ready for review. In a private
-    # working copy the merged result reruns only `verify`: the pull
-    # request already ran this job on the same change.
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'push' || !github.event.repository.private)
+    needs: plan
+    if: needs.plan.outputs.postgres == 'true'
     timeout-minutes: 25
     runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     services:
@@ -108,8 +129,7 @@ jobs:
           DATABASE_URL: postgres://sastra:smoke-only@localhost:5432/sastra_smoke
           SASTRA_DISPOSABLE_DATABASE: "true"
   verify:
-    # Drafts are validated when marked ready for review.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: plan
     timeout-minutes: 35
     runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     steps:
@@ -125,6 +145,7 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
 
       - run: pnpm install --frozen-lockfile
+        if: needs.plan.outputs.reused != 'true'
 
       # Non-blocking for now: the audit result still reaches the in-app
       # Security page below, but known advisories must not stop typecheck,
@@ -160,25 +181,40 @@ jobs:
             --data "{\"status\":\"$audit_status\",\"checkedAt\":\"$checked_at\"}"
 
       - name: Typecheck (tsrs)
+        if: needs.plan.outputs.reused != 'true'
         run: pnpm typecheck
 
       - name: Lint
+        if: needs.plan.outputs.reused != 'true'
         run: pnpm lint:ci
 
       - name: Test
+        if: needs.plan.outputs.reused != 'true'
         run: pnpm test
 
       - name: Test private snapshot guards
-        if: ${{ hashFiles('scripts/private/test_public_snapshot.py') != '' }}
+        if: ${{ needs.plan.outputs.reused != 'true' && hashFiles('scripts/private/test_public_snapshot.py') != '' }}
         run: python3 -B -m unittest discover -s scripts/private
 
-      # The container job compiles this commit and checks the production image.
-      # Keep a single full compilation instead of building again in verify.
+      # Main reuses only a successful PR run for this exact base and tested tree.
+      - name: Record the verified tree
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PLANNED_TREE: ${{ needs.plan.outputs.tree }}
+        run: |
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PLANNED_TREE"
+          echo "$PLANNED_TREE" > "$RUNNER_TEMP/verified-tree"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: verified-${{ github.event.pull_request.base.sha }}-${{ needs.plan.outputs.tree }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified-tree
+          if-no-files-found: error
+          retention-days: 7
+
   browser:
-    # Real-browser regressions against a production build. Drafts are
-    # validated when marked ready for review. See docs/browser-verification.md.
-    # In a private working copy the merged result does not rerun this job.
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'push' || !github.event.repository.private)
+    needs: plan
+    if: needs.plan.outputs.browser == 'true'
     timeout-minutes: 45
     runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.CI_RUNNER) || 'ubuntu-latest' }}
     services:
@@ -218,6 +254,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Browser regressions (Chromium and WebKit)
+        if: needs.plan.outputs.reused != 'true'
         run: pnpm test:browser
 
       # Keep all browser regressions on PRs. Run timings on demand or on
@@ -226,7 +263,7 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         env:
-          SASTRA_BROWSER_REUSE_BUILD: "true"
+          SASTRA_BROWSER_REUSE_BUILD: ${{ needs.plan.outputs.reused != 'true' && 'true' || 'false' }}
           SASTRA_BROWSER_REPORT_DIR: ${{ runner.temp }}/browser-performance
         run: pnpm test:browser:performance
 
