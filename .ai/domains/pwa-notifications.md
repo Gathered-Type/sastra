@@ -15,6 +15,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `app/offline/page.tsx`
 - `components/notifications/notification-bell.tsx`
 - `components/notifications/notification-navigation.test.tsx`
+- `components/notifications/notification-row.tsx`
 - `components/notifications/notifications-list.tsx`
 - `components/presence/presence-menu.tsx`
 - `components/presence/presence-provider.tsx`

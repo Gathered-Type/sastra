@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveStatus } from "./save-status";
+
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -34,6 +36,7 @@ export function DocumentLearningManager({ enabled: initialEnabled, canPause, can
 }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [cases, setCases] = useState(initialCases);
+  const [saved, setSaved] = useState(false);
   const [workspacePending, setWorkspacePending] = useState(false);
   const [pendingCases, setPendingCases] = useState<Set<string>>(new Set());
 
@@ -42,8 +45,8 @@ export function DocumentLearningManager({ enabled: initialEnabled, canPause, can
     const previous = enabled;
     setEnabled(value);
     setWorkspacePending(true);
-    try { await setDocumentLearningEnabled(value); }
-    catch { setEnabled(previous); toast.error("Could not change document learning."); }
+    try { await setDocumentLearningEnabled(value); setSaved(true); }
+    catch { setSaved(false); setEnabled(previous); toast.error("Could not change document learning."); }
     finally { setWorkspacePending(false); }
   }
 
@@ -53,8 +56,9 @@ export function DocumentLearningManager({ enabled: initialEnabled, canPause, can
     if (previous === undefined) return;
     setCases((rows) => rows.map((row) => row.id === id ? { ...row, enabled: value } : row));
     setPendingCases((ids) => new Set(ids).add(id));
-    try { await setDocumentCaseEnabled(id, value); }
+    try { await setDocumentCaseEnabled(id, value); setSaved(true); }
     catch {
+      setSaved(false);
       setCases((rows) => rows.map((row) => row.id === id ? { ...row, enabled: previous } : row));
       toast.error("Could not update this example.");
     } finally { setPendingCases((ids) => { const next = new Set(ids); next.delete(id); return next; }); }
@@ -81,6 +85,7 @@ export function DocumentLearningManager({ enabled: initialEnabled, canPause, can
     <header className="space-y-1">
       <h2 className="font-heading text-xl font-medium">Document learning</h2>
       <p className="text-sm text-muted-foreground">Reviewed documents can guide the next extraction of the same kind. Every result still needs your review.</p>
+      {(canPause || cases.length > 0) && <SaveStatus pending={workspacePending || pendingCases.size > 0} saved={saved} />}
     </header>
     <section className="rounded-xl border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">

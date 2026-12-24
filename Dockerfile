@@ -58,6 +58,7 @@ COPY --chown=node:node --from=build /app/drizzle ./drizzle
 # Help documentation is read at request time by the assistant's search_help_docs
 # tool (the build is not `output: standalone`), so ship the markdown into the image.
 COPY --chown=node:node --from=build /app/content ./content
+COPY --chown=node:node --from=build /app/scripts/serve.sh ./scripts/serve.sh
 COPY --chown=node:node --from=build /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --chown=node:node --from=build /app/scripts/database-preflight.mjs ./scripts/database-preflight.mjs
 COPY --chown=node:node --from=build /app/scripts/bootstrap-workspace.mjs ./scripts/bootstrap-workspace.mjs
@@ -68,6 +69,6 @@ USER node
 # Apply migrations and fill only missing baseline workspace data, then start.
 # Set MIGRATE_ON_START=false when a release step (pre-deploy command, release
 # Machine) runs `node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs`
-# instead, so cold starts stay fast and only one process migrates. Call next
-# directly so pnpm/corepack isn't needed at runtime.
-CMD ["sh", "-c", "node scripts/database-preflight.mjs && if [ \"${MIGRATE_ON_START:-true}\" != \"false\" ]; then node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs; fi && exec node_modules/.bin/next start"]
+# instead, so cold starts stay fast and only one process migrates. serve.sh calls
+# next directly so pnpm/corepack isn't needed at runtime.
+CMD ["sh", "-c", "node scripts/database-preflight.mjs && if [ \"${MIGRATE_ON_START:-true}\" != \"false\" ]; then node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs; fi && exec sh scripts/serve.sh"]

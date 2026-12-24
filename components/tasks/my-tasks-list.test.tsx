@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/tasks/actions", () => ({ deleteTask: vi.fn(), updateTaskStatus: vi.fn(), setTaskAssignmentDeferred: vi.fn() }));
-vi.mock("@/components/tasks/task-detail-dialog", () => ({ TaskDetailDialog: () => null }));
+vi.mock("@/components/tasks/task-detail", () => ({ TaskDetailDialog: () => null }));
 
 import type { MyTaskRow } from "@/lib/tasks/queries";
 import { MyTasksList } from "./my-tasks-list";

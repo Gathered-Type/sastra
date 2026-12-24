@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useTransition } from "react";
-import { toast } from "sonner";
+import { useMemo } from "react";
 import { Gauge } from "lucide-react";
 
 import { setUserRoleCapacity } from "@/lib/capacity/actions";
@@ -12,8 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { usePropState } from "@/hooks/use-prop-state";
+import { TeamNumberInput } from "./team-number-input";
 
 type RoleCol = { id: string; label: string; color: string | null };
 type Person = { id: string; name: string };
@@ -39,43 +37,10 @@ export function RoleCapacityMatrix({
   groups: Group[];
   capacities: Cap[];
 }) {
-  const [, startTransition] = useTransition();
-  const seed = useMemo(() => {
-    const next: Record<string, string> = {};
-    for (const capacity of capacities) {
-      next[
-        cellKey(
-          capacity.userId,
-          capacity.projectRoleId,
-          capacity.capacityGroupKey
-        )
-      ] = String(capacity.projectsAtOnce);
-    }
-    return next;
-  }, [capacities]);
-  const [savedValues, setSavedValues] = usePropState(seed);
-  const [values, setValues] = usePropState(seed);
-
-  function persist(userId: string, roleId: string, groupKey: string, raw: string) {
-    const n = raw.trim() === "" ? 0 : Math.max(0, Math.min(50, Math.floor(Number(raw) || 0)));
-    const key = cellKey(userId, roleId, groupKey);
-    const previous = savedValues[key] ?? "";
-    startTransition(async () => {
-      const res = await setUserRoleCapacity({
-        userId,
-        projectRoleId: roleId,
-        capacityGroupKey: groupKey,
-        projectsAtOnce: n,
-      });
-      if (!res.ok) {
-        setValues((current) => ({ ...current, [key]: previous }));
-        toast.error(res.error.message);
-        return;
-      }
-      setSavedValues((current) => ({ ...current, [key]: String(n) }));
-      setValues((current) => ({ ...current, [key]: n === 0 ? "" : String(n) }));
-    });
-  }
+  const limits = useMemo(() => new Map(capacities.map(capacity => [
+    cellKey(capacity.userId, capacity.projectRoleId, capacity.capacityGroupKey),
+    capacity.projectsAtOnce,
+  ])), [capacities]);
 
   if (people.length === 0 || roles.length === 0 || groups.length === 0) {
     return (
@@ -99,12 +64,9 @@ export function RoleCapacityMatrix({
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Gauge className="size-4" />Role capacity by work path</CardTitle>
         <CardDescription className="max-w-4xl">
-          How many projects each person can carry at once in each role, <b>per work
-          path</b>. Someone might do 2 book translations at once but only 1 for
-          articles &amp; podcasts — or work a path not at all (leave those cells
-          blank). Together this is the team&apos;s per-path staffing; it drives each
-          path&apos;s bottleneck on the Schedule and makes due-date estimates
-          account for who&apos;s available on that path.
+          Enter how many projects each person can handle at once in each role.
+          Leave a cell blank if they don’t work in that role. Changes save when you
+          leave the cell. Schedule uses these limits to estimate due dates.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -140,25 +102,16 @@ export function RoleCapacityMatrix({
                       </td>
                       {roles.map((r) => {
                         const key = cellKey(p.id, r.id, group.key);
-                        const v = values[key] ?? "";
                         return (
                           <td key={r.id} className="border-t px-2 py-1.5 text-center">
-                            <input
-                              type="number"
-                              min={0}
+                            <TeamNumberInput
+                              label={`${p.name} — ${r.label} on ${group.name}, projects at once`}
+                              value={limits.get(key) ?? 0}
                               max={50}
-                              inputMode="numeric"
-                              aria-label={`${p.name} — ${r.label} on ${group.name}, projects at once`}
-                              value={v}
-                              onChange={(e) => setValues((s) => ({ ...s, [key]: e.target.value }))}
-                              onBlur={(e) => {
-                                const normalized = e.target.value.trim();
-                                if ((normalized || "0") !== (savedValues[key] ?? "0")) persist(p.id, r.id, group.key, e.target.value);
-                              }}
-                              className={cn(
-                                "h-8 w-12 rounded-md border bg-transparent text-center text-sm tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40",
-                                v && v !== "0" ? "border-input" : "border-dashed border-muted-foreground/30 text-muted-foreground"
-                              )}
+                              clearToZero
+                              onSave={projectsAtOnce => setUserRoleCapacity({
+                                userId: p.id, projectRoleId: r.id, capacityGroupKey: group.key, projectsAtOnce,
+                              })}
                             />
                           </td>
                         );

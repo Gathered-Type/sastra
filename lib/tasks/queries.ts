@@ -14,7 +14,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder, type PgSelect } from "drizzle-orm/pg-core";
 
 import { db } from "@/lib/db";
 import {
@@ -34,6 +34,7 @@ import {
   budgetApprovalAssignments,
   budgetApprovalRequests,
   emailTaskSuggestions,
+  taskEmailSources,
   printPayments,
   royaltyPayments,
   licenseFeePayments,
@@ -158,6 +159,7 @@ export type TaskRow = {
   approvalProjectSlug: string | null;
   approvalQuotationId?: string | null;
   approvalPrintRunId?: string | null;
+  hasEmailSource?: boolean;
   sourceEmailSuggestionId: string | null;
   sourceEmailThreadId: string | null;
   sourceEmailUrl: string | null;
@@ -166,6 +168,25 @@ export type TaskRow = {
   sourceEmailSender: string | null;
   sourceEmailMode: "explicit_auto" | "implicit_review" | null;
 };
+
+// Payment task links are nullable and not unique. Select one whole row per
+// task so multiple links cannot multiply tasks or mix invoice and group IDs.
+const qb = new QueryBuilder();
+const royalty = qb.selectDistinctOn([royaltyPayments.taskId], {
+  taskId: royaltyPayments.taskId, id: royaltyPayments.id,
+}).from(royaltyPayments).where(isNotNull(royaltyPayments.taskId))
+  .orderBy(royaltyPayments.taskId, royaltyPayments.createdAt, royaltyPayments.id).as("royalty");
+const license = qb.selectDistinctOn([licenseFeePayments.taskId], {
+  taskId: licenseFeePayments.taskId, id: licenseFeePayments.id,
+}).from(licenseFeePayments).where(isNotNull(licenseFeePayments.taskId))
+  .orderBy(licenseFeePayments.taskId, licenseFeePayments.createdAt, licenseFeePayments.id).as("license");
+const invoice = qb.selectDistinctOn([mouPayments.invoiceTaskId], {
+  taskId: mouPayments.invoiceTaskId, id: mouPayments.id, groupId: mouPayments.sharedMouGroupId,
+}).from(mouPayments).where(isNotNull(mouPayments.invoiceTaskId))
+  .orderBy(mouPayments.invoiceTaskId, mouPayments.createdAt, mouPayments.id).as("invoice");
+
+const approvalProject = alias(projects, "approval_project");
+const assigner = alias(user, "assigner");
 
 const baseSelect = {
   lectioManaged: tasks.lectioManaged,
@@ -186,20 +207,20 @@ const baseSelect = {
   assignedTo: tasks.assignedTo,
   assigneeName: user.name,
   assignedBy: tasks.assignedBy,
-  assignedByName: sql<string | null>`(select assigner.name from "user" assigner where assigner.id = ${tasks.assignedBy})`,
+  assignedByName: assigner.name,
   assignedAt: tasks.assignedAt,
   assignmentSource: tasks.assignmentSource,
   assignmentDeferredAt: tasks.assignmentDeferredAt,
   printRunId: tasks.printRunId,
   printPaymentId: tasks.printPaymentId,
-  printPaymentStatus: sql<string | null>`(select ${printPayments.status} from ${printPayments} where ${printPayments.id} = ${tasks.printPaymentId})`,
-  printWireRequestedAt: sql<Date | null>`(select ${printPayments.wireRequestedAt} from ${printPayments} where ${printPayments.id} = ${tasks.printPaymentId})`,
-  printPaymentDueDate: sql<string | null>`(select ${printPayments.dueDate} from ${printPayments} where ${printPayments.id} = ${tasks.printPaymentId})`,
-  printPaymentNeededByDate: sql<string | null>`(select ${printPayments.neededByDate} from ${printPayments} where ${printPayments.id} = ${tasks.printPaymentId})`,
-  royaltyPaymentId: sql<string | null>`(select ${royaltyPayments.id} from ${royaltyPayments} where ${royaltyPayments.taskId} = ${tasks.id} limit 1)`,
-  licenseFeePaymentId: sql<string | null>`(select ${licenseFeePayments.id} from ${licenseFeePayments} where ${licenseFeePayments.taskId} = ${tasks.id} limit 1)`,
-  mouInvoicePaymentId: sql<string | null>`(select ${mouPayments.id} from ${mouPayments} where ${mouPayments.invoiceTaskId} = ${tasks.id} limit 1)`,
-  mouInvoiceSharedGroupId: sql<string | null>`(select ${mouPayments.sharedMouGroupId} from ${mouPayments} where ${mouPayments.invoiceTaskId} = ${tasks.id} limit 1)`,
+  printPaymentStatus: printPayments.status,
+  printWireRequestedAt: sql<Date | null>`${printPayments.wireRequestedAt}`,
+  printPaymentDueDate: printPayments.dueDate,
+  printPaymentNeededByDate: printPayments.neededByDate,
+  royaltyPaymentId: royalty.id,
+  licenseFeePaymentId: license.id,
+  mouInvoicePaymentId: invoice.id,
+  mouInvoiceSharedGroupId: invoice.groupId,
   printRunTitle: printRuns.title,
   printRunKind: printRuns.kind,
   printNumber: printRuns.printNumber,
@@ -226,100 +247,47 @@ const baseSelect = {
     limit 1
   )`,
   sourceRecurringTaskId: tasks.sourceRecurringTaskId,
-  approvalAssignmentId: sql<string | null>`(
-    select ${budgetApprovalAssignments.id}
-    from ${budgetApprovalAssignments}
-    where ${budgetApprovalAssignments.taskId} = ${tasks.id}
-    limit 1
-  )`,
-  approvalRequestId: sql<string | null>`(
-    select ${budgetApprovalAssignments.requestId}
-    from ${budgetApprovalAssignments}
-    where ${budgetApprovalAssignments.taskId} = ${tasks.id}
-    limit 1
-  )`,
-  approvalDecision: sql<TaskRow["approvalDecision"]>`(
-    select ${budgetApprovalAssignments.decision}
-    from ${budgetApprovalAssignments}
-    where ${budgetApprovalAssignments.taskId} = ${tasks.id}
-    limit 1
-  )`,
-  approvalRequestStatus: sql<TaskRow["approvalRequestStatus"]>`(
-    select ${budgetApprovalRequests.status}
-    from ${budgetApprovalAssignments}
-    inner join ${budgetApprovalRequests}
-      on ${budgetApprovalRequests.id} = ${budgetApprovalAssignments.requestId}
-    where ${budgetApprovalAssignments.taskId} = ${tasks.id}
-    limit 1
-  )`,
-  approvalQuotationId: sql<string | null>`(select ${budgetApprovalRequests.partnerQuotationId} from ${budgetApprovalAssignments} inner join ${budgetApprovalRequests} on ${budgetApprovalRequests.id} = ${budgetApprovalAssignments.requestId} where ${budgetApprovalAssignments.taskId} = ${tasks.id} limit 1)`,
-  approvalPrintRunId: sql<string | null>`(select ${budgetApprovalRequests.printRunId} from ${budgetApprovalAssignments} inner join ${budgetApprovalRequests} on ${budgetApprovalRequests.id} = ${budgetApprovalAssignments.requestId} where ${budgetApprovalAssignments.taskId} = ${tasks.id} limit 1)`,
-  approvalProjectSlug: sql<string | null>`(
-    select ${projects.slug}
-    from ${budgetApprovalAssignments}
-    inner join ${budgetApprovalRequests}
-      on ${budgetApprovalRequests.id} = ${budgetApprovalAssignments.requestId}
-    inner join ${projects}
-      on ${projects.id} = ${budgetApprovalRequests.projectId}
-    where ${budgetApprovalAssignments.taskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailSuggestionId: sql<string | null>`(
-    select ${emailTaskSuggestions.id}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailThreadId: sql<string | null>`(
-    select ${emailTaskSuggestions.threadId}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailUrl: sql<string | null>`(
-    select ${emailTaskSuggestions.primaryUrl}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailUrlLabel: sql<string | null>`(
-    select ${emailTaskSuggestions.primaryUrlLabel}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailSubject: sql<string | null>`(
-    select ${emailTaskSuggestions.sourceSubject}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailSender: sql<string | null>`(
-    select ${emailTaskSuggestions.sourceSender}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
-  sourceEmailMode: sql<TaskRow["sourceEmailMode"]>`(
-    select ${emailTaskSuggestions.mode}
-    from ${emailTaskSuggestions}
-    where ${emailTaskSuggestions.createdTaskId} = ${tasks.id}
-    limit 1
-  )`,
+  approvalAssignmentId: budgetApprovalAssignments.id,
+  approvalRequestId: budgetApprovalAssignments.requestId,
+  approvalDecision: budgetApprovalAssignments.decision,
+  approvalRequestStatus: budgetApprovalRequests.status,
+  approvalQuotationId: budgetApprovalRequests.partnerQuotationId,
+  approvalPrintRunId: budgetApprovalRequests.printRunId,
+  approvalProjectSlug: approvalProject.slug,
+  hasEmailSource: sql<boolean>`exists (select 1 from ${taskEmailSources} where ${taskEmailSources.taskId} = ${tasks.id})`,
+  sourceEmailSuggestionId: emailTaskSuggestions.id,
+  sourceEmailThreadId: emailTaskSuggestions.threadId,
+  sourceEmailUrl: emailTaskSuggestions.primaryUrl,
+  sourceEmailUrlLabel: emailTaskSuggestions.primaryUrlLabel,
+  sourceEmailSubject: emailTaskSuggestions.sourceSubject,
+  sourceEmailSender: emailTaskSuggestions.sourceSender,
+  sourceEmailMode: emailTaskSuggestions.mode,
 };
+
+function joinTaskDetails<T extends PgSelect>(query: T) {
+  return query
+    .leftJoin(user, eq(user.id, tasks.assignedTo))
+    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
+    .leftJoin(phases, eq(phases.id, tasks.phaseId))
+    .leftJoin(units, eq(units.id, tasks.unitId))
+    .leftJoin(assigner, eq(assigner.id, tasks.assignedBy))
+    .leftJoin(printPayments, eq(printPayments.id, tasks.printPaymentId))
+    // Both of these task links have unique indexes.
+    .leftJoin(emailTaskSuggestions, eq(emailTaskSuggestions.createdTaskId, tasks.id))
+    .leftJoin(budgetApprovalAssignments, eq(budgetApprovalAssignments.taskId, tasks.id))
+    .leftJoin(budgetApprovalRequests, eq(budgetApprovalRequests.id, budgetApprovalAssignments.requestId))
+    .leftJoin(approvalProject, eq(approvalProject.id, budgetApprovalRequests.projectId))
+    .leftJoin(royalty, eq(royalty.taskId, tasks.id))
+    .leftJoin(license, eq(license.taskId, tasks.id))
+    .leftJoin(invoice, eq(invoice.taskId, tasks.id));
+}
 
 /** All tasks for a project, joined with assignee/phase/unit names. */
 export async function getProjectTasks(
   projectId: string,
   printRunId?: string
 ): Promise<TaskRow[]> {
-  return db
-    .select(baseSelect)
-    .from(tasks)
-    .leftJoin(user, eq(user.id, tasks.assignedTo))
-    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-    .leftJoin(phases, eq(phases.id, tasks.phaseId))
-    .leftJoin(units, eq(units.id, tasks.unitId))
+  return joinTaskDetails(db.select(baseSelect).from(tasks).$dynamic())
     .where(
       printRunId
         ? and(eq(tasks.projectId, projectId), eq(tasks.printRunId, printRunId))
@@ -349,13 +317,7 @@ export async function getProjectPipeline(
       .from(phases)
       .where(eq(phases.projectId, projectId))
       .orderBy(asc(phases.orderIndex)),
-    db
-      .select(baseSelect)
-      .from(tasks)
-      .leftJoin(user, eq(user.id, tasks.assignedTo))
-      .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-      .leftJoin(phases, eq(phases.id, tasks.phaseId))
-      .leftJoin(units, eq(units.id, tasks.unitId))
+    joinTaskDetails(db.select(baseSelect).from(tasks).$dynamic())
       .where(
         and(eq(tasks.projectId, projectId), isNotNull(tasks.unitId))
       ),
@@ -382,20 +344,33 @@ export async function getTaskQueueStates() {
   }).from(taskQueues).leftJoin(user, eq(user.id, taskQueues.updatedBy));
 }
 
+function assignedTaskRows() {
+  return joinTaskDetails(db.select({
+    ...baseSelect,
+    projectSlug: projects.slug,
+    projectTitle: projects.title,
+  }).from(tasks).$dynamic())
+    .leftJoin(projects, eq(projects.id, tasks.projectId));
+}
+
+function myWorkBase() {
+  return db.select({
+    ...baseSelect,
+    projectSlug: projects.slug,
+    projectTitle: projects.title,
+    completedAt: tasks.completedAt,
+    trackedSeconds: sql<number>`coalesce((
+      select sum(${timeEntries.durationSeconds})
+      from ${timeEntries}
+      where ${timeEntries.taskId} = ${tasks.id}
+    ), 0)::int`,
+  }).from(tasks).$dynamic()
+    .leftJoin(projects, eq(projects.id, tasks.projectId));
+}
+
 /** A user's open tasks (not done) across all projects + standalone, rank-ordered. */
 export async function getMyTasks(userId: string): Promise<MyTaskRow[]> {
-  return db
-    .select({
-      ...baseSelect,
-      projectSlug: projects.slug,
-      projectTitle: projects.title,
-    })
-    .from(tasks)
-    .leftJoin(user, eq(user.id, tasks.assignedTo))
-    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-    .leftJoin(phases, eq(phases.id, tasks.phaseId))
-    .leftJoin(units, eq(units.id, tasks.unitId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
+  return assignedTaskRows()
     .where(and(eq(tasks.assignedTo, userId), sql`${tasks.status} <> 'done'`))
     .orderBy(asc(tasks.rank), asc(tasks.dueDate), asc(tasks.id));
 }
@@ -411,24 +386,7 @@ export async function getMyWorkTasks(
   userId: string,
   recentDoneSince = myWorkRecentDoneSince()
 ): Promise<MyWorkTaskRow[]> {
-  return db
-    .select({
-      ...baseSelect,
-      projectSlug: projects.slug,
-      projectTitle: projects.title,
-      completedAt: tasks.completedAt,
-      trackedSeconds: sql<number>`coalesce((
-        select sum(${timeEntries.durationSeconds})
-        from ${timeEntries}
-        where ${timeEntries.taskId} = ${tasks.id}
-      ), 0)::int`,
-    })
-    .from(tasks)
-    .leftJoin(user, eq(user.id, tasks.assignedTo))
-    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-    .leftJoin(phases, eq(phases.id, tasks.phaseId))
-    .leftJoin(units, eq(units.id, tasks.unitId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
+  return joinTaskDetails(myWorkBase())
     .where(
       and(
         eq(tasks.assignedTo, userId),
@@ -460,23 +418,16 @@ export async function searchTasksOutsideMyWork({
   if (terms.length === 0) return [];
   const patterns = terms.map((term) => `%${escapeLikePattern(term)}%`);
   const titleMatch = and(...patterns.map((pattern) => ilike(tasks.title, pattern)));
-  return db
-    .select({
-      ...baseSelect,
-      projectSlug: projects.slug,
-      projectTitle: projects.title,
-      completedAt: tasks.completedAt,
-      trackedSeconds: sql<number>`coalesce((
-        select sum(${timeEntries.durationSeconds})
-        from ${timeEntries}
-        where ${timeEntries.taskId} = ${tasks.id}
-      ), 0)::int`,
-    })
-    .from(tasks)
-    .leftJoin(user, eq(user.id, tasks.assignedTo))
-    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-    .leftJoin(phases, eq(phases.id, tasks.phaseId))
-    .leftJoin(units, eq(units.id, tasks.unitId))
+  const order = [
+    // Own tasks first: splitOtherTaskResults relies on this for "Assigned to me".
+    sql`case when ${tasks.assignedTo} = ${userId} then 0 else 1 end`,
+    sql`case when ${tasks.status} <> 'done' then 0 else 1 end`,
+    sql`case when ${titleMatch} then 0 else 1 end`,
+    desc(sql`coalesce(${tasks.completedAt}, ${tasks.updatedAt})`),
+    asc(tasks.id)
+  ];
+  // Filter and rank first so only the limited page needs full task details.
+  const matches = db.select({ id: tasks.id }).from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(
       and(
@@ -505,31 +456,16 @@ export async function searchTasksOutsideMyWork({
         )
       )
     )
-    .orderBy(
-      // Own tasks first: splitOtherTaskResults relies on this for "Assigned to me".
-      sql`case when ${tasks.assignedTo} = ${userId} then 0 else 1 end`,
-      sql`case when ${tasks.status} <> 'done' then 0 else 1 end`,
-      sql`case when ${titleMatch} then 0 else 1 end`,
-      desc(sql`coalesce(${tasks.completedAt}, ${tasks.updatedAt})`),
-      asc(tasks.id)
-    )
-    .limit(limit);
+    .orderBy(...order)
+    .limit(limit)
+    .as("matches");
+  return joinTaskDetails(myWorkBase().innerJoin(matches, eq(matches.id, tasks.id)))
+    .orderBy(...order);
 }
 
 /** All open (not-done) assigned tasks across the team, for the workload view. */
 export async function getOpenAssignedTasks(): Promise<MyTaskRow[]> {
-  return db
-    .select({
-      ...baseSelect,
-      projectSlug: projects.slug,
-      projectTitle: projects.title,
-    })
-    .from(tasks)
-    .leftJoin(user, eq(user.id, tasks.assignedTo))
-    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-    .leftJoin(phases, eq(phases.id, tasks.phaseId))
-    .leftJoin(units, eq(units.id, tasks.unitId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
+  return assignedTaskRows()
     .where(and(sql`${tasks.assignedTo} is not null`, sql`${tasks.status} <> 'done'`))
     .orderBy(asc(tasks.rank), asc(tasks.dueDate), asc(tasks.id));
 }
@@ -564,13 +500,7 @@ export async function getTaskComments(taskId: string): Promise<TaskComment[]> {
 
 /** Standalone (project-less) tasks created by / assigned to a user. */
 export async function getStandaloneTasks(userId: string): Promise<TaskRow[]> {
-  return db
-    .select(baseSelect)
-    .from(tasks)
-    .leftJoin(user, eq(user.id, tasks.assignedTo))
-    .leftJoin(printRuns, eq(printRuns.id, tasks.printRunId))
-    .leftJoin(phases, eq(phases.id, tasks.phaseId))
-    .leftJoin(units, eq(units.id, tasks.unitId))
+  return joinTaskDetails(db.select(baseSelect).from(tasks).$dynamic())
     .where(and(isNull(tasks.projectId), eq(tasks.assignedTo, userId)))
     .orderBy(asc(tasks.rank), asc(tasks.dueDate), asc(tasks.id));
 }
@@ -719,10 +649,10 @@ export async function getTeamLoad(): Promise<TeamLoadPerson[]> {
 export type OpenTaskBlocker = { blockedByTitle: string; blockedByStatus: string };
 
 /**
- * Team-wide map of open (not-done) tasks that are blocked by an unfinished
- * dependency → the blocking task's title/status. First unfinished blocker wins.
+ * My Work scopes the blocked tasks to one assignee. The blocking dependency
+ * can belong to anyone. Workload needs the whole team.
  */
-export async function getOpenTaskBlockers(): Promise<Map<string, OpenTaskBlocker>> {
+export async function getOpenTaskBlockers(assigneeId?: string): Promise<Map<string, OpenTaskBlocker>> {
   const dep = alias(tasks, "dep");
   const rows = await db
     .select({
@@ -733,7 +663,11 @@ export async function getOpenTaskBlockers(): Promise<Map<string, OpenTaskBlocker
     .from(taskDependencies)
     .innerJoin(tasks, eq(tasks.id, taskDependencies.taskId))
     .innerJoin(dep, eq(dep.id, taskDependencies.dependsOnTaskId))
-    .where(and(sql`${tasks.status} <> 'done'`, sql`${dep.status} <> 'done'`));
+    .where(and(
+      sql`${tasks.status} <> 'done'`,
+      sql`${dep.status} <> 'done'`,
+      assigneeId === undefined ? undefined : eq(tasks.assignedTo, assigneeId)
+    ));
 
   const map = new Map<string, OpenTaskBlocker>();
   for (const r of rows) {

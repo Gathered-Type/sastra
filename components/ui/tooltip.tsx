@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 const TooltipDelay = React.createContext<number | undefined>(undefined)
 
 function TooltipProvider({
-  delay = 0,
+  delay = 350,
   children,
 }: {
   delay?: number
@@ -49,9 +49,7 @@ function TooltipContent({
       side={side}
       sideOffset={sideOffset}
       className={cn(
-        "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 overflow-visible rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-10 **:data-[slot=kbd]:rounded-sm",
-        "transition-[opacity,scale,translate] duration-150 ease-settle data-instant:duration-0 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95",
-        "motion-safe:data-starting-style:data-[side=bottom]:-translate-y-2 motion-safe:data-starting-style:data-[side=left]:translate-x-2 motion-safe:data-starting-style:data-[side=right]:-translate-x-2 motion-safe:data-starting-style:data-[side=top]:translate-y-2",
+        "inline-flex w-fit max-w-xs popup-motion items-center gap-1.5 overflow-visible rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-10 **:data-[slot=kbd]:rounded-sm",
         className
       )}
       {...props}

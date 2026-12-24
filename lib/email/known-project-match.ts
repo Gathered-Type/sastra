@@ -2,6 +2,7 @@ import "server-only";
 
 import { choice } from "@typesafe-ai/sdk";
 
+import { isCourtesyReply } from "./automatic-review";
 import { aiStructured } from "@/lib/ai/openrouter";
 import { jevJudge } from "@/lib/ai/typesafe";
 import { latestReplyText } from "@/lib/email/follow-up-policy";
@@ -89,6 +90,7 @@ export async function matchKnownProject(input: {
   const deterministic = deterministicKnownProjectMatch(input.candidates, content);
   if (deterministic) return deterministic;
   if (input.candidates.length < 2 || !content.trim()) return null;
+  if (!input.includeQuotedHistory && isCourtesyReply(input.subject, body)) return null;
 
   // Most operational mail names no project at all, and the tie-breaker's own
   // answer is then null. A confident "nothing indicated" skips that call.

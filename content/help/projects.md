@@ -2,9 +2,9 @@
 title: "Projects & stages"
 category: "Work"
 roles: [member, manager, admin]
-keywords: [replies owed, proposal sent update, proposal update, project people, default project team, default people, add people, chat access, optional work roles, book details, English pages, English page count, source page count, book size, trim size, language expansion factor, proposal budget, estimated budget, proposed book, project funding, available funds, promised funding, grant funding, donations received, net funding, copy project, duplicate project, new volume, project manager, assigned projects, project management access, delegate projects, sponsorship funds, funds used, available sponsorship funds, publishing, current work, project details, stages and team, create project, shared draft, Lectio, Sastra only, Sastra and Lectio, guided setup, project actions, project, project name, rename project, edit project name, phase, proposal stage, proposed project, project status, planning, active, on hold, book, ebook, ebook only, ebook for now, print, print plan, book format, format plan not set, article, podcast, video series, videos, create project, new project, guided setup, guided project, step by step, one page form, overview, portfolio, filter, sort, print funding, print covered, print funding not assigned, funding assigned, no funding, seeking funding, partially funded, funded, no printing planned yet, due date, start date, schedule, estimated duration, planned finish, timeline, gantt, drive, file note, attachment note, delete project, completed project, reopen project, undo completion, mark incomplete, project archive, archived project, reprint, status update, recent correspondence, project email, linked email, AI recommendation, daily review, mention, note, shared mou, shared agreement, project type, change project type, set project type, work path, wrong path, latest status update, AI summary]
+keywords: [search project, search in project, find file, find document, find task, find message, attachments, all project files, command K, Ctrl K, create budget, update budget, create another proposal, get printer quote, project guide, all guides, already recorded, help me do it, next step, replies owed, proposal sent update, proposal update, project people, default project team, default people, add people, chat access, optional work roles, book details, English pages, English page count, source page count, book size, trim size, language expansion factor, proposal budget, estimated budget, proposed book, project funding, available funds, promised funding, grant funding, donations received, net funding, copy project, duplicate project, new volume, project manager, assigned projects, project management access, delegate projects, sponsorship funds, funds used, available sponsorship funds, publishing, current work, project details, stages and team, create project, shared draft, Lectio, Sastra only, Sastra and Lectio, guided setup, project actions, project, project name, rename project, edit project name, phase, proposal stage, proposed project, project status, planning, active, on hold, book, ebook, ebook only, ebook for now, print, print plan, book format, format plan not set, article, podcast, video series, videos, create project, new project, guided setup, guided project, step by step, one page form, overview, portfolio, filter, sort, print funding, print covered, print funding not assigned, funding assigned, no funding, seeking funding, partially funded, funded, no printing planned yet, due date, start date, schedule, estimated duration, planned finish, timeline, gantt, drive, file note, attachment note, delete project, completed project, reopen project, undo completion, mark incomplete, project archive, archived project, reprint, status update, recent correspondence, project email, linked email, AI recommendation, daily review, mention, note, shared mou, shared agreement, project type, change project type, set project type, work path, wrong path, latest status update, AI summary]
 order: 20
-summary: "Manage project people and optional work roles, save a default project team, assign project managers, edit project details, reopen completed projects, and link a Google Drive folder."
+summary: "Search a project for tasks, files and messages, start a budget, proposal or printer request from Overview, follow Project guide, manage the team, reopen projects and link a Google Drive folder."
 ---
 
 A **project** is one publishing initiative — a book, a collection of articles,
@@ -23,14 +23,61 @@ portfolio, but they do not count toward active delivery capacity, schedule
 roadmaps, overdue-project totals, or missing-deadline warnings. Move a proposal
 to **Planning** or **Active** in **Project settings** when the work is approved.
 
+## Follow a project guide
+
+Choose **Project guide** beside the project title. Pick a goal to see one step
+at a time. The guide puts the current section first when it has a matching goal.
+Options depend on your role and the project. You can check your tasks, plan work,
+follow an episode or video, review agreements, prepare a quotation, plan printing
+and delivery, or review email. Closed projects open a guide to the saved record.
+
+The guide checks saved work when you open it. **Already recorded** means there’s
+a matching entry. You can still go back to check it. **Back** and **Next step**
+only move through the instructions. Use the link in the step to open the work,
+save your changes there, then reopen **Project guide** to check your progress.
+Choose **All guides** to switch goals.
+
+Use **Guide me** for an explanation or **Help me do it** where available to ask
+the assistant for help with the current step. Review the question before sending.
+
+## Search a project
+
+Choose **Search project** beside the project title, or press **⌘K** on a Mac or
+**Ctrl+K** on Windows. Before you type, the list shows what’s left to do, your
+own tasks first, and the newest files.
+
+Type any words you remember, in any order. Search looks in:
+
+- tasks, including descriptions, comments, assignees and finished work
+- files attached to tasks, agreements, printing, notes and chat, plus Google
+  Drive links
+- the text inside agreement files that Sastra has read
+- budget lines, invoices and printer quotes
+- chat messages, notes, status updates and linked email
+- the project’s own pages, so “timeline” or “settings” takes you there
+
+Choose **Tasks**, **Files** or **Messages** to search one kind. **Files** with
+nothing typed lists every file in the project, except email attachments. Type to
+find those too.
+
+Search only shows what you can already open. Chat results need access to that
+chat. Email and invoices appear only if your role can see them. Other files are
+found by name, note and where they’re attached, not by the text inside them.
+
+An older chat message opens with the messages around it. If nothing matches,
+choose **Search tasks in all projects** to look further. On a phone, go back to
+the project from its chat to search.
+
 ## People and project chat access
 
 Open **Project → People**, or select **People** in the project chat header.
-Project managers and workspace managers/admins can choose a teammate and select
+Project managers and workspace managers/admins can search by name under
+**Add a teammate**, choose a person and select
 **Add to project**. Review the chat-history access and confirm. The person can
 use all of that project's chat channels and shared chat files immediately after
 saving. Refresh an already-open chat to update its mention picker.
 
+Search the people already on this project by name or work role.
 Each person appears once. They can join for discussion without a work role.
 Use **Assign a work role** to add jobs such as translator or editor. A work role
 does not grant management authority. Removing a work role keeps the person in
@@ -104,6 +151,25 @@ Use Budget to refine prices, set the partner quotation, download it, or request
 approval. Nothing is emailed automatically. When the work is approved, change the
 same project's status to **Planning** or **Active** in project settings. Its budget
 and estimate inputs stay attached. Add a task plan when the work is ready to start.
+
+## Start from Project funding
+
+Open **Overview** and find **Project funding**. On open projects, managers
+and admins can start with the main budget, even during a reprint.
+
+- **Create budget** walks you through costs and an optional funding partner.
+  If you already have costs, choose **Update budget** to change one and see
+  the new total before saving.
+- **Create proposal** starts a request for a partner. When more funding is
+  needed, **Create another proposal** offers costs still available to share.
+  If a quotation already reserves the costs, open it to check the share first.
+  An unanswered request is not a commitment.
+- **Get printer quote** helps you ask for a price. If a request, print run or
+  quote already exists, check it first. Books marked **No printing planned yet**
+  skip the printer suggestion.
+
+Each walkthrough opens without saving or sending anything. Use **Back** to
+check an earlier answer.
 
 ## Project funding at a glance
 
@@ -242,9 +308,12 @@ imports land on the Books path rather than with articles, podcasts, and videos.
 
 ## Finding and sorting projects
 
-Use the controls above the project cards to search by project or reprint, filter
-by status, project type, print funding, or operational need, and sort the
-portfolio. **Print funding: needs first** groups book projects by their funding
+Search by project title, reprint, or priority above the project cards.
+Use the **×** in the search field to clear the text and keep your filters.
+Filter by status, project type, print funding, or what needs attention.
+When space is limited, open **Filters** and use the project count button to apply your choices.
+
+**Print funding: needs first** groups book projects by their funding
 readiness, while the **Needs funding review** filter shows only books that are
 not yet funded or marked as not requiring print. The due-date sorts can
 put either the earliest or latest deadline first; projects without a due date
@@ -347,10 +416,15 @@ proofs, quote review, and other print-specific email details remain on the
 **Print** tab.
 
 The daily AI review checks the latest status update when someone posts or edits
-it. The review compares the update with current tasks, blockers, budget, rights,
-and deadlines. The **AI summary** includes up to three suggested follow-ups,
-such as creating a missing task, clarifying an owner, or resolving a blocker.
-People decide which suggestions to act on and when to change the project status.
+it. The review uses recent replies and current tasks, blockers, budget, rights,
+and deadlines. If AI is configured, linking or correcting a donation in the
+project budget also refreshes the latest **AI summary** in the background.
+The summary can distinguish funding already received from money still expected
+and suggest reviewing a receipt that needs a match.
+
+The **AI summary** includes up to three suggested follow-ups, such as creating a
+missing task, clarifying an owner, or resolving a blocker. People decide which
+suggestions to act on and when to change the project status.
 
 Managers can **Mark reviewed** after considering an actionable recommendation.
 That removes it from the Home and portfolio Overview review queues while
@@ -410,7 +484,7 @@ Managers and administrators use **Create project** on Projects. The creation pag
 
 Members can read projects and their People lists. Ask a project manager or workspace admin to add you to a project before using its chats.
 
-Project headers keep status and deadline visible. On small screens, open **Project details** for secondary information. **Project settings** stays explicit; **Project actions** contains completion and document updates.
+Project headers keep status and deadline visible. On small screens, open **Project details** for secondary information. **Project settings** stays explicit; **Project actions** contains completion and document updates. On phones and narrow windows, these buttons are shortened to **Guide**, **Actions** and **Settings**, below **Search project**.
 
 Pipeline task cells show readable status labels. Use Tab to focus a task and Enter to open the shared task editor. Empty episode and video projects offer managers an add action; searches with no matches offer Clear filters.
 

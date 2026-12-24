@@ -15,8 +15,8 @@ export default async function ChatIndexPage({
   const { user } = await requireUser();
   const { view } = await searchParams;
 
-  // Back and All chats must still reach the conversation list on phones.
-  if (view !== "list") {
+  // Generic links, Back and older ?view=list bookmarks always show the list.
+  if (view === "resume") {
     const channelId = await getLastVisitedChannelId(user.id);
     if (channelId) redirect(`/chat/${channelId}`);
   }

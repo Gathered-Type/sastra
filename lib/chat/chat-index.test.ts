@@ -19,7 +19,9 @@ vi.mock("@/components/chat/chat-workspace-shell", () => ({
 
 import ChatIndexPage from "@/app/(app)/chat/page";
 import { ChatIndexPanel } from "@/components/chat/chat-workspace-shell";
-import { CHAT_LIST_HREF } from "./navigation";
+import { CHAT_RESUME_HREF } from "./navigation";
+
+const resume = new URL(CHAT_RESUME_HREF, "https://example.test").searchParams.get("view")!;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -28,9 +30,9 @@ beforeEach(() => {
 });
 
 describe("opening Chat", () => {
-  it("resumes the signed-in teammate's last accessible conversation", async () => {
+  it("resumes the last accessible conversation from the desktop menu", async () => {
     await expect(
-      ChatIndexPage({ searchParams: Promise.resolve({}) })
+      ChatIndexPage({ searchParams: Promise.resolve({ view: resume }) })
     ).rejects.toThrow("Redirect: /chat/last-channel");
 
     expect(mocks.getLastVisitedChannelId).toHaveBeenCalledWith("current-teammate");
@@ -40,14 +42,13 @@ describe("opening Chat", () => {
   it("shows the conversation list when there is no accessible history", async () => {
     mocks.getLastVisitedChannelId.mockResolvedValue(null);
 
-    const result = await ChatIndexPage({ searchParams: Promise.resolve({}) });
+    const result = await ChatIndexPage({ searchParams: Promise.resolve({ view: resume }) });
 
     expect(result.type).toBe(ChatIndexPanel);
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
-  it("lets Back and All chats open the list without reopening the conversation", async () => {
-    const view = new URL(CHAT_LIST_HREF, "https://example.test").searchParams.get("view")!;
+  it.each([undefined, "list"])("opens the list without entering a conversation for view=%s", async (view) => {
     const result = await ChatIndexPage({ searchParams: Promise.resolve({ view }) });
 
     expect(result.type).toBe(ChatIndexPanel);
@@ -59,7 +60,7 @@ describe("opening Chat", () => {
     mocks.requireUser.mockRejectedValueOnce(new Error("Sign in"));
 
     await expect(
-      ChatIndexPage({ searchParams: Promise.resolve({}) })
+      ChatIndexPage({ searchParams: Promise.resolve({ view: resume }) })
     ).rejects.toThrow("Sign in");
     expect(mocks.getLastVisitedChannelId).not.toHaveBeenCalled();
   });

@@ -14,15 +14,15 @@ type QuoteSpecs = Pick<typeof printQuotes.$inferSelect,
   "quantityCps" | "textPages" | "trimWidthMm" | "trimHeightMm" | "textSpec" | "coverSpec" | "binding">;
 type TrimSettings = Pick<RunSpecs, "trimWidthIn" | "trimHeightIn">;
 
-export async function getMainShippingPrintSource(projectId: string) {
+export async function getMainShippingPrintSource(projectId: string, executor: Pick<typeof db, "select"> = db) {
   const mainRuns = and(
     eq(printRuns.projectId, projectId),
     inArray(printRuns.kind, ["first_print", BUDGET_ESTIMATE_KIND]),
     ne(printRuns.status, "cancelled"),
   );
   const [runs, quotes] = await Promise.all([
-    db.select().from(printRuns).where(mainRuns).orderBy(asc(printRuns.createdAt)),
-    db.select({
+    executor.select().from(printRuns).where(mainRuns).orderBy(asc(printRuns.createdAt)),
+    executor.select({
       id: printQuotes.id,
       runId: printQuotes.runId,
       kind: printQuotes.kind,

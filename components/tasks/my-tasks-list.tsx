@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { usePropState } from "@/hooks/use-prop-state";
 import { useTaskAssignmentPlanning } from "@/hooks/use-task-assignment-planning";
 import { TaskAssignmentPlanning } from "./task-assignment-planning";
-import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
+import { TaskDetailDialog } from "@/components/tasks/task-detail";
 import { TaskAttachmentShortcut } from "@/components/tasks/task-attachment-shortcut";
 import { printPaymentFollowUp, selectPersonalWork } from "@/lib/tasks/attention";
 import { isSourceControlledTask, taskSourceLink } from "@/lib/tasks/task-source";
@@ -227,9 +227,9 @@ export function MyTasksList({
               {group.id === "home-due-today" || group.id === "home-next-up" || group.id === "home-from-teammates" ? (
                 <Link
                   href={group.id === "home-next-up" ? "/tasks?view=focus#next-up" : group.id === "home-from-teammates" ? "/tasks?view=focus#from-teammates" : "/tasks?view=focus#due-today"}
-                  className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:underline"
+                  className="group inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground hover:underline"
                 >
-                  {group.id === "home-next-up" ? "View all Next up" : group.id === "home-from-teammates" ? `View all ${fromTeammates.length} tasks` : "Open My Work"} <ArrowRight className="size-3.5" />
+                  {group.id === "home-next-up" ? "View all Next up" : group.id === "home-from-teammates" ? `View all ${fromTeammates.length} tasks` : "Open My Work"} <ArrowRight className="size-3.5 transition-transform duration-150 ease-settle motion-safe:group-hover:translate-x-0.5" />
                 </Link>
               ) : null}
             </div>
@@ -252,9 +252,9 @@ export function MyTasksList({
                       layout
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.32, delay: 0.18, ease: EASE } }}
+                      exit={{ opacity: 0, scale: 0.99, transition: { duration: 0.18, delay: 0.1, ease: EASE } }}
                       transition={{ duration: 0.28, ease: EASE, layout: ROW_SPRING }}
-                      className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:flex sm:items-center sm:gap-3"
+                      className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-3 py-2.5 transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/40 focus-within:bg-muted/40 sm:flex sm:items-center sm:gap-3"
                     >
                       {controlled ? (
                         <span className="row-span-2 flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary sm:row-auto">
@@ -278,7 +278,7 @@ export function MyTasksList({
                               if (onOpen) onOpen(t);
                               else setDetailTaskId(t.id);
                             }}
-                            className="line-clamp-2 max-w-full cursor-pointer text-left text-sm font-medium hover:underline sm:block sm:truncate"
+                            className="line-clamp-2 max-w-full cursor-pointer rounded-sm text-left text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:block sm:truncate"
                           >
                             {t.isMilestone ? (
                               <Flag className="mr-1 inline size-3.5 text-warning" />
@@ -345,7 +345,7 @@ export function MyTasksList({
                         <TaskPinButton task={t} />
                         <span
                           className={cn(
-                            "text-xs",
+                            "text-xs tabular-nums sm:min-w-24 sm:text-right",
                             due.tone === "overdue" && "font-medium text-destructive",
                               due.tone === "soon" && "text-warning-text",
                             due.tone === "normal" && "text-muted-foreground",
@@ -387,13 +387,13 @@ export function MyTasksList({
       ))}
       {homePreview ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <Link href="/tasks" className="inline-flex min-h-10 items-center gap-1 hover:underline">
+          <Link href="/tasks" className="group inline-flex min-h-10 items-center gap-1 transition-colors hover:text-foreground hover:underline">
             {remaining > 0
               ? `${remaining} more needing attention · View all work`
               : later.length > 0
                 ? `${later.length} planned for later · View all work`
                 : "View all work"}
-            <ArrowRight className="size-3.5" />
+            <ArrowRight className="size-3.5 transition-transform duration-150 ease-settle motion-safe:group-hover:translate-x-0.5" />
           </Link>
           {waiting.length > 0 ? (
             <Link href="/tasks?view=focus#waiting" className="inline-flex min-h-10 items-center hover:underline">

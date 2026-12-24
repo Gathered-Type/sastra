@@ -1,6 +1,8 @@
 "use client";
 
 import type * as React from "react";
+import { useLinkStatus } from "next/link";
+import { LoaderCircle } from "lucide-react";
 import { NavigationLink } from "@/components/navigation-link";
 import { usePathname } from "next/navigation";
 import {
@@ -11,18 +13,22 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { appNavigation, navigationItemActive, type NavigationItem } from "@/lib/navigation";
+import { CHAT_LIST_HREF, CHAT_RESUME_HREF } from "@/lib/chat/navigation";
+import { useChatReadReceipts } from "@/lib/chat/read-client";
 import { navigationIcons } from "@/components/navigation-icons";
 import { useWorkspaceModules } from "@/components/settings/workspace-modules-provider";
 import { useNavigationBadges } from "@/components/navigation-badges-provider";
 import { navigationBadgeFor, navigationBadgeText } from "@/lib/navigation/badges";
 
 export function AppNav({
+  currentUserId,
   onNavigate,
   canManage = false,
   isAdmin = false,
   collapsed = false,
   layoutScope = "primary",
 }: {
+  currentUserId: string;
   onNavigate?: () => void;
   canManage?: boolean;
   isAdmin?: boolean;
@@ -32,6 +38,10 @@ export function AppNav({
 }) {
   const mobile = layoutScope === "mobile";
   const { enabledModules } = useWorkspaceModules();
+  const { channels: savedReads } = useChatReadReceipts(currentUserId);
+  const lastVisit = [...savedReads.values()].reduce((latest, read) => Math.max(latest, Date.parse(read.lastVisitedAt)), 0);
+  // A new receipt needs a fresh resume lookup even if Next cached an older redirect.
+  const chatHref = mobile ? CHAT_LIST_HREF : lastVisit ? `${CHAT_RESUME_HREF}&visit=${lastVisit}` : CHAT_RESUME_HREF;
 
   return (
     <TooltipProvider delay={250}>
@@ -41,7 +51,7 @@ export function AppNav({
             <NavLabel collapsed={collapsed} mobile={mobile}>{group.label}</NavLabel>
             {group.items.map(item => (
               <NavItem key={item.href} item={item} onNavigate={onNavigate}
-                collapsed={collapsed} mobile={mobile} />
+                collapsed={collapsed} mobile={mobile} chatHref={chatHref} />
             ))}
           </div>
         ))}
@@ -83,30 +93,33 @@ function NavLabel({
 function NavItem({
   item,
   onNavigate,
+  chatHref,
   collapsed,
   mobile,
 }: {
   item: NavigationItem;
+  chatHref: string;
   onNavigate?: () => void;
   collapsed?: boolean;
   mobile?: boolean;
 }) {
   const pathname = usePathname();
   const active = navigationItemActive(pathname, item);
-  const Icon = navigationIcons[item.icon];
   const counts = useNavigationBadges();
   const badge = navigationBadgeFor(item.href, counts);
   const accessibleLabel = badge ? `${item.label}: ${badge.description}` : item.label;
 
+  // Only the two-pane layout can resume without hiding the other chats.
+  const href = item.href === CHAT_LIST_HREF ? chatHref : badge?.href ?? item.href;
+
   const navLink = (
     <NavigationLink
-      href={badge?.href ?? item.href}
-      eager={["/dashboard", "/tasks", "/projects", "/chat", "/standups"].includes(item.href)}
+      href={href}
       onNavigate={onNavigate}
       aria-current={active ? "page" : undefined}
       aria-label={accessibleLabel}
       className={cn(
-        "group relative flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium outline-none transition-[color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 active:scale-[0.96]",
+        "group relative flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium outline-none transition-[background-color,color,box-shadow,scale] duration-(--motion-press) ease-settle focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 motion-safe:active:not-focus-visible:scale-[0.98]",
         collapsed
           ? "size-12 justify-center rounded-2xl px-0 py-0"
           : mobile
@@ -114,7 +127,7 @@ function NavItem({
             : "justify-center xl:justify-start",
         active
           ? "text-sidebar-primary-foreground"
-          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground has-[[data-pending]]:bg-info/10 has-[[data-pending]]:text-sidebar-foreground"
       )}
     >
       {active ? (
@@ -141,15 +154,7 @@ function NavItem({
               : "justify-center xl:flex-1 xl:justify-start"
         )}
       >
-        <Icon
-          className={cn(
-            "size-4 shrink-0 transition-colors",
-            (collapsed || mobile) && "size-5",
-            active
-              ? "text-current"
-              : "text-sidebar-foreground/45 group-hover:text-current"
-          )}
-        />
+        <NavIcon name={item.icon} large={collapsed || mobile} active={active} />
         <span
           className={cn(
             "truncate",
@@ -194,5 +199,22 @@ function NavItem({
         {accessibleLabel}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+function NavIcon({ name, large, active }: { name: string; large?: boolean; active: boolean }) {
+  const { pending } = useLinkStatus();
+  const Icon = pending ? LoaderCircle : navigationIcons[name];
+  return (
+    <Icon
+      aria-hidden
+      data-pending={pending || undefined}
+      className={cn(
+        "shrink-0",
+        large ? "size-5" : "size-4",
+        pending && "motion-safe:animate-spin low-power:animate-none",
+        active || pending ? "text-current" : "text-sidebar-foreground/65 transition-colors group-hover:text-current group-focus-visible:text-current"
+      )}
+    />
   );
 }

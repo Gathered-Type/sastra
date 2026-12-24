@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { recomputeProjectBlockers } from "@/lib/blockers/engine";
-import { requireRole, requireUser } from "@/lib/auth/guards";
+import { requireRole, requireUser } from "@/lib/auth/operation-actor";
 import { can } from "@/lib/auth/policy";
 import { isEpisodicKind } from "@/lib/projects/kinds";
 import { requestEpisodeMilestoneMouInvoices } from "@/lib/budget/actions";

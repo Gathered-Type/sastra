@@ -27,7 +27,8 @@ highlighted for you so tagged messages are easy to spot.
 ## Where mentions work
 
 - **Chat** — project and team channels.
-- **Task comments** — in the task details dialog.
+- **Task comments** — open the task and type **@** under **Comments**. On a
+  phone, tap a name in the list, then tap **Post comment** when ready.
 - **Project status updates** and their **replies**.
 - **Budget notes** and **Rights & MOUs notes** on a project.
 

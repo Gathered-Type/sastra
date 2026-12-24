@@ -1,17 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireRole, requireUser } from "@/lib/auth/guards";
-import { requireProjectCapability, requireProjectRecord, requireTaskEdit } from "@/lib/auth/project-access";
-import { db, type Db } from "@/lib/db";
+import { requireRole, requireUser } from "@/lib/auth/operation-actor";
+import { requireProjectCapability, requireProjectRecord, requireTaskEdit } from "@/lib/auth/operation-project";
+import { db } from "@/lib/db";
 import {
-  budgetApprovalAssignments,
-  mouPayments,
-  royaltyPayments,
-  licenseFeePayments,
   phases,
   printRuns,
   taskDependencies,
@@ -20,100 +16,16 @@ import {
   user as users,
 } from "@/lib/db/schema";
 import { assertTaskAccess, taskEditPredicate } from "./access";
-import { isUndatedTeammateRequest, taskAssignmentFields } from "./assignment";
+import { isUndatedTeammateRequest } from "./assignment";
 import { assertCompleteTaskQueue, assertQueueRevision } from "./queue";
 import { lockTaskQueues, nextTaskRank, touchTaskQueue } from "./queue-service";
-import { advanceChapterAfterDone, type TaskHandoff } from "@/lib/projects/pipeline";
-import { clearOverdueNotifications } from "@/lib/notifications";
 import { logActivity } from "@/lib/activity/log";
-import { formatDate } from "@/lib/format";
+import { insertTaskRow, revalidateForTask } from "./create";
+import { clearTaskDueDateNotifications } from "./due-date-notifications";
 import {
-  assertPodcastTaskDependenciesComplete,
-  notifyReadyEpisodeStages,
-} from "@/lib/episodes/workflow-service";
-import {
-  insertTaskRow,
-  notifyAssignment,
-  revalidateForTask,
-} from "./create";
-import {
-  isAutoStartEnabled,
-  startTimerFor,
-  stopTimerFor,
-} from "./time-service";
-import {
-  clearTaskDueDateNotifications,
-  reconcileTaskDueDateChange,
-} from "./due-date-notifications";
-
-const STATUS_LABEL: Record<string, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  review: "Review",
-  done: "Done",
-};
-
-/** A concurrent move/reassignment must not carry permission into another project. */
-async function lockEditableTask(
-  tx: Pick<Db, "select">,
-  taskId: string,
-  expected: { projectId: string | null; assignedTo: string | null; createdBy: string | null }
-) {
-  const [current] = await tx.select({ projectId: tasks.projectId, assignedTo: tasks.assignedTo, createdBy: tasks.createdBy })
-    .from(tasks).where(eq(tasks.id, taskId)).for("update");
-  if (!current || current.projectId !== expected.projectId || current.assignedTo !== expected.assignedTo || current.createdBy !== expected.createdBy) {
-    throw new Error("This task changed. Refresh and try again.");
-  }
-}
-
-async function assertOrdinaryTask(taskId: string, allowInvoiceDate = false) {
-  if (!allowInvoiceDate) {
-    const [payment] = await db.select({ id: mouPayments.id }).from(mouPayments)
-      .where(and(eq(mouPayments.invoiceTaskId, taskId), isNotNull(mouPayments.sharedMouGroupId))).limit(1);
-    if (payment) throw new Error("Invoice tasks are managed from the payment schedule. Sending the invoice completes the task.");
-  }
-  const [approval] = await db
-    .select({ id: budgetApprovalAssignments.id })
-    .from(budgetApprovalAssignments)
-    .where(eq(budgetApprovalAssignments.taskId, taskId))
-    .limit(1);
-  if (approval) {
-    throw new Error(
-      "Budget approval tasks can only be resolved with Approve or Request changes."
-    );
-  }
-}
-
-async function assertSourceControlledStatusAction(taskId: string) {
-  const [task] = await db.select({ printPaymentId: tasks.printPaymentId, lectioManaged: tasks.lectioManaged })
-    .from(tasks).where(eq(tasks.id, taskId)).limit(1);
-  if (task?.lectioManaged) throw new Error("Translation status and removal are managed in Lectio. Open the connected project to change them.");
-  if (task?.printPaymentId) {
-    throw new Error("Printer payment tasks follow the payment on the Print tab.");
-  }
-  const [royalty, license] = await Promise.all([
-    db.select({ id: royaltyPayments.id }).from(royaltyPayments)
-      .where(eq(royaltyPayments.taskId, taskId)).limit(1),
-    db.select({ id: licenseFeePayments.id }).from(licenseFeePayments)
-      .where(eq(licenseFeePayments.taskId, taskId)).limit(1),
-  ]);
-  if (royalty[0] || license[0]) {
-    throw new Error("Payment tasks are completed by marking the linked payment paid.");
-  }
-  const [invoice] = await db.select({ id: mouPayments.id }).from(mouPayments)
-    .where(eq(mouPayments.invoiceTaskId, taskId)).limit(1);
-  if (invoice) throw new Error("Invoice tasks are completed by sending the linked invoice.");
-}
-
-async function linkedOutgoingPayment(taskId: string) {
-  const [royalty, license] = await Promise.all([
-    db.select({ id: royaltyPayments.id }).from(royaltyPayments)
-      .where(eq(royaltyPayments.taskId, taskId)).limit(1),
-    db.select({ id: licenseFeePayments.id }).from(licenseFeePayments)
-      .where(eq(licenseFeePayments.taskId, taskId)).limit(1),
-  ]);
-  return { royaltyId: royalty[0]?.id, licenseId: license[0]?.id };
-}
+  assertOrdinaryTask, assertSourceControlledStatusAction, lockEditableTask,
+  changeTaskStatus, changeTaskAssignee, changeTaskFields, type TaskChanges,
+} from "./changes";
 
 const createSchema = z.object({
   projectId: z.string().uuid().nullable().optional(),
@@ -161,6 +73,9 @@ export async function createTask(
   formData: FormData
 ): Promise<TaskFormState> {
   const { user } = await requireUser();
+  const source = formData.get("sourceMessageId");
+  if (source) await requireRole("manager");
+  const sourceMessageId = source ? z.uuid().parse(source) : undefined;
   let driveFiles: unknown = [];
   try {
     driveFiles = JSON.parse(String(formData.get("driveFiles") ?? "[]"));
@@ -225,6 +140,7 @@ export async function createTask(
     },
     {
       actorId: user.id,
+      sourceMessageId,
       activitySummary: `Created task "${d.title}"`,
       assignmentSource: "direct",
       revalidate: false,
@@ -292,119 +208,12 @@ export async function setTaskDependencies(
 }
 
 export async function updateTaskStatus(taskId: string, status: string) {
-  const { user, task: authorizedTask } = await requireTaskEdit(taskId);
-  await assertOrdinaryTask(taskId);
-  await assertSourceControlledStatusAction(taskId);
-  const s = z
-    .enum(["todo", "in_progress", "review", "done"])
-    .parse(status);
-  if (s !== "todo") {
-    const [task] = await db
-      .select({ podcastStage: tasks.podcastStage })
-      .from(tasks)
-      .where(eq(tasks.id, taskId))
-      .limit(1);
-    if (task?.podcastStage) {
-      await assertPodcastTaskDependenciesComplete(taskId);
-    }
-  }
-  const row = await db.transaction(async (tx) => {
-    await lockEditableTask(tx, taskId, authorizedTask);
-    const [updated] = await tx
-    .update(tasks)
-    .set({
-      status: s,
-      ...(s === "done" ? { isNextUp: false } : {}),
-      completedAt: s === "done" ? new Date() : null,
-      updatedAt: new Date(),
-    })
-    .where(taskEditPredicate(taskId, user))
-    .returning({
-      projectId: tasks.projectId,
-      title: tasks.title,
-      assignedTo: tasks.assignedTo,
-    });
-    return updated;
-  });
-  if (!row) throw new Error("Task not found or access denied.");
-  let notificationsChanged = false;
-  let handoff: TaskHandoff | null = null;
-  if (row) {
-    await logActivity({
-      actorId: user.id,
-      projectId: row.projectId,
-      entityType: "task",
-      entityId: taskId,
-      action: "status",
-      summary: `Moved "${row.title}" to ${STATUS_LABEL[s] ?? s}`,
-    });
-    // Auto timer: only when the person doing the work moves their own task.
-    if (row.assignedTo === user.id) {
-      if (s === "in_progress") {
-        if (await isAutoStartEnabled(user.id)) {
-          await startTimerFor(user.id, taskId, "auto");
-        }
-      } else {
-        // Left "in progress" — stop this user's running timer if it's on this task.
-        await stopTimerFor(user.id, taskId);
-      }
-    }
-    if (s === "done") {
-      // Completing a chapter's stage advances it to the next coordinator, and
-      // any "task overdue" notification for it is now stale — clear it.
-      handoff = await advanceChapterAfterDone(taskId, user.id);
-      notificationsChanged = (await clearOverdueNotifications(taskId)) > 0;
-      await notifyReadyEpisodeStages(taskId, user.id);
-    }
-  }
-  await revalidateForTask(row?.projectId ?? null);
-  return { notificationsChanged, handoff };
+  return changeTaskStatus(await requireTaskEdit(taskId), taskId, status);
 }
 
 export async function assignTask(taskId: string, userId: string | null) {
-  const { user, projectId } = await requireProjectRecord("task", taskId, "tasks.manage");
-  const [source] = await db.select({ managed: tasks.lectioManaged }).from(tasks).where(eq(tasks.id, taskId));
-  if (source?.managed) throw new Error("Assign translation work in Lectio so its workflow permissions stay in sync.");
-  await assertOrdinaryTask(taskId);
-  const payment = await linkedOutgoingPayment(taskId);
-  if (payment.royaltyId || payment.licenseId) await requireRole("manager");
-  const [before] = await db
-    .select({ assignedTo: tasks.assignedTo })
-    .from(tasks)
-    .where(eq(tasks.id, taskId))
-    .limit(1);
-  const row = await db.transaction(async (tx) => {
-    await lockTaskQueues(tx, [before?.assignedTo ?? null, userId]);
-    const [current] = await tx.select({ assignedTo: tasks.assignedTo, projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, taskId)).for("update");
-    if (!current || current.assignedTo !== before?.assignedTo || current.projectId !== projectId) throw new Error("This assignment changed. Refresh and try again.");
-    if (userId) {
-      const [assignee] = await tx.select({ active: users.isActive, bot: users.isBot }).from(users).where(eq(users.id, userId));
-      if (!assignee?.active || assignee.bot) throw new Error("Choose an active teammate.");
-    }
-    const rank = await nextTaskRank(tx, userId);
-    const [updated] = await tx.update(tasks)
-      .set({ assignedTo: userId, ...(before?.assignedTo !== userId ? { rank, isNextUp: false, ...taskAssignmentFields(user.id, userId, "direct") } : {}), updatedAt: new Date() })
-      .where(eq(tasks.id, taskId))
-      .returning({ projectId: tasks.projectId });
-    if (payment.royaltyId) await tx.update(royaltyPayments)
-      .set({ assigneeId: userId }).where(eq(royaltyPayments.id, payment.royaltyId));
-    if (payment.licenseId) await tx.update(licenseFeePayments)
-      .set({ assigneeId: userId }).where(eq(licenseFeePayments.id, payment.licenseId));
-    const revisions: Record<string, number> = {};
-    if (before?.assignedTo !== userId) {
-      const source = await touchTaskQueue(tx, before?.assignedTo ?? null, user.id);
-      const target = await touchTaskQueue(tx, userId, user.id);
-      if (source) revisions[source.userId] = source.revision;
-      if (target) revisions[target.userId] = target.revision;
-    }
-    return { ...updated, revisions };
-  });
-  if (before && before.assignedTo !== userId) {
-    await clearTaskDueDateNotifications([taskId]);
-  }
-  await notifyAssignment(taskId, userId, user.id);
-  await revalidateForTask(row?.projectId ?? null);
-  return row.revisions;
+  const context = await requireProjectRecord("task", taskId, "tasks.manage");
+  return changeTaskAssignee(context, taskId, userId);
 }
 
 /** Personal planning only: never change ownership, deadlines, or shared order. */
@@ -446,121 +255,8 @@ export async function setTaskAssignmentDeferred(
   return row;
 }
 
-const updateFieldsSchema = z.object({
-  title: z.string().trim().min(1).max(300).optional(),
-  description: z.string().trim().nullable().optional(),
-  dueDate: z.union([z.string().date(), z.literal(""), z.null()]).optional(),
-  assignedTo: z.string().nullable().optional(),
-  priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
-  isMilestone: z.boolean().optional(),
-});
-
-export async function updateTaskFields(
-  taskId: string,
-  fields: z.infer<typeof updateFieldsSchema>
-) {
-  const { user, task: authorizedTask } = await requireTaskEdit(taskId);
-  const f = updateFieldsSchema.parse(fields);
-  await assertOrdinaryTask(taskId, Object.keys(f).every((key) => key === "dueDate"));
-  const payment = f.assignedTo !== undefined ? await linkedOutgoingPayment(taskId) : null;
-  if (payment?.royaltyId || payment?.licenseId) await requireRole("manager");
-  const [before] = await db
-    .select({ dueDate: tasks.dueDate, assignedTo: tasks.assignedTo, projectId: tasks.projectId, lectioManaged: tasks.lectioManaged })
-    .from(tasks)
-    .where(eq(tasks.id, taskId))
-    .limit(1);
-  if (!before) throw new Error("Task not found.");
-  if (f.assignedTo !== undefined && f.assignedTo !== before.assignedTo && before.lectioManaged) throw new Error("Assign translation work in Lectio so its workflow permissions stay in sync.");
-  if (f.assignedTo !== undefined && f.assignedTo !== before.assignedTo) {
-    await requireProjectCapability(before.projectId, "tasks.manage");
-  }
-  const row = await db.transaction(async (tx) => {
-    await lockEditableTask(tx, taskId, authorizedTask);
-    const assignmentChanged = f.assignedTo !== undefined && f.assignedTo !== before.assignedTo;
-    if (assignmentChanged) {
-      await lockTaskQueues(tx, [before.assignedTo, f.assignedTo ?? null]);
-      const [current] = await tx.select({ assignedTo: tasks.assignedTo }).from(tasks).where(eq(tasks.id, taskId)).for("update");
-      if (!current || current.assignedTo !== before.assignedTo) throw new Error("This assignment changed. Refresh and try again.");
-      if (f.assignedTo) {
-        const [assignee] = await tx.select({ active: users.isActive, bot: users.isBot }).from(users).where(eq(users.id, f.assignedTo));
-        if (!assignee?.active || assignee.bot) throw new Error("Choose an active teammate.");
-      }
-    }
-    const [updated] = await tx.update(tasks)
-    .set({
-      ...(f.title !== undefined ? { title: f.title } : {}),
-      ...(f.description !== undefined ? { description: f.description } : {}),
-      ...(f.dueDate !== undefined ? { dueDate: f.dueDate || null } : {}),
-      ...(f.dueDate !== undefined ? { dueDateIsManual: true } : {}),
-      ...(f.assignedTo !== undefined ? { assignedTo: f.assignedTo } : {}),
-      ...(assignmentChanged ? { rank: await nextTaskRank(tx, f.assignedTo ?? null), isNextUp: false, ...taskAssignmentFields(user.id, f.assignedTo ?? null, "direct") } : {}),
-      ...(f.dueDate ? { assignmentDeferredAt: null } : {}),
-      ...(f.priority !== undefined ? { priority: f.priority } : {}),
-      ...(f.isMilestone !== undefined ? { isMilestone: f.isMilestone } : {}),
-      updatedAt: new Date(),
-    })
-    .where(and(
-      taskEditPredicate(taskId, user),
-      // Even an unchanged submitted assignee must not undo a newer assignment.
-      before.assignedTo === null ? isNull(tasks.assignedTo) : eq(tasks.assignedTo, before.assignedTo),
-    ))
-    .returning({
-      projectId: tasks.projectId,
-      title: tasks.title,
-      dueDate: tasks.dueDate,
-      assignedTo: tasks.assignedTo,
-    });
-    if (!updated) throw new Error("This assignment changed or access was denied. Refresh and try again.");
-    if (payment?.royaltyId) await tx.update(royaltyPayments)
-      .set({ assigneeId: f.assignedTo }).where(eq(royaltyPayments.id, payment.royaltyId));
-    if (payment?.licenseId) await tx.update(licenseFeePayments)
-      .set({ assigneeId: f.assignedTo }).where(eq(licenseFeePayments.id, payment.licenseId));
-    if (assignmentChanged) {
-      await touchTaskQueue(tx, before.assignedTo, user.id);
-      await touchTaskQueue(tx, f.assignedTo ?? null, user.id);
-    }
-    return updated;
-  });
-
-  const assignmentChanged =
-    f.assignedTo !== undefined && f.assignedTo !== before.assignedTo;
-  let notificationsChanged = false;
-  if (row && f.dueDate !== undefined) {
-    const reconciliation = await reconcileTaskDueDateChange({
-      taskId,
-      previousDueDate: before.dueDate,
-      actorId: user.id,
-      notifyAssignee: !assignmentChanged,
-    });
-    notificationsChanged = reconciliation.notificationsChanged;
-    if (reconciliation.changed) {
-      await logActivity({
-        actorId: user.id,
-        projectId: row.projectId,
-        entityType: "task",
-        entityId: taskId,
-        action: "due_date",
-        summary: row.dueDate
-          ? `Rescheduled "${row.title}" to ${formatDate(row.dueDate)}`
-          : `Removed the due date from "${row.title}"`,
-      });
-    }
-  }
-  if (row && assignmentChanged) {
-    if (f.dueDate === undefined || f.dueDate === before.dueDate) {
-      notificationsChanged =
-        (await clearTaskDueDateNotifications([taskId])) > 0 ||
-        notificationsChanged;
-    }
-    await notifyAssignment(taskId, row.assignedTo, user.id);
-  }
-  await revalidateForTask(row?.projectId ?? null);
-  return {
-    notificationsChanged,
-    task: row
-      ? { title: row.title, dueDate: row.dueDate, projectId: row.projectId }
-      : null,
-  };
+export async function updateTaskFields(taskId: string, fields: TaskChanges) {
+  return changeTaskFields(await requireTaskEdit(taskId), taskId, fields);
 }
 
 const moveProjectSchema = z.object({
@@ -659,11 +355,12 @@ export async function reorderUserTasks(assigneeId: string, orderedTaskIds: strin
     const current = await tx.select({ id: tasks.id }).from(tasks)
       .where(and(eq(tasks.assignedTo, assigneeId), ne(tasks.status, "done"))).for("update");
     assertCompleteTaskQueue(current.map(task => task.id), orderedTaskIds);
-    for (let i = 0; i < orderedTaskIds.length; i++) {
-      await tx
-        .update(tasks)
-        .set({ rank: i })
-        .where(eq(tasks.id, orderedTaskIds[i]));
+    // The entire queue is locked and validated. Ordinality is one-based.
+    if (orderedTaskIds.length) {
+      await tx.update(tasks)
+        .set({ rank: sql`ordering.position - 1` })
+        .from(sql`unnest(${sql.param(orderedTaskIds)}::uuid[]) with ordinality as ordering(task_id, position)`)
+        .where(sql`${tasks.id} = ordering.task_id and ${tasks.rank} <> ordering.position - 1`);
     }
     return touchTaskQueue(tx, assigneeId, user.id);
   });

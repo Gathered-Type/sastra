@@ -337,15 +337,9 @@ export async function markChannelRead(
   const { user } = await requireUser();
   await requireChannelAccess(channelId, user.id);
   const readAt = new Date();
-  const update = lastMessageId
-    ? {
-        // An older tab or cached route must not move the read cursor backward.
-        lastReadMessageId: sql`greatest(${channelReads.lastReadMessageId}, ${lastMessageId}::uuid)`,
-        updatedAt: readAt,
-      }
-    : { updatedAt: readAt };
-
-  await db.transaction(async (tx) => {
+  // A receipt updates read indicators. Invalidating the route here streams
+  // the chat transcript back to a browser that may already be typing.
+  return db.transaction(async (tx) => {
     if (lastMessageId) {
       const [message] = await tx.select({ id: chatMessages.id }).from(chatMessages)
         .where(and(eq(chatMessages.id, lastMessageId), eq(chatMessages.channelId, channelId)))
@@ -353,13 +347,29 @@ export async function markChannelRead(
       if (!message) throw new Error("Message not found in this conversation.");
     }
 
-    await tx.insert(channelReads)
-      .values({ channelId, userId: user.id, lastReadMessageId: lastMessageId })
+    const [cursor] = await tx.insert(channelReads)
+      .values({ channelId, userId: user.id, lastReadMessageId: lastMessageId, updatedAt: readAt })
       .onConflictDoUpdate({
         target: [channelReads.channelId, channelReads.userId],
-        set: update,
-      });
-    if (!lastMessageId) return;
+        set: {
+          // Older tabs and delayed requests must not move either value backward.
+          lastReadMessageId: sql`greatest(${channelReads.lastReadMessageId}, ${lastMessageId}::uuid)`,
+          updatedAt: sql`greatest(${channelReads.updatedAt}, ${readAt.toISOString()}::timestamp)`,
+        },
+      })
+      .returning({ lastMessageId: channelReads.lastReadMessageId, visitedAt: channelReads.updatedAt });
+    const unread = await tx.$count(chatMessages, and(
+      eq(chatMessages.channelId, channelId),
+      isNull(chatMessages.deletedAt),
+      sql`${chatMessages.userId} is distinct from ${user.id}`,
+      cursor.lastMessageId ? gt(chatMessages.id, cursor.lastMessageId) : undefined,
+    ));
+    const receipt = {
+      userId: user.id,
+      channel: { unread, lastVisitedAt: cursor.visitedAt.toISOString(), lastMessageId: cursor.lastMessageId },
+      readAt: readAt.toISOString(),
+    };
+    if (!lastMessageId) return { ...receipt, notificationIds: [] };
 
     const viewedMessages = tx.select({ id: sql<string>`${chatMessages.id}::text` })
       .from(chatMessages)
@@ -372,7 +382,7 @@ export async function markChannelRead(
         gt(chatMessages.id, lastMessageId),
         lte(chatMessages.createdAt, notifications.createdAt)
       ));
-    await tx.update(notifications).set({ readAt }).where(and(
+    const acknowledged = await tx.update(notifications).set({ readAt }).where(and(
       eq(notifications.userId, user.id),
       isNull(notifications.readAt),
       inArray(notifications.type, ["direct_message", "mention"]),
@@ -385,8 +395,7 @@ export async function markChannelRead(
           notExists(unseenMessageBeforeAlert)
         )
       )
-    ));
+    )).returning({ id: notifications.id });
+    return { ...receipt, notificationIds: acknowledged.map(({ id }) => id) };
   });
-  revalidatePath("/chat");
-  revalidatePath("/notifications");
 }

@@ -37,7 +37,7 @@ export function ProjectCard({ p }: { p: ProjectListItem }) {
       prefetch
       className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      <Card className="h-full transition-shadow duration-200 hover:shadow-md hover:shadow-primary/10">
+      <Card className="h-full transition-shadow duration-150 group-hover:shadow-sm group-hover:ring-primary/50 group-focus-visible:ring-primary/50">
         <CardHeader>
           <div className="flex items-start gap-3">
             <ViewTransition
@@ -49,12 +49,12 @@ export function ProjectCard({ p }: { p: ProjectListItem }) {
               }}
               default="none"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 font-heading text-base font-semibold text-primary">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent font-heading text-base font-semibold text-accent-foreground transition-colors duration-150 group-hover:bg-primary group-hover:text-primary-foreground">
                 {p.title.slice(0, 1).toUpperCase()}
               </span>
             </ViewTransition>
             <div className="min-w-0 flex-1">
-              <h3 className="font-heading text-lg leading-tight font-semibold text-pretty wrap-anywhere group-hover:text-primary">
+              <h3 className="text-base leading-snug font-semibold text-pretty wrap-anywhere">
                 <ViewTransition
                   name={`project-title-${p.slug}`}
                   share={{
@@ -105,16 +105,14 @@ export function ProjectCard({ p }: { p: ProjectListItem }) {
                 ) : null}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {p.blockerCount > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                  {p.blockerCount}
-                </span>
-              ) : null}
-            </div>
+            {p.blockerCount > 0 ? (
+              <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+                {p.blockerCount}
+              </span>
+            ) : null}
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="mt-auto space-y-3">
           <div className="flex items-center gap-2">
             <PriorityBadge priority={p.priority} />
             <span

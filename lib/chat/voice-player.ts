@@ -8,6 +8,7 @@ export type VoicePlayback = {
   error: string | null;
 };
 const EMPTY: VoicePlayback = { status: "idle", currentTime: 0, duration: 0, error: null };
+const PLAYBACK_RATES = [1, 1.5, 2];
 const LOAD_TIMEOUT_MS = 15_000;
 const REFRESH_AFTER_MS = 4 * 60 * 1000;
 
@@ -17,6 +18,7 @@ export class VoicePlayer {
   private source: VoiceSource | null = null;
   private states = new Map<string, VoicePlayback>();
   private listeners = new Set<() => void>();
+  private rateIndex = 0;
   private generation = 0;
   private loadedAt = 0;
   private attempt = 0;
@@ -40,11 +42,23 @@ export class VoicePlayer {
   snapshot = (id: string) => this.states.get(id) ?? EMPTY;
   serverSnapshot = () => EMPTY;
 
+  getPlaybackRate = () => PLAYBACK_RATES[this.rateIndex];
+
+  cyclePlaybackRate = () => {
+    this.rateIndex = (this.rateIndex + 1) % PLAYBACK_RATES.length;
+    if (this.audio) this.audio.playbackRate = this.getPlaybackRate();
+    this.notify();
+  };
+
   private update(change: Partial<VoicePlayback>) {
     if (!this.source || this.disposed) return;
     this.states.set(this.source.id, { ...this.snapshot(this.source.id), ...change });
     // Bound retained resume positions across a long signed-in session.
     if (this.states.size > 128) this.states.delete(this.states.keys().next().value!);
+    this.notify();
+  }
+
+  private notify() {
     this.listeners.forEach(listener => listener());
     this.syncSession();
   }
@@ -156,6 +170,8 @@ export class VoicePlayer {
     this.watchLoad();
     // Keep this call synchronous with the click, including a retry after idle.
     try {
+      // Loading a new source can reset the element to its default rate.
+      audio.playbackRate = this.getPlaybackRate();
       void audio.play().catch((error: unknown) => {
         if (generation !== this.generation || this.disposed) return;
         if (error instanceof Error && error.name === "AbortError") {
@@ -223,7 +239,7 @@ export class VoicePlayer {
     try {
       this.session.playbackState = state.status === "playing" ? "playing" : "paused";
       if (state.duration > 0 && Number.isFinite(state.duration)) this.session.setPositionState?.({
-        duration: state.duration, playbackRate: 1, position: Math.min(state.currentTime, state.duration),
+        duration: state.duration, playbackRate: this.getPlaybackRate(), position: Math.min(state.currentTime, state.duration),
       });
     } catch { /* Unsupported position reporting must not break playback. */ }
   }
@@ -243,6 +259,7 @@ export class VoicePlayer {
     this.audio = null;
     this.source = null;
     this.states.clear();
+    this.rateIndex = 0;
     this.disposed = true;
   };
 

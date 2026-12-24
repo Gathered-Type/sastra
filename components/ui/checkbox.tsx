@@ -43,7 +43,7 @@ function Checkbox({
     >
       <CheckboxIndicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
+        className="grid place-content-center text-current transition-[opacity,scale] duration-150 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-100 motion-safe:data-starting-style:scale-90 motion-safe:data-ending-style:scale-90 group-focus-visible/checkbox:duration-0 [&>svg]:size-3.5"
       >
         <CheckIcon className="group-data-indeterminate/checkbox:hidden" />
         <MinusIcon className="hidden group-data-indeterminate/checkbox:block" />

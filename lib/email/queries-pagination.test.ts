@@ -32,13 +32,13 @@ describe("correspondence page query", () => {
     expect(await listThreadsPage({ page: NaN })).toEqual({ items: mocks.rows, hasMore: false });
     expect(mocks.offset).toHaveBeenLastCalledWith(0);
   });
-  it("searches subject and linked project with escaped literal wildcards", async () => {
-    await listThreadsPage({ search: "  50%_complete  ", status: "open", projectRelated: true });
+  it("requires each search word across subject and linked titles, keeping wildcards literal", async () => {
+    await listThreadsPage({ search: "  Field  notes—workbook 50%_complete  ", status: "open", projectRelated: true });
     const query = new PgDialect().sqlToQuery(mocks.where.mock.calls[0][0]);
-    expect(query.sql).toContain('"email_threads"."subject" ilike');
-    expect(query.sql).toContain("linked_project.title ilike");
-    expect(query.params.filter(value => value === "%50\\%\\_complete%")).toHaveLength(3);
-    expect(query.params).toContain("open");
+    expect(query.sql).toContain('"email_threads"."subject"');
+    expect(query.sql).toContain("linked_project.title");
+    expect(query.sql).toContain("ilike all");
+    expect(query.params).toEqual(["open", "%Field%", "%notes%", "%workbook%", "%50\\%\\_complete%"]);
   });
   it("rejects members before reading any correspondence", async () => {
     mocks.requireRole.mockRejectedValueOnce(new Error("Forbidden"));

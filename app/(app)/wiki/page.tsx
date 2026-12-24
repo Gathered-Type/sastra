@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { BookOpenText, FileText, HardDrive, Search } from "lucide-react";
+import { BookOpenText, FileText, HardDrive } from "lucide-react";
 
 import { PageHero, PageShell } from "@/components/cockpit";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   CreatePageDialog,
   CreateSubjectDialog,
@@ -44,9 +44,13 @@ export default async function WikiPage({
         description="Private, structured tutorials for the processes your team needs to repeat accurately."
         actions={canEdit ? <CreateSubjectDialog trigger="button" /> : null}
       >
-        <form action="/wiki" className="relative max-w-2xl">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input name="q" defaultValue={query} placeholder="Search titles, subjects, and page content…" className="h-11 pl-9" />
+        <form action="/wiki" className="max-w-2xl">
+          <SearchInput
+            name="q"
+            defaultValue={query}
+            aria-label="Search wiki"
+            placeholder="Search titles, subjects, and pages"
+          />
         </form>
       </PageHero>
 
@@ -95,7 +99,7 @@ export default async function WikiPage({
               </div>
               <div className="grid gap-1">
                 {subject.pages.length === 0 ? <p className="rounded-lg border border-dashed px-3 py-5 text-center text-sm text-muted-foreground">No pages yet.</p> : subject.pages.map((page) => (
-                  <Link key={page.id} href={`/wiki/${subject.slug}/${page.slug}${page.published ? "" : "/edit"}`} className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted">
+                  <Link key={page.id} href={`/wiki/${subject.slug}/${page.slug}${page.published ? "" : "/edit"}`} className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
                     <FileText className="size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate font-medium">{page.title}</span>
                     {!page.published ? <span className="shrink-0 text-xs text-warning-text">Draft</span> : null}

@@ -29,6 +29,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/chat/conversation-jump.tsx`
 - `components/chat/create-channel-dialog.tsx`
 - `components/chat/frequent-reactions-provider.tsx`
+- `components/chat/linked-message.tsx`
 - `components/chat/message-actions.test.tsx`
 - `components/chat/message-actions.tsx`
 - `components/chat/message-editor.tsx`
@@ -55,6 +56,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/chat/access.ts`
 - `lib/chat/actions.test.ts`
 - `lib/chat/actions.ts`
+- `lib/chat/assistant-read.ts`
 - `lib/chat/channel-draft.test.ts`
 - `lib/chat/channel-draft.ts`
 - `lib/chat/channel-members.test.ts`
@@ -75,6 +77,11 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/chat/edit-state.test.ts`
 - `lib/chat/edit-state.ts`
 - `lib/chat/file-access.test.ts`
+- `lib/chat/follow-through-actions.ts`
+- `lib/chat/follow-through-jev.ts`
+- `lib/chat/follow-through-policy.test.ts`
+- `lib/chat/follow-through-policy.ts`
+- `lib/chat/follow-through.ts`
 - `lib/chat/frequent-reactions-cache.ts`
 - `lib/chat/frequent-reactions-route.test.ts`
 - `lib/chat/haptics-dom.test.ts`
@@ -89,11 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/chat/message-hold.ts`
 - `lib/chat/message-links.test.ts`
 - `lib/chat/message-links.ts`
-- `lib/chat/navigation.test.ts`
-- `lib/chat/navigation.ts`
-- `lib/chat/pin-actions.test.ts`
-- `lib/chat/pin-actions.ts`
-- `lib/chat/pin-state.test.ts`
-- `lib/chat/pin-state.ts`
-- `lib/chat/pins.ts`
-... 44 more
+... 51 more

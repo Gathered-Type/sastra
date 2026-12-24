@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -8,21 +7,26 @@ import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
   const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
 
   return (
     <Button
       variant="ghost"
       size="icon"
       aria-label="Toggle theme"
-      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      onClick={(event) => {
+        setTheme(resolvedTheme === "dark" ? "light" : "dark");
+        if (!event.detail || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        // The theme provider suppresses CSS transitions during a theme change.
+        event.currentTarget.firstElementChild?.animate(
+          [{ transform: "rotate(-35deg) scale(0.9)", opacity: 0.5 }, { transform: "none", opacity: 1 }],
+          { duration: 200, easing: getComputedStyle(event.currentTarget).getPropertyValue("--motion-ease") },
+        );
+      }}
     >
-      {mounted && resolvedTheme === "dark" ? (
-        <Sun className="size-4" />
-      ) : (
-        <Moon className="size-4" />
-      )}
+      <span aria-hidden>
+        <Moon className="size-4 dark:hidden" />
+        <Sun className="hidden size-4 dark:block" />
+      </span>
     </Button>
   );
 }

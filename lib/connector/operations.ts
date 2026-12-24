@@ -1,3 +1,6 @@
+import { projectBlueprintSchema, projectBlueprintBudgetLineSchema } from "@/lib/projects/project-blueprint";
+import { wikiChange, workChange, financeChange, communicationChange, invoiceEmail } from "./change-input";
+import { body, setupFields, text } from "./setup-input";
 import { z } from "zod";
 import { findMentionedIds, handlesFor, hasChannelMention, tokenizeMentions, type MentionUser } from "@/lib/mentions/parse";
 import { CONNECTOR_PATH, connectorResourceUrl } from "./config";
@@ -5,12 +8,6 @@ import type { Permission } from "./permissions";
 
 export class RequestError extends Error {}
 
-// Keep Unicode checks server-side. A Zod regex is published as a JSON Schema
-// pattern, where clients without Unicode property escapes can reject tools/list.
-const text = (max: number) => z.string().trim().min(1).max(max)
-  .refine(value => !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value));
-const body = z.string().trim().min(1).max(8000)
-  .refine(value => !/[\u202a-\u202e\u2066-\u2069]/u.test(value) && !/\p{Cc}/u.test(value.replace(/[\n\t]/g, "")));
 export const project = text(200).describe("Project identifier from find_projects.");
 const title = text(250);
 const dueDate = z.iso.date().optional();
@@ -41,6 +38,26 @@ export const directFields = {
 const fileMetadata = { name: text(200), mime: text(150), size: z.number().int().positive(), sha256: text(64) };
 
 export const operations = {
+  wiki_change: { permission: "uploads", title: "Apply wiki change", schema: wikiChange },
+  project_plan: { permission: "projects", title: "Create project with workflow and budget", schema: z.strictObject({
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    plan: projectBlueprintSchema.strict().safeExtend({
+      startDate: z.iso.date().optional(), dueDate: z.iso.date().optional(),
+      budgetLines: z.array(projectBlueprintBudgetLineSchema.strict()).min(1).max(30),
+    }),
+  }) },
+  work_change: { permission: "projects", title: "Apply project or task change", schema: workChange },
+  finance_change: { permission: "budget", title: "Apply budget, rights or print change", schema: financeChange },
+  communication_change: { permission: "email", title: "Update a conversation", schema: communicationChange },
+  send_invoice: { permission: "budget", title: "Send invoice email", schema: invoiceEmail },
+  copy_project: { permission: "projects", title: "Create project from existing project", schema: z.strictObject({
+    project, title: text(200), description: body.max(2000).optional(), copyBudget: z.boolean(),
+    startDate: z.iso.date().optional(), dueDate, status: z.enum(["proposal", "planning", "active", "on_hold"]),
+  }) },
+  project_setup: {
+    permission: "setup", title: "Apply project setup",
+    schema: z.strictObject({ project, ...setupFields, emailAttachmentId: z.uuid().optional().describe("Copy the original PDF or document from search_correspondence into Rights & MOUs."), attachment: z.strictObject(fileMetadata).optional() }),
+  },
   direct_message: {
     permission: "direct", title: "Send private message",
     schema: z.strictObject({ ...directFields, attachment: z.strictObject(fileMetadata).optional(),
@@ -78,7 +95,7 @@ export const operations = {
   },
   create_project: {
     permission: "projects", title: "Create project",
-    schema: z.strictObject({ title, kind: z.enum(["book", "article", "podcast", "video_series", "other"]), description, dueDate, priority }),
+    schema: z.strictObject({ title: text(200), kind: z.enum(["book", "article", "podcast", "video_series", "other"]), description, dueDate, priority }),
   },
   set_project_completion_date: {
     permission: "projects", title: "Set proposed project completion date",
@@ -92,7 +109,9 @@ export const operations = {
   },
   draft_email: {
     permission: "email", title: "Send email",
-    schema: z.strictObject({ to: z.email().max(254), subject: title, body }),
+    schema: z.strictObject({ to: z.email().max(254), subject: title, body,
+      threadId: z.uuid().optional().describe("Reply in an existing thread from search_correspondence."),
+      ccEmails: z.array(z.email().max(254)).max(10).optional() }),
   },
   log_correspondence: {
     permission: "email", title: "Log correspondence",
@@ -100,13 +119,27 @@ export const operations = {
   },
 } as const satisfies Record<string, {permission: Permission; title: string; schema: z.ZodObject}>;
 
+export type ProjectSetup = z.infer<typeof operations.project_setup.schema>;
 export type Operation = keyof typeof operations;
 export function isOperation(name: string): name is Operation {
   return Object.hasOwn(operations, name);
 }
 
+export function hasScopes(permissions: string[], operation: Operation, input: Record<string, unknown>) {
+  if (!permissions.includes(operations[operation].permission)) return false;
+  if (operation === "project_setup" && input.existingProjectFileId && !permissions.includes("files")) return false;
+  if (operation === "direct_message" && input.projectFileId && !permissions.includes("files")) return false;
+  if (operation === "send_invoice" && !permissions.includes("email")) return false;
+  if ((operation === "project_plan" || (operation === "copy_project" && input.copyBudget)) && !permissions.includes("budget")) return false;
+  if (operation === "project_setup" && input.emailAttachmentId && !permissions.includes("email")) return false;
+  return true;
+}
+
 export function parseOperation(name: Operation, raw: unknown) {
   const args = operations[name].schema.parse(raw);
+  if ("plan" in args && /[\u202a-\u202e\u2066-\u2069]/u.test(JSON.stringify(args.plan))) {
+    throw new RequestError("Remove text direction overrides from the plan.");
+  }
   if ("recipientId" in args && !args.message && !args.attachment) throw new RequestError("Include a message or attachment.");
   if (name === "update_task" && Object.keys(args).length === 1) throw new RequestError("Specify a task change.");
   return args;

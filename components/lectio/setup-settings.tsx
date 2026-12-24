@@ -1,56 +1,203 @@
 "use client";
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { confirmDialog } from "@/lib/dialog-requests";
 import { listLectioSetup, saveLectioSetup } from "@/lib/lectio/actions";
-import { parseProfile } from "@/lib/lectio/protocol/profile";
+import type { MappingChange } from "@/lib/lectio/project-profiles";
+import type { SetupProfile } from "@/lib/lectio/protocol/profile";
+import { MappingSelect, publishingStages } from "./mapping-select";
 
 type Options = Exclude<Awaited<ReturnType<typeof listLectioSetup>>, { error: string }>;
-const selectClass = "min-h-11 w-full rounded-md border bg-background px-3 text-sm";
-export function SetupSettings({ connectionId, onSaved }: { connectionId: string; onSaved?: (templateId: string) => void }) {
-  const [options, setOptions] = useState<Options | null>(null), [pending, setPending] = useState(false);
-  const [templateId, setTemplateId] = useState(""), [workflowId, setWorkflowId] = useState(""), [handoff, setHandoff] = useState("");
-  const [mapping, setMapping] = useState<Record<string, string>>({}), [kind, setKind] = useState<"book" | "article">("book");
-  const [files, setFiles] = useState(false), [automatic, setAutomatic] = useState(false), [error, setError] = useState<string | null>(null);
-  async function load() {
-    setPending(true); setError(null);
-    try {
-      const result = await listLectioSetup(connectionId); if ("error" in result) throw new Error(result.error);
-      setOptions(result); setAutomatic(result.autoCreate);
+type Props = { connectionId: string; onSaved?: (version: number) => void };
+
+export function SetupSettings({ connectionId, onSaved }: Props) {
+  const [options, setOptions] = useState<Options | null>(null);
+  const [editing, setEditing] = useState<SetupProfile | "new" | null>(null);
+  const [pending, setPending] = useState<"load" | "refresh" | "save" | "remove" | null>(onSaved ? "load" : null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pending !== "load") return;
+    let active = true;
+    async function load() {
       try {
-        const p = parseProfile(result.profile); setTemplateId(p.planTemplateId); setWorkflowId(p.teamWorkflowId); setHandoff(p.handoffPhaseTemplateId || "");
-        setKind(p.kind); setFiles(p.deliverFiles); setMapping(Object.fromEntries(p.stageMap.map(m => [m.stepKey, m.phaseId || "ignore"])));
-      } catch { /* New connection: require an explicit first mapping. */ }
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not load project defaults."); }
-    finally { setPending(false); }
-  }
-  const workflow = options?.remote.find(t => t.id === workflowId), stages = options?.stages.filter(s => s.templateId === templateId) || [];
-  async function save() {
-    if (!workflow || pending) return;
-    setPending(true); setError(null);
+        const result = await listLectioSetup(connectionId);
+        if (!active) return;
+        if ("error" in result) throw new Error(result.error);
+        setOptions(result);
+        setEditing(result.profiles.length ? null : "new");
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Could not load mappings. Try again.");
+      } finally { if (active) setPending(null); }
+    }
+    void load();
+    return () => { active = false; };
+  }, [connectionId, pending]);
+
+  async function commit(change: MappingChange) {
+    if (pending || !options) return;
+    setPending(change.type);
+    setError(null);
     try {
-      const result = await saveLectioSetup(connectionId, { version: 1, planTemplateId: templateId, teamWorkflowId: workflowId, kind,
-        deliverFiles: files, handoffPhaseTemplateId: handoff || null,
-        stageMap: workflow.steps.map(s => ({ stepKey: s.key, phaseId: mapping[s.key] === "ignore" ? null : mapping[s.key] })) }, automatic);
-      if ("error" in result) throw new Error(result.error); toast.success("Defaults saved. Existing project mappings and dates stay as reviewed.");
-      onSaved?.(templateId);
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not save project defaults."); }
-    finally { setPending(false); }
+      const result = await saveLectioSetup(connectionId, change);
+      if ("error" in result) throw new Error(result.error);
+      setOptions({ ...options, ...result });
+      setEditing(null);
+      toast.success(change.type === "save" ? "Mapping saved. Existing projects stay unchanged." : "Mapping removed.");
+      if (change.type === "save") onSaved?.(result.revision);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update mappings. Try again."); }
+    finally { setPending(null); }
   }
+
   return <div className="mt-4 space-y-4 border-t pt-4">
-    <Button variant="outline" disabled={pending} onClick={load}>{pending && !options ? "Loading defaults…" : "Connected project defaults"}</Button>
-    {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-    {options ? <div className="space-y-4"><p className="text-sm text-muted-foreground">Review this mapping once for new connected projects. Each project retains its own mapping when these defaults change.</p>
-      <div className="space-y-2"><Label htmlFor={`plan-${connectionId}`}>Sastra project template</Label><select id={`plan-${connectionId}`} className={selectClass} value={templateId} onChange={e => { setTemplateId(e.target.value); setMapping({}); setHandoff(""); }}><option value="">Choose a template</option>{options.templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-      <div className="space-y-2"><Label htmlFor={`workflow-${connectionId}`}>Lectio team workflow</Label><select id={`workflow-${connectionId}`} className={selectClass} value={workflowId} onChange={e => { setWorkflowId(e.target.value); setMapping({}); }}><option value="">Choose a workflow</option>{options.remote.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-      {workflow && templateId ? workflow.steps.map(s => <div className="grid gap-2 sm:grid-cols-2 sm:items-center" key={s.key}><Label htmlFor={`default-${s.key}`}>{s.name}</Label><select id={`default-${s.key}`} className={selectClass} value={mapping[s.key] || ""} onChange={e => setMapping(m => ({ ...m, [s.key]: e.target.value }))}><option value="">Choose a phase</option><option value="ignore">Keep only in Lectio</option>{stages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>) : null}
-      <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor={`kind-${connectionId}`}>Projects created from Lectio</Label><select id={`kind-${connectionId}`} className={selectClass} value={kind} onChange={e => setKind(e.target.value as "book" | "article")}><option value="book">Book</option><option value="article">Article</option></select></div>
-      <div className="space-y-2"><Label htmlFor={`handoff-${connectionId}`}>Next publishing stage</Label><select id={`handoff-${connectionId}`} className={selectClass} value={handoff} onChange={e => setHandoff(e.target.value)}><option value="">Manage manually</option>{stages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div></div>
-      <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11"><Checkbox className="mt-1" checked={files} onCheckedChange={setFiles} /><span>Deliver completed translations to the Sastra project and its next-stage tasks.</span></label>
-      <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11"><Checkbox className="mt-1" checked={automatic} onCheckedChange={setAutomatic} /><span>Use this connection by default for new eligible Sastra projects, and accept new projects from this Lectio team. Project creators can opt out.</span></label>
-      <Button disabled={pending || !templateId || !workflow || workflow.steps.some(s => !mapping[s.key])} onClick={save}>{pending ? "Saving defaults…" : "Save reviewed defaults"}</Button>
-    </div> : null}
+    {options && (options.allowCreate === false || !options.remote.length) && <div className="space-y-2 text-sm">
+      {options.allowCreate === false && <p>Ask a Lectio team administrator to allow Sastra to create projects.{" "}
+        <a href={`${options.teamUrl}?focus=sastra#security`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Lectio security settings</a>
+      </p>}
+      {!options.remote.length && <p>Add a team workflow before saving a mapping.{" "}
+        <a href={`${options.teamUrl}#workflows`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Lectio workflows</a>
+      </p>}
+      <Button type="button" variant="outline" size="sm" disabled={!!pending} onClick={async () => {
+        setPending("refresh");
+        try {
+          const result = await listLectioSetup(connectionId);
+          if ("error" in result) throw new Error(result.error);
+          setOptions({ ...options, allowCreate: result.allowCreate, remote: result.remote });
+          setError(null);
+        } catch { setError("Could not check Lectio. Try again."); }
+        finally { setPending(null); }
+      }}>{pending === "refresh" ? "Checking…" : "Check again"}</Button>
+    </div>}
+    {!options ? <Button type="button" variant="outline" disabled={!!pending} onClick={() => { setError(null); setPending("load"); }}>
+      {pending ? "Loading mappings…" : "Manage project mappings"}
+    </Button> : editing ? <MappingEditor options={options} profile={editing === "new" ? null : editing}
+      pending={pending} onSave={commit} onCancel={() => { setEditing(null); setError(null); }} /> :
+      <div className="space-y-3">
+        <h4 className="font-medium">Project mappings</h4>
+        <p className="text-sm text-muted-foreground">Project creators can choose any saved mapping. Projects started in Lectio use the default.</p>
+        <ul className="divide-y">
+          {options.profiles.map((profile, index) => {
+            const template = options.templates.find(t => t.id === profile.planTemplateId);
+            const workflow = options.remote.find(t => t.id === profile.teamWorkflowId);
+            const name = `${template?.name || "Unavailable template"} → ${workflow?.name || "Unavailable workflow"}`;
+            return <li key={profile.version} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div className="min-w-0 text-sm">
+                <p className="break-words font-medium">{name}</p>
+                <p className="text-muted-foreground">{index === 0 ? "Default · " : ""}{profile.kind === "book" ? "Book" : "Article"}{profile.deliverFiles ? " · Deliver files" : ""}</p>
+              </div>
+              <div className="flex gap-1">
+                <Button type="button" variant="outline" aria-label={`Edit ${name}`} disabled={!!pending}
+                  onClick={() => { setError(null); setEditing(profile); }}>Edit</Button>
+                {index > 0 && <Button type="button" variant="ghost" aria-label={`Remove ${name}`} disabled={!!pending}
+                  data-agent-confirm="Remove this mapping from future project choices" onClick={async () => {
+                    if (await confirmDialog(`Remove ${name} from future project choices? Existing projects stay unchanged.`,
+                      { title: "Remove mapping?", confirmLabel: "Remove mapping", destructive: true })) {
+                      await commit({ type: "remove", revision: options.revision, editing: profile.version });
+                    }
+                  }}>Remove</Button>}
+              </div>
+            </li>;
+          })}
+        </ul>
+        <Button type="button" variant="outline" disabled={!!pending} onClick={() => { setError(null); setEditing("new"); }}>Add mapping</Button>
+        {pending === "remove" && <p role="status" className="text-sm">Removing mapping…</p>}
+      </div>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </div>;
+}
+
+function MappingEditor({ options, profile, pending, onSave, onCancel }: {
+  options: Options; profile: SetupProfile | null; pending: string | null;
+  onSave: (change: MappingChange) => void; onCancel: () => void;
+}) {
+  const saving = !!pending;
+  const [templateId, setTemplateId] = useState(profile?.planTemplateId ?? "");
+  const [workflowId, setWorkflowId] = useState(profile?.teamWorkflowId ?? (options.remote.length === 1 ? options.remote[0].id : ""));
+  const [handoff, setHandoff] = useState(profile?.handoffPhaseTemplateId ?? "manual");
+  const [mapping, setMapping] = useState<Record<string, string>>(() =>
+    Object.fromEntries((profile?.stageMap ?? []).map(m => [m.stepKey, m.phaseId || "ignore"])));
+  const [kind, setKind] = useState(profile?.kind ?? "book");
+  const [files, setFiles] = useState(profile?.deliverFiles ?? false);
+  const [automatic, setAutomatic] = useState(options.autoCreate);
+  const primary = !options.profiles.length || profile?.version === options.profiles[0].version;
+  const [makeDefault, setMakeDefault] = useState(primary);
+  const workflow = options.remote.find(t => t.id === workflowId);
+  const stages = options.stages.filter(s => s.templateId === templateId);
+  const steps = workflow?.steps ?? [];
+  const nextStages = publishingStages(stages, mapping);
+  const validStage = nextStages.some(s => s.id === handoff);
+  const complete = options.templates.some(t => t.id === templateId) && steps.length > 0 &&
+    steps.every(s => mapping[s.key] === "ignore" || stages.some(p => p.id === mapping[s.key])) &&
+    steps.some(s => mapping[s.key] !== "ignore");
+  const duplicate = options.profiles.some(p => p.version !== profile?.version && p.planTemplateId === templateId && p.teamWorkflowId === workflowId);
+  function suggestPhases(template: string, workflow: string) {
+    const steps = options.remote.find(w => w.id === workflow)?.steps ?? [];
+    const phases = options.stages.filter(p => p.templateId === template);
+    const suggested: Record<string, string> = {};
+    for (const step of steps) {
+      const matches = phases.filter(p => p.name.trim().toLowerCase() === step.name.trim().toLowerCase());
+      if (matches.length === 1) suggested[step.key] = matches[0].id;
+    }
+    setMapping(suggested);
+  }
+  function save() {
+    if (!workflow || !complete || !validStage || duplicate) return;
+    onSave({ type: "save", revision: options.revision, editing: profile?.version ?? null, makeDefault,
+      automatic: makeDefault ? automatic : options.autoCreate,
+      profile: { version: 1, planTemplateId: templateId, teamWorkflowId: workflowId, kind,
+        deliverFiles: files, handoffPhaseTemplateId: handoff === "manual" ? null : handoff,
+        stageMap: steps.map(s => ({ stepKey: s.key, phaseId: mapping[s.key] === "ignore" ? null : mapping[s.key] })) } });
+  }
+  return <div className="@container/mapping space-y-4">
+    <h4 className="font-medium">{profile ? "Edit mapping" : "Add mapping"}</h4>
+    <div className="grid gap-3 @md/mapping:grid-cols-2">
+      <MappingSelect label="Sastra project template" value={templateId} placeholder="Choose a template" options={options.templates}
+        disabled={saving} onChange={v => { if (v !== templateId) { setTemplateId(v); suggestPhases(v, workflowId); setHandoff("manual");
+          const key = options.templates.find(t => t.id === v)?.key;
+          if (key) setKind(key.startsWith("article-") ? "article" : "book"); } }} />
+      <MappingSelect label="Lectio team workflow" value={workflowId} placeholder="Choose a workflow" options={options.remote}
+        disabled={saving} onChange={v => { if (v !== workflowId) { setWorkflowId(v); suggestPhases(templateId, v); } }} />
+    </div>
+    {duplicate ? <p className="text-sm text-destructive">This pair already has a mapping. Cancel and edit the saved mapping.</p> :
+      workflow && templateId ? <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">Review the matching phase names. Choose a phase for each remaining step or keep it in Lectio.</p>
+        {steps.map(s => <MappingSelect key={s.key} inline label={s.name} value={mapping[s.key] || ""} placeholder="Choose a phase"
+          options={[{ id: "ignore", name: "Keep only in Lectio" }, ...stages]} disabled={saving}
+          onChange={v => setMapping(m => ({ ...m, [s.key]: v }))} />)}
+      </div> : null}
+    <div className="grid gap-3 @md/mapping:grid-cols-2">
+      <MappingSelect label="Project type" value={kind} options={[{ id: "book", name: "Book" }, { id: "article", name: "Article" }]}
+        disabled={saving} onChange={v => setKind(v === "article" ? "article" : "book")} />
+      <MappingSelect label="Next publishing stage" value={validStage ? handoff : ""} placeholder="Choose a later stage" options={nextStages}
+        disabled={saving} onChange={setHandoff} />
+    </div>
+    <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+      <Checkbox className="mt-0.5" disabled={saving} checked={files} onCheckedChange={setFiles} />
+      Deliver completed translations to the Sastra project and its next-stage tasks.
+    </label>
+    {!primary && <label className="flex items-start gap-3 text-sm pointer-coarse:min-h-11">
+      <Checkbox className="mt-0.5" disabled={saving} checked={makeDefault} onCheckedChange={setMakeDefault} />
+      Make this the default mapping for this team.
+    </label>}
+    {makeDefault && <div className="space-y-3 border-t pt-3 text-sm">
+      <p className="text-muted-foreground">This is the default for projects started in Lectio. In Sastra, you can choose a mapping each time.</p>
+      <label className="flex items-start gap-3 pointer-coarse:min-h-11">
+        <Checkbox className="mt-0.5" disabled={saving} checked={automatic} onCheckedChange={setAutomatic} />
+        Use this connection by default for new Sastra projects and accept new projects from Lectio.
+      </label>
+    </div>}
+    {!validStage && <p role="status" className="text-sm text-muted-foreground">Choose a publishing stage after all mapped phases or manage it manually.</p>}
+    {!duplicate && !complete && <p className="text-sm text-muted-foreground">{!templateId || !workflow
+      ? "Choose a template and a workflow to see the steps."
+      : !steps.length ? "Add steps to this workflow in Lectio."
+      : steps.some(s => !mapping[s.key]) ? `${steps.filter(s => mapping[s.key]).length} of ${steps.length} steps matched. Choose an option for each step.`
+      : "Map at least one step to a current Sastra phase."}</p>}
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" disabled={saving || !complete || !validStage || duplicate} onClick={save}>{pending === "save" ? "Saving mapping…" : "Save mapping"}</Button>
+      <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>Cancel</Button>
+    </div>
   </div>;
 }

@@ -73,7 +73,7 @@ export function ProjectTitleHeading({
           }
           variant="ghost"
           size="icon-xs"
-          className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground"
+          className="mt-0.5 shrink-0 pointer-coarse:-mt-2 pointer-coarse:-mr-3 text-muted-foreground hover:text-foreground"
           aria-label="Edit project name"
           title="Edit project name"
         >

@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireRole, requireUser } from "@/lib/auth/guards";
-import { requireProjectCapability } from "@/lib/auth/project-access";
+import { requireRole, requireUser } from "@/lib/auth/operation-actor";
+import { requireProjectCapability } from "@/lib/auth/operation-project";
 import { logActivity } from "@/lib/activity/log";
 import { logger } from "@/lib/logger";
 import { recomputeProjectBlockers } from "@/lib/blockers/engine";
@@ -34,7 +34,8 @@ import { createProjectSchema, createProjectInTransaction } from "./create";
 import { lectioConnections } from "@/lib/db/schema";
 import { bookSeriesBooks } from "@/lib/db/schema/book-series";
 import { moduleEnabled } from "@/lib/workspace/modules";
-import { parseProfile } from "@/lib/lectio/protocol/profile";
+import { selectedProfile } from "@/lib/lectio/project-profiles";
+import { IntegrationError } from "@/lib/lectio/protocol/contract";
 import { queueLectioProject } from "@/lib/lectio/create-project";
 import { findLectioProjectMatches } from "@/lib/lectio/match-actions";
 import { reevaluateSharedMouPayments } from "@/lib/agreements/readiness-engine";
@@ -84,6 +85,7 @@ export async function createProject(
   const slug = await uniqueProjectSlug(data.title);
   const workspace = await getWorkspaceSettings();
   let connectedId: string | null = null;
+  let mappingVersion: string | null = null;
   let existingLectioProjectId: string | null = null;
   const requestedConnection = formData.get("lectioConnectionId");
   if (moduleEnabled(workspace.enabledModules, "lectio") && ["book", "article"].includes(data.kind || "") && requestedConnection !== "none") {
@@ -101,19 +103,29 @@ export async function createProject(
         if (!matches.projects.some(project => project.id === remoteId)) return { error: "This Lectio project is no longer available. Check the matches again before creating." };
         existingLectioProjectId = remoteId;
       } else {
-      if (!matches.allowNew) return { error: "Both administrators must approve new counterpart creation before continuing. Choose an existing project or turn the connection off." };
-      try {
-        const profile = parseProfile(available[0].profile);
-        if (data.planTemplateId && data.planTemplateId !== "none" && data.planTemplateId !== profile.planTemplateId) return { error: "This Lectio connection uses a different project template. Choose its reviewed template or create this project without Lectio." };
-        data.planTemplateId = profile.planTemplateId;
-      } catch { return { error: "An administrator needs to review this Lectio connection’s project defaults before creating connected projects." }; }
+        if (!matches.allowNew) return { error: "Check the Lectio connection and choose a mapping again." };
+        try {
+          const selected = formData.get("lectioMappingVersion");
+          const profile = selectedProfile(available[0].profile, selected === null ? null : String(selected));
+          if (!matches.mappings.some(p => p.version === profile.version)) return { error: "This mapping is no longer available. Choose a mapping again." };
+          if (data.planTemplateId && data.planTemplateId !== "none" && data.planTemplateId !== profile.planTemplateId) {
+            return { error: "The project template changed. Review the Lectio mapping again." };
+          }
+          mappingVersion = String(profile.version);
+          data.planTemplateId = profile.planTemplateId;
+        } catch { return { error: "The saved mappings changed. Choose a mapping again." }; }
       }
     } else if (typeof requestedConnection === "string" && !["auto", "none"].includes(requestedConnection)) return { error: "This Lectio connection is unavailable. Refresh and choose another connection." };
   }
-  await db.transaction(async tx => {
-    const project = await createProjectInTransaction(tx, { data, slug, workspace, actorId: user.id });
-    if (connectedId && !existingLectioProjectId) await queueLectioProject(tx, connectedId, project.id);
-  });
+  try {
+    await db.transaction(async tx => {
+      const project = await createProjectInTransaction(tx, { data, slug, workspace, actorId: user.id });
+      if (connectedId && mappingVersion) await queueLectioProject(tx, connectedId, project.id, mappingVersion);
+    });
+  } catch (error) {
+    if (error instanceof IntegrationError) return { error: error.message };
+    throw error;
+  }
 
   revalidatePath("/projects");
   if (connectedId && existingLectioProjectId) {

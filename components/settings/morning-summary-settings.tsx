@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { SaveStatus } from "./save-status";
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Sparkles } from "lucide-react";
 
 import { setMorningSummaryPreferences } from "@/lib/assistant/actions";
 import {
@@ -29,6 +31,11 @@ const currentMinute = () => Math.floor(Date.now() / 60_000);
 const noMinuteOnServer = () => null;
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const TEAMMATE_PACES = [
+  { value: "0", label: "Off" },
+  { value: "1", label: "One per workday" },
+  { value: "2", label: "Two per workday" },
+] as const;
 
 function minutesToTime(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -56,7 +63,8 @@ function placeName(timeZone: string) {
   return timeZone.split("/").pop()?.replace(/_/g, " ") ?? timeZone;
 }
 
-const replace = (_current: MorningSummaryPreferences, next: MorningSummaryPreferences) => next;
+type PreferenceChange = (current: MorningSummaryPreferences) => MorningSummaryPreferences;
+const applyChange = (current: MorningSummaryPreferences, change: PreferenceChange) => change(current);
 
 /**
  * Each change saves at once. There is no Save button, so the section says so
@@ -72,13 +80,17 @@ export function MorningSummarySettings({
   profileTimeZone: string;
 }) {
   const source = useMemo(() => initial, [initial]);
-  const prefs = useOptimisticAction({ state: source, update: replace });
+  const prefs = useOptimisticAction({ state: source, update: applyChange });
+  const saveQueue = useRef<Promise<MorningSummaryPreferences> | null>(null);
   const [saved, setSaved] = useState(false);
   const minute = useSyncExternalStore(noSubscription, currentMinute, noMinuteOnServer);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushTime = useRef<(() => void) | null>(null);
+  const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const workspaceStart = minutesToTime(workspace.workHoursStart);
   const value = prefs.state;
-  const time = value.time ?? workspaceStart;
+  const latestValue = useRef(value);
+  const time = timeDraft ?? value.time ?? workspaceStart;
   const sameZone = profileTimeZone === workspace.timezone;
   const zone = value.timeZone === "profile" && !sameZone ? profileTimeZone : workspace.timezone;
 
@@ -94,26 +106,51 @@ export function MorningSummarySettings({
   }, [minute, value.enabled, value.timeZone, time, profileTimeZone, workspace]);
 
   useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
+    flushTime.current?.();
   }, []);
 
-  const save = (next: MorningSummaryPreferences) => {
+  useLayoutEffect(() => {
+    latestValue.current = value;
+  }, [value]);
+
+  const save = (change: PreferenceChange) => {
+    // Each request writes the whole record, so apply edits to the last successful save.
+    const previous = saveQueue.current ?? Promise.resolve(latestValue.current);
+    const request = previous.then(async (current) => {
+      const next = change(current);
+      if (next !== current) await setMorningSummaryPreferences(next);
+      return next;
+    });
+    const settled = request.catch(() => previous);
+    saveQueue.current = settled;
     setSaved(false);
-    prefs.run(next, () => setMorningSummaryPreferences(next), {
+    prefs.run(change, () => request, {
       errorMessage: "Couldn't save the morning summary. Check your internet and try again.",
       onSuccess: () => setSaved(true),
+      onError: () => setSaved(false),
+      reconcile: (next) => next,
+    });
+    void settled.then(() => {
+      if (saveQueue.current === settled) saveQueue.current = null;
     });
   };
 
   // Each typed digit completes a valid time, so wait for a pause before saving.
   const saveTime = (nextTime: string | null) => {
-    if (!nextTime) return;
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const stored =
-        nextTime === workspaceStart && value.timeZone === "workspace" ? null : nextTime;
-      if (stored !== value.time) save({ ...value, time: stored });
-    }, 600);
+    flushTime.current = null;
+    setTimeDraft(nextTime);
+    if (!nextTime) return;
+    flushTime.current = () => {
+      if (timer.current) clearTimeout(timer.current);
+      flushTime.current = null;
+      setTimeDraft(null);
+      save((current) => {
+        const time = nextTime === workspaceStart && current.timeZone === "workspace" ? null : nextTime;
+        return time === current.time ? current : { ...current, time };
+      });
+    };
+    timer.current = setTimeout(() => flushTime.current?.(), 600);
   };
 
   const nextLabel = nextAt
@@ -142,7 +179,7 @@ export function MorningSummarySettings({
           </div>
           <Switch
             checked={value.enabled}
-            onCheckedChange={(enabled) => save({ ...value, enabled })}
+            onCheckedChange={(enabled) => save((current) => ({ ...current, enabled }))}
           />
         </Field>
 
@@ -156,7 +193,9 @@ export function MorningSummarySettings({
                   className="sm:grid-cols-2"
                   value={value.timeZone}
                   onValueChange={(next) => {
-                    if (next === "workspace" || next === "profile") save({ ...value, timeZone: next });
+                    if (next === "workspace" || next === "profile") {
+                      save((current) => ({ ...current, timeZone: next }));
+                    }
                   }}
                 >
                   {(
@@ -190,12 +229,55 @@ export function MorningSummarySettings({
               </Field>
             )}
 
-            <Field>
+            <Field onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) flushTime.current?.();
+            }}>
               <FieldLabel>Time</FieldLabel>
               <TimeInput className="max-w-40" value={time} onValueChange={saveTime} />
               <FieldDescription>
                 {workDaysLabel(workspace.workDays)}, in {placeName(zone)} time.
               </FieldDescription>
+            </Field>
+
+            <Field>
+              <FieldLabel>Older teammate requests</FieldLabel>
+              <FieldDescription>
+                Review undated requests from teammates after the work that’s due.
+              </FieldDescription>
+              <RadioGroup
+                name="morning-summary-teammate-pace"
+                value={String(value.teammatePace ?? 0)}
+                className="sm:grid-cols-3"
+                onValueChange={(next) => {
+                  if (next === "0" || next === "1" || next === "2") {
+                    save((current) => ({ ...current, teammatePace: Number(next) }));
+                  }
+                }}
+              >
+                {TEAMMATE_PACES.map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 ring-1 ring-foreground/10 transition-colors hover:bg-muted/40 has-data-checked:bg-primary/5 has-data-checked:ring-primary/40"
+                  >
+                    <RadioGroupItem value={option.value} />
+                    <span className="text-sm font-medium">{option.label}</span>
+                  </label>
+                ))}
+              </RadioGroup>
+            </Field>
+
+            <Field orientation="horizontal" className="items-start justify-between gap-4">
+              <div className="min-w-0 space-y-1">
+                <FieldLabel>Weekly review</FieldLabel>
+                <FieldDescription>
+                  {workspace.workDays.includes(5) ? "On Fridays" : "On your last workday of the week"},
+                  see what you finished, what’s waiting, and what’s in Later.
+                </FieldDescription>
+              </div>
+              <Switch
+                checked={value.weeklyReview ?? false}
+                onCheckedChange={(weeklyReview) => save((current) => ({ ...current, weeklyReview }))}
+              />
             </Field>
           </div>
         ) : null}
@@ -208,21 +290,7 @@ export function MorningSummarySettings({
                 : "Working out the next summary…"
               : "Morning summaries are off."}
           </p>
-          <p role="status" aria-live="polite" className="inline-flex items-center gap-1">
-            {prefs.pending ? (
-              <>
-                <Loader2 aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
-                Saving…
-              </>
-            ) : saved ? (
-              <>
-                <Check aria-hidden className="size-3.5 text-success" />
-                Saved
-              </>
-            ) : (
-              "Changes save automatically."
-            )}
-          </p>
+          <SaveStatus pending={prefs.pending || timeDraft !== null} saved={saved} />
         </div>
       </CardContent>
     </Card>

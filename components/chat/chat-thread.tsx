@@ -5,11 +5,12 @@ import { elementTiming, useUsefulWork } from "@/components/observability/use-use
 
 import { confirmDialog } from "@/lib/dialog-requests";
 
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
   FileText,
   Loader2,
+  Mic,
   Paperclip,
   Pin,
   Reply,
@@ -96,7 +97,7 @@ import { editMessage } from "@/lib/chat/edit-actions";
 import { reconcileDeletedMessages, reconcileMessageEdits, restoreDeletedMessage, type MessageEditDraft } from "@/lib/chat/edit-state";
 import { reconcileReactionMessages } from "@/lib/chat/reaction-state";
 import { useFrequentReactions } from "@/components/chat/use-frequent-reactions";
-import { reuseChatSnapshot } from "@/lib/chat/snapshot";
+import { reuseMessageSnapshot } from "@/lib/chat/snapshot";
 import { prepareVoiceMessage } from "@/lib/chat/voice-client";
 import type { PreparedVoice, VoiceMetadata } from "@/lib/chat/voice-metadata";
 
@@ -107,13 +108,22 @@ function timeLabel(iso: string, timeZone?: string) {
   return d.toLocaleTimeString(undefined, { timeZone, hour: "2-digit", minute: "2-digit" });
 }
 
+type OutgoingMessage = {
+  message: ChatMessageView;
+  files: File[];
+  voiceFile?: File;
+  cancel: () => void;
+};
+
+const UploadProgress = createContext<ChatAttachmentProgress | null>(null);
+
 async function uploadToMessage(
   file: File,
   messageId: string,
-  label?: "voice",
-  onProgress?: (progress: number) => void,
+  onProgress: (progress: number) => void,
   audioMetadata?: VoiceMetadata,
-) {
+): Promise<ChatMessageView["attachments"][number]> {
+  const label = audioMetadata ? "voice" : undefined;
   const contentType = uploadContentType(file);
   const presign = await fetch("/api/files/presign", {
     method: "POST",
@@ -129,16 +139,7 @@ async function uploadToMessage(
     throw new Error(error);
   }
   const { fileId, uploadUrl } = await presign.json();
-  if (onProgress) {
-    await uploadFileBytes(uploadUrl, file, onProgress);
-  } else {
-    const put = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": contentType },
-      body: file,
-    });
-    if (!put.ok) throw new Error("Upload failed");
-  }
+  await uploadFileBytes(uploadUrl, file, onProgress);
   const complete = await fetch("/api/files/complete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -156,6 +157,11 @@ async function uploadToMessage(
       .catch(() => ({ error: "Could not finish the upload" }));
     throw new Error(error);
   }
+  const { attachmentId = fileId } = await complete.json();
+  return {
+    attachmentId, fileId, originalName: file.name, mimeType: contentType,
+    sizeBytes: file.size, label: label ?? null, audioMetadata, notes: null,
+  };
 }
 
 export function ChatThread({
@@ -204,13 +210,14 @@ export function ChatThread({
   });
   const channelMentions = !direct;
   const [messages, setMessages] = useState<ChatMessageView[]>(initialMessages);
-  const [pendingMessages, setPendingMessages] = useState<ChatMessageView[]>([]);
+  const [outgoing, setOutgoing] = useState<OutgoingMessage | null>(null);
+  const sending = outgoing !== null;
+  const sendVersion = useRef(0);
   const [input, setInput] = useState("");
   const [replyTarget, setReplyTarget] = useState<ChatReplyPreview | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [voiceDraft, setVoiceDraft] = useState<VoiceDraft | null>(null);
   const [recordingVoice, setRecordingVoice] = useState(false);
-  const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [videoQuality, setVideoQuality] = useState<ChatVideoQuality>("standard");
   const [fileProgress, setFileProgress] = useState<ChatAttachmentProgress | null>(null);
@@ -243,7 +250,7 @@ export function ChatThread({
     for (const [id, version] of deletionVersions.current) {
       if (requestedDeletes.get(id) !== version) changedDeletes.add(id);
     }
-    setMessages(current => reuseChatSnapshot(current, reconcileDeletedMessages(current, reconcileMessageEdits(current, reconcileReactionMessages(current, incoming, protectedIds), protectedEdits), pendingDeletes, changedDeletes)));
+    setMessages(current => reuseMessageSnapshot(current, reconcileDeletedMessages(current, reconcileMessageEdits(current, reconcileReactionMessages(current, incoming, protectedIds), protectedEdits), pendingDeletes, changedDeletes)));
   }, []);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const fileDragDepth = useRef(0);
@@ -256,7 +263,6 @@ export function ChatThread({
   const previousLatestMessageIdRef = useRef(
     initialMessages[initialMessages.length - 1]?.id ?? null
   );
-  const previousPendingCountRef = useRef(0);
 
   useEffect(() => () => { sendController.current?.abort(); }, [channelId]);
 
@@ -279,6 +285,7 @@ export function ChatThread({
     const refresh = async () => {
       // Slow mobile requests must not pile up or race newer snapshots.
       if (document.hidden || controller) return;
+      const version = sendVersion.current;
       const request = new AbortController();
       controller = request;
       try {
@@ -289,7 +296,7 @@ export function ChatThread({
         const r = await fetch(recentUrl, { signal: request.signal, cache: "no-store" });
         if (!r.ok || stopped || request.signal.aborted) return;
         const data = await r.json();
-        if (stopped) return;
+        if (stopped || version !== sendVersion.current) return;
         receiveMessages(data.messages, requestedVersions, requestedEdits, requestedDeletes);
         receivePins(data.pins ?? []);
       } catch {
@@ -390,16 +397,14 @@ export function ChatThread({
 
   // Sending is an explicit request to return to the newest message.
   useEffect(() => {
-    const previousCount = previousPendingCountRef.current;
-    previousPendingCountRef.current = pendingMessages.length;
-    if (pendingMessages.length <= previousCount) return;
+    if (!sending) return;
 
     followingLatestRef.current = true;
     const frame = window.requestAnimationFrame(() => {
       followLatest();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [pendingMessages.length, followLatest]);
+  }, [sending, followLatest]);
 
   const handleThreadScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -436,6 +441,7 @@ export function ChatThread({
   }, [handleThreadScroll]);
 
   const refreshRecent = useCallback(async () => {
+    const version = sendVersion.current;
     const requestedVersions = new Map(reactionVersions.current);
     const requestedEdits = new Map(editVersions.current);
     const requestedDeletes = new Map(deletionVersions.current);
@@ -443,6 +449,7 @@ export function ChatThread({
     const r = await fetch(`/api/chat/${channelId}/recent`);
     if (!r.ok) return;
     const data = await r.json();
+    if (version !== sendVersion.current) return;
     receiveMessages(data.messages, requestedVersions, requestedEdits, requestedDeletes);
     receivePins(data.pins ?? []);
   }, [beginPinsFetch, channelId, receiveMessages]);
@@ -476,6 +483,7 @@ export function ChatThread({
     const clientNonce = crypto.randomUUID();
     const optimisticMessage: ChatMessageView = {
       id: `pending-${clientNonce}`,
+      clientNonce,
       userId: currentUserId,
       authorName: currentUserName,
       authorImage: currentUserImage,
@@ -488,8 +496,9 @@ export function ChatThread({
       attachments: [],
       replyTo: replyAtSend,
     };
-    setPendingMessages((current) => [...current, optimisticMessage]);
-    setSending(true);
+    setOutgoing({ message: optimisticMessage, files, voiceFile: voiceAtSend?.file, cancel: () => controller.abort() });
+    setPendingFiles([]);
+    setVoiceDraft(null);
     setSendError(null);
     setInput("");
     setReplyTarget(null);
@@ -499,27 +508,27 @@ export function ChatThread({
       // codec must not leave an empty message or send the remaining files.
       const uploadFiles: File[] = [];
       let preparedVoice: PreparedVoice | undefined;
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
         if (file === voiceAtSend?.file) {
-          setFileProgress({ phase: "preparing", fileName: file.name, progress: null, kind: "voice" });
+          setFileProgress({ phase: "preparing", index, progress: null, kind: "voice" });
           preparedVoice = await prepareVoiceMessage(file, voiceAtSend.durationMs, controller.signal);
           controller.signal.throwIfAborted();
           uploadFiles.push(preparedVoice.file);
           continue;
         }
         if (!isChatVideo(file)) { uploadFiles.push(file); continue; }
-        setFileProgress({ phase: "preparing", fileName: file.name, progress: null });
+        setFileProgress({ phase: "preparing", index, progress: null });
         const cached = preparedVideos.current.get(file);
         const result = cached?.quality === videoQuality ? cached.result
           : await prepareChatVideo(file, videoQuality, controller.signal, value => {
-            setFileProgress({ phase: "preparing", fileName: file.name, ...value });
+            setFileProgress({ phase: "preparing", index, ...value });
           });
         controller.signal.throwIfAborted();
         preparedVideos.current.set(file, { quality: videoQuality, result });
         uploadFiles.push(result.file);
       }
       controller.signal.throwIfAborted();
-      setFileProgress(null);
+      if (hasFiles) setFileProgress({ phase: "uploading", index: 0, progress: null });
       const { id } = await postMessage({
         channelId,
         content: text || undefined,
@@ -528,58 +537,51 @@ export function ChatThread({
         replyToId: replyAtSend?.messageId,
       });
       created = true;
-      setMessages((current) => current.some((message) => message.id === id) ? current : [...current, {
-        ...optimisticMessage,
-        id,
-        status: hasFiles ? "uploading" : "sent",
-      }]);
-      setPendingMessages((current) => current.filter((message) => message.id !== optimisticMessage.id));
-      // Refresh immediately so the message shows without waiting for the next tick.
-      await refreshRecent().catch(() => {});
-
-      if (hasFiles) {
-        const failedFiles: File[] = [];
-        for (const [index, f] of uploadFiles.entries()) {
-          const video = files[index] !== voiceAtSend?.file && isChatVideo(files[index]);
-          try {
-            if (video) setFileProgress({ phase: "uploading", fileName: f.name, progress: 0 });
-            await uploadToMessage(
-              f,
-              id,
-              voiceAtSend?.file === files[index] ? "voice" : undefined,
-              video || voiceAtSend?.file === files[index] ? progress => setFileProgress({
-                phase: progress === 1 ? "finishing" : "uploading", fileName: f.name,
-                progress: progress === 1 ? null : progress,
-              }) : undefined,
-              voiceAtSend?.file === files[index] ? preparedVoice?.metadata : undefined,
-            );
-          } catch (err) {
-            failedFiles.push(files[index]);
-            const error = err instanceof Error && !(err instanceof TypeError) ? err.message
-              : "Upload failed. Check your connection and try again.";
-            toast.error(`${f.name}: ${error}`);
-          } finally {
-            setFileProgress(null);
-          }
+      const attachments: ChatMessageView["attachments"] = [];
+      const failedFiles: File[] = [];
+      for (const [index, file] of uploadFiles.entries()) {
+        setFileProgress({ phase: "uploading", index, progress: null });
+        try {
+          const attachment = await uploadToMessage(file, id, progress => {
+            setFileProgress(progress === 1
+              ? { phase: "finishing", index, progress: null }
+              : { phase: "uploading", index, progress });
+          }, files[index] === voiceAtSend?.file ? preparedVoice?.metadata : undefined);
+          attachments.push(attachment);
+        } catch (err) {
+          failedFiles.push(files[index]);
+          const error = err instanceof Error && !(err instanceof TypeError) ? err.message
+            : "Upload failed. Check your connection and try again.";
+          toast.error(`${file.name}: ${error}`);
         }
-        await setMessageStatus(
-          id,
-          failedFiles.length === files.length ? "failed" : "sent"
-        );
-        setPendingFiles(
-          failedFiles.filter((file) => file !== voiceAtSend?.file)
-        );
-        if (voiceAtSend && !failedFiles.includes(voiceAtSend.file)) {
-          setVoiceDraft(null);
-        }
-        await refreshRecent().catch(() => {});
       }
+      let status = hasFiles && !attachments.length ? "failed" : "sent";
+      if (hasFiles) {
+        setPendingFiles(failedFiles.filter(file => file !== voiceAtSend?.file));
+        if (voiceAtSend && failedFiles.includes(voiceAtSend.file)) setVoiceDraft(voiceAtSend);
+        setFileProgress({ phase: "finishing", index: files.length - 1, progress: null });
+        try {
+          await setMessageStatus(id, status);
+        } catch {
+          // The files are already linked. Resubmitting them could create duplicates.
+          status = "uploading";
+          toast.error("Could not confirm delivery. Check the conversation before sending again.");
+        }
+      }
+      // A poll begun during upload must not replace the settled bubble with a partial one.
+      sendVersion.current++;
+      setMessages(current => {
+        const saved = current.find(message => message.id === id);
+        const message = { ...(saved ?? optimisticMessage), id, status, attachments };
+        return saved ? current.map(item => item.id === id ? message : item) : [...current, message];
+      });
+      void refreshRecent().catch(() => {});
     } catch (error) {
-      setPendingMessages((current) => current.filter((message) => message.id !== optimisticMessage.id));
       if (!created) {
         setInput((current) => current && draftText ? `${draftText}\n${current}` : current || draftText);
         setReplyTarget(replyAtSend);
         setPendingFiles(pendingFiles);
+        setVoiceDraft(voiceAtSend);
       }
       if (error instanceof Error && error.name === "AbortError") return;
       const message = error instanceof Error && !(error instanceof TypeError)
@@ -591,7 +593,7 @@ export function ChatThread({
       setFileProgress(null);
       sendController.current = null;
       sendGuard.current = false;
-      setSending(false);
+      setOutgoing(null);
     }
   }
 
@@ -748,12 +750,17 @@ export function ChatThread({
 
   // Another person's message whose only attachment failed has nothing to
   // show. The sender still sees it, so they know to try again.
-  const visibleMessages = useMemo(
-    () => [...messages, ...pendingMessages].filter(
-      (m) => m.isMine || m.status !== "failed" || Boolean(m.content) || m.attachments.length > 0,
-    ),
-    [messages, pendingMessages],
-  );
+  const visibleMessages = useMemo(() => {
+    const visible = messages.filter(
+      m => m.isMine || m.status !== "failed" || Boolean(m.content) || m.attachments.length > 0,
+    );
+    if (!outgoing) return visible;
+    // Polling can see the server row even before postMessage returns its ID.
+    const index = visible.findIndex(m => m.isMine && m.clientNonce === outgoing.message.clientNonce);
+    if (index === -1) visible.push(outgoing.message);
+    else visible[index] = outgoing.message;
+    return visible;
+  }, [messages, outgoing]);
 
   function discardVoiceDraft() {
     if (!voiceDraft) return;
@@ -805,43 +812,31 @@ export function ChatThread({
   // the history's menus and attachments. Keep the transcript element tree
   // until its data or available actions actually change.
   const messageRows = useMemo(() => (
-    visibleMessages.map((m, index) => (
-      <MessageScrollerItem
-        key={m.id}
-        data-message-id={m.id}
-        tabIndex={-1}
-        className={cn(
-          "rounded-xl transition-colors duration-500 motion-reduce:transition-none data-[pin-highlight=true]:bg-primary/10",
-          continuesMessageGroup(visibleMessages[index - 1], m, timeZone) ? "pt-1" : "pt-3",
-          m.id.startsWith("pending-") && "optimistic-item-in"
-        )}
-      >
-        {(!visibleMessages[index - 1] || conversationDay(visibleMessages[index - 1].createdAt, timeZone) !== conversationDay(m.createdAt, timeZone)) ? (
-          <p className="mb-3 pt-1 text-center text-[11px] leading-4 text-muted-foreground"><time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleDateString("en", { timeZone, dateStyle: "medium" })}</time></p>
-        ) : null}
+    visibleMessages.map((m, index) => {
+      const previous = visibleMessages[index - 1];
+      const next = visibleMessages[index + 1];
+      return (
         <MessageRow
+          key={m.clientNonce ?? m.id}
           m={m}
+          outgoing={outgoing?.message === m && outgoing.files.length ? outgoing : undefined}
           isOwn={m.userId === currentUserId}
           members={members}
           currentUserId={currentUserId}
           pin={pins.pinFor(m.id)}
           pinPending={pins.isPending(m.id)}
-          // This callback runs on a reaction gesture, never during render.
-          // eslint-disable-next-line react-hooks/refs
-          onReact={(emoji) => reactTo(m.id, emoji)}
-          // Deferred message actions read their guards only after a gesture.
-          // eslint-disable-next-line react-hooks/refs
-          onDelete={() => removeMessage(m.id)}
-          // eslint-disable-next-line react-hooks/refs
-          onEdit={() => beginEdit(m)}
+          onReact={reactTo}
+          onDelete={removeMessage}
+          onEdit={beginEdit}
           editDisabled={editing !== null || sending || recordingVoice || savingEdits.has(m.id)}
           editPending={savingEdits.has(m.id)}
-          onTogglePin={() => togglePin(m)}
-          onReply={() => startReply(m)}
+          onTogglePin={togglePin}
+          onReply={startReply}
           onShowOriginal={showOriginal}
           replyDisabled={conversationLoading || sending || recordingVoice || editing !== null}
-          showAuthor={!direct && !continuesMessageGroup(visibleMessages[index - 1], m, timeZone)}
-          showTime={!continuesMessageGroup(m, visibleMessages[index + 1] ?? { userId: null, createdAt: m.createdAt }, timeZone)}
+          grouped={continuesMessageGroup(previous, m, timeZone)}
+          startsDay={!previous || conversationDay(previous.createdAt, timeZone) !== conversationDay(m.createdAt, timeZone)}
+          showTime={!next || !continuesMessageGroup(m, next, timeZone)}
           direct={direct}
           channelMentions={channelMentions}
           timeZone={timeZone}
@@ -850,9 +845,9 @@ export function ChatThread({
           // The chat opens at the newest message, so that is the first one painted.
           timingId={index === visibleMessages.length - 1 ? "chat-messages" : undefined}
         />
-      </MessageScrollerItem>
-    ))
-  ), [visibleMessages, timeZone, currentUserId, members, pins, reactTo,
+      );
+    })
+  ), [visibleMessages, outgoing, timeZone, currentUserId, members, pins, reactTo,
     removeMessage, beginEdit, editing, sending, recordingVoice, savingEdits,
     togglePin, startReply, showOriginal, conversationLoading, direct,
     channelMentions, reacting, frequentEmojis]);
@@ -986,7 +981,7 @@ export function ChatThread({
             </p>
           </div>
         ) : null}
-        {transcript}
+        <UploadProgress value={fileProgress}>{transcript}</UploadProgress>
 
         {replyTarget && !editing ? (
           <div className="flex shrink-0 items-center gap-2 border-t bg-muted/40 px-3 py-2" data-reply-composer>
@@ -1001,7 +996,7 @@ export function ChatThread({
           </div>
         ) : null}
 
-        {!editing && (pendingFiles.length > 0 || voiceDraft) ? (
+        {!editing && !sending && (pendingFiles.length > 0 || voiceDraft) ? (
           <div className="shrink-0 space-y-2 border-t bg-background/55 px-3 py-2.5 sm:pl-[max(1rem,calc((100%-64rem)/2))] sm:pr-[max(1rem,calc((100%-64rem)/2))]">
             {voiceDraft ? (
               <VoiceDraftPreview
@@ -1016,7 +1011,6 @@ export function ChatThread({
                 <DraftFileAttachment
                   key={`${f.name}-${i}`}
                   file={f}
-                  sending={sending}
                   onRemove={() =>
                     setPendingFiles((p) => p.filter((_, j) => j !== i))
                   }
@@ -1026,13 +1020,6 @@ export function ChatThread({
             ) : null}
             {pendingFiles.some(isChatVideo) ? <ChatVideoQualityControl quality={videoQuality} disabled={sending}
               onChange={quality => { setVideoQuality(quality); setSendError(null); }} /> : null}
-            {fileProgress ? <ChatFileProgress value={fileProgress} onCancel={() => sendController.current?.abort()} />
-              : sending && pendingFiles.length > 0 ? (
-              <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 aria-hidden className="size-3 animate-spin" />
-                Sending attachments…
-              </p>
-            ) : null}
             {voiceDraft ? (
               <p className="px-1 text-xs text-muted-foreground">
                 Add a short note or transcript below so the message can be read
@@ -1120,6 +1107,7 @@ export function ChatThread({
                 size="icon"
                 className="conversation-send size-11 lg:size-10"
                 aria-label="Send"
+                data-agent-confirm="Send this message"
                 disabled={
                   conversationLoading ||
                   sending ||
@@ -1129,11 +1117,7 @@ export function ChatThread({
                 }
                 onClick={() => void send()}
               >
-                {sending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Send className="size-4" />
-                )}
+                <Send className="size-4" />
               </Button>
             </>
           ) : null}
@@ -1144,11 +1128,9 @@ export function ChatThread({
 
 function DraftFileAttachment({
   file,
-  sending,
   onRemove,
 }: {
   file: File;
-  sending: boolean;
   onRemove: () => void;
 }) {
   const imageRef = useCallback((image: HTMLImageElement | null) => {
@@ -1161,7 +1143,7 @@ function DraftFileAttachment({
 
   return (
     <Attachment
-      state={sending ? "uploading" : "idle"}
+      state="idle"
       size="xs"
       className={cn(hasImagePreview && "w-52")}
     >
@@ -1189,7 +1171,6 @@ function DraftFileAttachment({
           type="button"
           className="size-10"
           aria-label={`Remove ${file.name}`}
-          disabled={sending}
           onClick={onRemove}
         >
           <X className="size-3.5" />
@@ -1220,8 +1201,59 @@ function ConversationLoadingState() {
   );
 }
 
-function MessageRow({
+function OutgoingProgress({ outgoing }: { outgoing: OutgoingMessage }) {
+  const progress = useContext(UploadProgress);
+  return progress && <ChatFileProgress value={progress} files={outgoing.files} onCancel={outgoing.cancel} />;
+}
+
+function MessageFiles({ files, voiceFile, isOwn }: {
+  files: (File | ChatMessageView["attachments"][number])[];
+  voiceFile?: File;
+  isOwn: boolean;
+}) {
+  return (
+    <AttachmentGroup className="flex-col gap-1 overflow-visible py-0 not-first:mt-1">
+      {files.map((file, index) => {
+        const saved = "fileId" in file ? file : null;
+        const name = "originalName" in file ? file.originalName : file.name;
+        const size = "sizeBytes" in file ? file.sizeBytes : file.size;
+        const key = saved?.attachmentId ?? `${name}-${index}`;
+        if (saved?.mimeType.startsWith("audio/") && saved.label === "voice") {
+          return <VoiceMessagePlayer key={key} id={saved.attachmentId}
+            src={`/api/files/${saved.fileId}/download?inline=1`} isOwn={isOwn} metadata={saved.audioMetadata} />;
+        }
+        if ("fileId" in file ? file.mimeType.startsWith("video/") : isChatVideo(file)) {
+          return <ChatVideoPlayer key={key} name={name} sizeBytes={size}
+            source={"fileId" in file ? file.fileId : file} />;
+        }
+        const voice = file === voiceFile;
+        return (
+          <Attachment key={key} size="sm" className="min-h-14 w-72 min-w-full flex-nowrap bg-background">
+            <AttachmentMedia className="bg-accent text-accent-foreground">
+              {voice ? <Mic className="size-4" /> : <FileText className="size-4" />}
+            </AttachmentMedia>
+            <AttachmentContent>
+              <AttachmentTitle title={name}>{voice ? "Voice message" : name}</AttachmentTitle>
+              <AttachmentDescription>{formatBytes(size)}</AttachmentDescription>
+            </AttachmentContent>
+            {saved && <AttachmentActions>
+              <AttachmentAction
+                render={<FileLink href={`/api/files/${saved.fileId}/download`} />}
+                aria-label={`Download ${name}`}
+              >
+                <Download className="size-3.5" />
+              </AttachmentAction>
+            </AttachmentActions>}
+          </Attachment>
+        );
+      })}
+    </AttachmentGroup>
+  );
+}
+
+const MessageRow = memo(function MessageRow({
   m,
+  outgoing,
   isOwn,
   members,
   currentUserId,
@@ -1233,7 +1265,8 @@ function MessageRow({
   onReply,
   onShowOriginal,
   replyDisabled,
-  showAuthor,
+  grouped,
+  startsDay,
   showTime,
   direct,
   channelMentions,
@@ -1246,6 +1279,7 @@ function MessageRow({
   timingId,
 }: {
   m: ChatMessageView;
+  outgoing?: OutgoingMessage;
   /** Element Timing name for useful-work measurement (see use-useful-work). */
   timingId?: string;
   isOwn: boolean;
@@ -1253,26 +1287,35 @@ function MessageRow({
   currentUserId: string;
   pin: ChatPinnedMessage | undefined;
   pinPending: boolean;
-  onReact: (emoji: string) => void;
-  onDelete: () => void;
-  onTogglePin: () => void;
-  onReply: () => void;
+  onReact: (messageId: string, emoji: string) => void;
+  onDelete: (messageId: string) => void;
+  onTogglePin: (message: ChatMessageView) => void;
+  onReply: (message: ChatMessageView) => void;
   onShowOriginal: (messageId: string) => void;
   replyDisabled: boolean;
-  showAuthor: boolean;
+  grouped: boolean;
+  startsDay: boolean;
   showTime: boolean;
   direct: boolean;
   channelMentions: boolean;
   timeZone?: string;
   reactionPending: boolean;
   frequentEmojis: string[];
-  onEdit: () => void;
+  onEdit: (message: ChatMessageView) => void;
   editDisabled: boolean;
   editPending: boolean;
 }) {
+  const showAuthor = !direct && !grouped;
+  const time = timeLabel(m.createdAt, timeZone);
+  const handleReaction = (emoji: string) => onReact(m.id, emoji);
   const previewUrl = m.content ? firstMessageLink(m.content) : null;
-  const otherAttachments = m.attachments.filter((attachment) => !canPreviewChatImage(attachment.mimeType));
-  const hasImages = otherAttachments.length < m.attachments.length;
+  const localImages = outgoing?.files.filter(file => canPreviewChatImage(uploadContentType(file)));
+  const otherAttachments = outgoing
+    ? outgoing.files.filter(file => !canPreviewChatImage(uploadContentType(file)))
+    : m.attachments.filter(attachment => !canPreviewChatImage(attachment.mimeType));
+  const hasImages = outgoing ? !!localImages?.length : otherAttachments.length < m.attachments.length;
+  const hasMedia = hasImages || otherAttachments.length > 0;
+  const remoteUpload = m.status === "uploading" && !m.id.startsWith("pending-");
   const initials = (m.authorName ?? "?")
     .split(" ")
     .map((s) => s[0])
@@ -1281,32 +1324,32 @@ function MessageRow({
     .toUpperCase();
   const photo = avatarSrc(m.authorImage);
 
-  return (
+  const message = (
     <Message
       align={isOwn ? "end" : "start"}
       className={cn("items-start", isOwn ? "pl-12" : direct ? "pr-12" : "pl-10 pr-12")}
     >
       <MessageContent className="w-fit max-w-[min(42rem,100%)] gap-1">
         <span className="sr-only">{m.authorName ?? "Teammate"}, {new Date(m.createdAt).toLocaleString("en", { timeZone })}</span>
-        {(!isOwn && showAuthor) || m.status !== "sent" || pin || editPending ? <MessageHeader className={cn("flex-wrap gap-2 px-1", isOwn && "justify-end")}>
+        {(!isOwn && showAuthor) || m.status === "failed" || pin || editPending ? <MessageHeader className={cn("flex-wrap gap-2 px-1", isOwn && "justify-end")}>
           {!isOwn && showAuthor ? <span className="truncate font-semibold text-foreground">{m.authorName ?? "Teammate"}</span> : null}
-          {m.status === "uploading" ? <span role="status" className="inline-flex items-center gap-1"><Loader2 className="size-3 animate-spin" />{m.attachments.length > 0 ? "Uploading…" : "Sending…"}</span> : m.status === "failed" ? <span role="status" className="text-destructive">Attachment failed</span> : null}
+          {m.status === "failed" ? <span role="status" className="text-destructive">Attachment failed</span> : null}
           {pin ? <span className="inline-flex min-w-0 items-center gap-1 text-primary"><Pin aria-hidden className="size-3 shrink-0" /><span className="truncate">{pinnedByLabel(pin, currentUserId)}</span></span> : null}
           {editPending ? <span role="status" className="inline-flex items-center gap-1"><Loader2 aria-hidden className="size-3 animate-spin" />Saving edit…</span> : null}
         </MessageHeader> : null}
 
-        <MessageActions m={m} isOwn={isOwn} pin={!!pin} time={timeLabel(m.createdAt, timeZone)} frequentEmojis={frequentEmojis}
-          onEdit={onEdit} editDisabled={editDisabled} editPending={editPending}
-          onReply={onReply} replyDisabled={replyDisabled}
+        <MessageActions m={m} isOwn={isOwn} pin={!!pin} time={time} frequentEmojis={frequentEmojis}
+          onEdit={() => onEdit(m)} editDisabled={editDisabled} editPending={editPending}
+          onReply={() => onReply(m)} replyDisabled={replyDisabled}
           reactionPending={reactionPending} pinPending={pinPending}
-          onReact={onReact} onTogglePin={onTogglePin} onDelete={onDelete}>
+          onReact={handleReaction} onTogglePin={() => onTogglePin(m)} onDelete={() => onDelete(m.id)}>
           {!isOwn && !direct && showAuthor ? <MessageAvatar aria-hidden="true" className="absolute right-full bottom-0 mr-2 size-8 min-w-8 rounded-full bg-muted text-xs font-semibold">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo} alt="" className="size-full object-cover" />
             ) : initials}
           </MessageAvatar> : null}
-          {m.content || m.replyTo || hasImages ? (
+          {m.content || m.replyTo || hasMedia || remoteUpload ? (
             <Bubble
               variant={isOwn ? "default" : "secondary"}
               align={isOwn ? "end" : "start"}
@@ -1315,15 +1358,18 @@ function MessageRow({
               <BubbleContent
                 className={cn(
                   "min-h-11 whitespace-pre-wrap py-2.5 text-[15px] leading-relaxed lg:text-sm",
-                  hasImages && "w-min p-1 whitespace-normal",
+                  hasMedia && "w-min p-1 whitespace-normal",
                   isOwn
                     ? "conversation-own-bubble bg-primary text-primary-foreground"
                     : "conversation-incoming-bubble text-foreground"
                 )}
               >
-                {hasImages ? <ChatImageGallery attachments={m.attachments} /> : null}
+                {hasImages && <ChatImageGallery attachments={m.attachments} localImages={localImages} />}
+                {otherAttachments.length > 0 && (
+                  <MessageFiles files={otherAttachments} voiceFile={outgoing?.voiceFile} isOwn={isOwn} />
+                )}
                 {m.content || m.replyTo ? (
-                  <div {...(timingId ? elementTiming(timingId) : undefined)} className={hasImages ? "px-2 py-1.5 whitespace-pre-wrap" : undefined}>
+                  <div {...(timingId ? elementTiming(timingId) : undefined)} className={hasMedia ? "px-2 py-1.5 whitespace-pre-wrap" : undefined}>
                     {m.replyTo ? (
                       <button
                         type="button"
@@ -1350,64 +1396,22 @@ function MessageRow({
                     {previewUrl && m.status === "sent" && !editPending ? <MessageLinkPreview key={`${m.id}:${previewUrl}`} messageId={m.id} url={previewUrl} isOwn={isOwn} /> : null}
                   </div>
                 ) : null}
+                {outgoing && <OutgoingProgress outgoing={outgoing} />}
+                {remoteUpload && (
+                  <span role="status" className="flex items-center gap-1.5 px-2 py-1 text-xs">
+                    <Loader2 aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+                    Uploading attachments…
+                  </span>
+                )}
               </BubbleContent>
-
             </Bubble>
           ) : null}
-
-          {otherAttachments.length > 0 ? (
-            <AttachmentGroup
-              className={cn(
-                "max-w-full flex-wrap gap-2 overflow-visible py-0",
-                isOwn ? "justify-end" : "justify-start"
-              )}
-            >
-              {otherAttachments.map((a) => (
-                a.mimeType.startsWith("audio/") && a.label === "voice" ? (
-                  <VoiceMessagePlayer
-                    key={a.attachmentId}
-                    id={a.attachmentId}
-                    src={`/api/files/${a.fileId}/download?inline=1`}
-                    isOwn={isOwn}
-                    metadata={a.audioMetadata}
-                  />
-                ) : a.mimeType.startsWith("video/") ? (
-                  <ChatVideoPlayer key={a.attachmentId} fileId={a.fileId} name={a.originalName} sizeBytes={a.sizeBytes} />
-                ) : (
-                <Attachment
-                  key={a.attachmentId}
-                  size="sm"
-                  state={m.status === "uploading" ? "uploading" : "done"}
-                  className="max-w-full bg-background/80 lg:max-w-[18rem]"
-                >
-                  <AttachmentMedia className="bg-accent text-accent-foreground">
-                    <FileText className="size-4" />
-                  </AttachmentMedia>
-                  <AttachmentContent>
-                    <AttachmentTitle>{a.originalName}</AttachmentTitle>
-                    <AttachmentDescription>
-                      {formatBytes(a.sizeBytes)}
-                    </AttachmentDescription>
-                  </AttachmentContent>
-                  <AttachmentActions>
-                    <AttachmentAction
-                      render={<FileLink href={`/api/files/${a.fileId}/download`} />}
-                      aria-label={`Download ${a.originalName}`}
-                    >
-                      <Download className="size-3.5" />
-                    </AttachmentAction>
-                  </AttachmentActions>
-                </Attachment>
-                )
-              ))}
-            </AttachmentGroup>
-          ) : null}
-
         </MessageActions>
 
-        <MessageReactions reactions={m.reactions} isOwn={isOwn} pending={reactionPending} onReact={onReact} />
-        {showTime || m.editedAt || (isOwn && m.status === "sent") ? <div className={cn("flex flex-wrap items-center gap-1.5 px-1 text-[11px] tabular-nums text-muted-foreground", isOwn && "self-end justify-end")}>
-          {showTime || m.editedAt ? <time dateTime={m.createdAt}>{timeLabel(m.createdAt, timeZone)}</time> : null}
+        <MessageReactions reactions={m.reactions} isOwn={isOwn} pending={reactionPending} onReact={handleReaction} />
+        {!outgoing && (showTime || m.editedAt || (isOwn && m.status === "sent")) ? <div className={cn("flex flex-wrap items-center gap-1.5 px-1 text-[11px] tabular-nums text-muted-foreground", isOwn && "self-end justify-end")}>
+          {m.id.startsWith("pending-") && <span role="status">Sending…</span>}
+          {showTime || m.editedAt ? <time dateTime={m.createdAt}>{time}</time> : null}
           {m.editedAt ? <span title={`Edited ${new Date(m.editedAt).toLocaleString("en", { timeZone })}`}>Edited</span> : null}
           <MessageReceipt message={m} direct={direct} />
         </div> : null}
@@ -1416,4 +1420,21 @@ function MessageRow({
 
     </Message>
   );
-}
+
+  return (
+    <MessageScrollerItem
+      data-message-id={m.id}
+      tabIndex={-1}
+      className={cn(
+        "rounded-xl transition-colors duration-500 motion-reduce:transition-none data-[pin-highlight=true]:bg-primary/10",
+        grouped ? "pt-1" : "pt-3",
+        m.id.startsWith("pending-") && "optimistic-item-in"
+      )}
+    >
+      {startsDay ? (
+        <p className="mb-3 pt-1 text-center text-[11px] leading-4 text-muted-foreground"><time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleDateString("en", { timeZone, dateStyle: "medium" })}</time></p>
+      ) : null}
+      {message}
+    </MessageScrollerItem>
+  );
+});

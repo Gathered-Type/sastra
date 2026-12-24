@@ -1,13 +1,16 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { lectioSsoIdentities } from "@/lib/db/schema";
+import { lectioUserLinks, user } from "@/lib/db/schema";
 import type { IntegrationTransaction } from "./endpoint";
-import { IntegrationError } from "./protocol/contract";
 
-/** Administrative assignment matching alone never delegates a person's authority. */
-export async function assertVerifiedLectioActor(tx: IntegrationTransaction, origin: string, userId: string, subject: string) {
-  const [identity] = await tx.select({ id: lectioSsoIdentities.id }).from(lectioSsoIdentities).where(and(
-    eq(lectioSsoIdentities.issuer, `${origin}/api/auth`), eq(lectioSsoIdentities.userId, userId), eq(lectioSsoIdentities.subject, subject),
-  )).for("share");
-  if (!identity) throw new IntegrationError("identity_required", "Link your existing accounts in Profile settings before managing work across apps.", 403);
+/** The caller holds the connection lock. Shared sign-in has no role in project access. */
+export function confirmedMatches(connectionId: string) {
+  return and(eq(lectioUserLinks.connectionId, connectionId), eq(lectioUserLinks.adminConfirmed, true));
+}
+
+export async function matchedLectioActor(tx: IntegrationTransaction, connectionId: string, actorId: string) {
+  const [person] = await tx.select({ id: user.id, role: user.role, active: user.isActive, bot: user.isBot }).from(lectioUserLinks)
+    .innerJoin(user, eq(user.id, lectioUserLinks.userId))
+    .where(and(confirmedMatches(connectionId), eq(lectioUserLinks.remoteUserId, actorId))).for("share", { of: user });
+  return person?.active && !person.bot ? person : null;
 }

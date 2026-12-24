@@ -1,7 +1,7 @@
 import "server-only";
 
 import { addDays } from "date-fns";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Db } from "@/lib/db";
 import {
@@ -13,13 +13,89 @@ import {
   tasks,
   units,
 } from "@/lib/db/schema";
-import type { ProposedPlan } from "@/lib/ai/types";
+import type { ProposedPlan, ProposedTask } from "@/lib/ai/types";
 
 /** The transaction handle drizzle passes to db.transaction(...). */
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 function ymd(d: Date): string {
   return d.toISOString().slice(0, 10);
+}
+
+type Unit = { id: string; name: string };
+type PlanTask = {
+  name: string;
+  description?: string | null;
+  isPerUnit?: boolean;
+  offsetDays?: number | null;
+  sourceTaskTemplateId?: string;
+  assignedTo?: string | null;
+};
+
+// Bound each statement even when a stage expands across hundreds of chapters.
+const INSERT_BATCH = 500;
+
+async function insertUnits(tx: Tx, projectId: string, names?: string[]) {
+  const rows = (names ?? []).map(name => name.trim()).filter(Boolean)
+    .map((name, orderIndex) => ({ projectId, name, orderIndex }));
+  const created = [];
+  for (let i = 0; i < rows.length; i += INSERT_BATCH) {
+    const batch = await tx.insert(units).values(rows.slice(i, i + INSERT_BATCH))
+      .returning({ id: units.id, name: units.name, orderIndex: units.orderIndex });
+    created.push(...batch);
+  }
+  return created.sort((a, b) => a.orderIndex - b.orderIndex);
+}
+
+function proposedTask({ name, description, offsetDays, isPerUnit }: ProposedTask): PlanTask {
+  return { name, description, offsetDays, isPerUnit };
+}
+
+async function insertPhaseTasks(
+  tx: Tx,
+  phase: { projectId: string; phaseId: string; start: Date; createdBy?: string },
+  unitRows: Unit[],
+  templates: PlanTask[]
+) {
+  type TaskInput = Pick<typeof tasks.$inferInsert,
+    "unitId" | "title" | "description" | "assignedTo" | "sourceTaskTemplateId" | "dueDate" | "orderIndex">;
+  const batch: TaskInput[] = [];
+
+  // Send one parameter for the varying fields instead of constructing a
+  // full SQL values list with every default column repeated for each task.
+  async function flush() {
+    await tx.execute(sql`
+      insert into ${tasks} (project_id, phase_id, created_by, unit_id, title, description,
+        assigned_to, source_task_template_id, due_date, order_index, status, priority)
+      select ${phase.projectId}, ${phase.phaseId}, ${phase.createdBy ?? null},
+        "unitId", title, description, "assignedTo", "sourceTaskTemplateId", "dueDate", "orderIndex",
+        'todo', 'medium'
+      from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) as input(
+        "unitId" uuid, title text, description text, "assignedTo" text,
+        "sourceTaskTemplateId" uuid, "dueDate" date, "orderIndex" integer
+      )
+    `);
+    batch.length = 0;
+  }
+
+  let orderIndex = 0;
+  for (const task of templates) {
+    const dueDate = ymd(addDays(phase.start, task.offsetDays ?? 0));
+    // A per-unit task without chapters still creates one project-wide task.
+    for (const unit of task.isPerUnit && unitRows.length ? unitRows : [null]) {
+      batch.push({
+        sourceTaskTemplateId: task.sourceTaskTemplateId,
+        assignedTo: task.assignedTo,
+        unitId: unit?.id,
+        title: unit ? `${task.name} — ${unit.name}` : task.name,
+        description: task.description,
+        dueDate,
+        orderIndex: orderIndex++,
+      });
+      if (batch.length === INSERT_BATCH) await flush();
+    }
+  }
+  if (batch.length) await flush();
 }
 
 /**
@@ -40,25 +116,18 @@ export async function materializePlan(
 ) {
   const start = opts.startDate ?? new Date();
 
-  // 1. Units (chapters / episodes), if any.
-  const unitRows: { id: string; name: string }[] = [];
-  const names = (opts.unitNames ?? [])
-    .map((n) => n.trim())
-    .filter(Boolean);
-  for (let i = 0; i < names.length; i++) {
-    const [u] = await tx
-      .insert(units)
-      .values({ projectId: opts.projectId, name: names[i], orderIndex: i })
-      .returning({ id: units.id, name: units.name });
-    unitRows.push(u);
-  }
-
-  // 2. Walk phase templates in order, instantiating phases + their tasks.
+  const unitRows = await insertUnits(tx, opts.projectId, opts.unitNames);
   const pts = await tx
     .select()
     .from(phaseTemplates)
     .where(eq(phaseTemplates.planTemplateId, opts.planTemplateId))
     .orderBy(asc(phaseTemplates.orderIndex));
+
+  if (!pts.length) return;
+  const templates = await tx.select().from(taskTemplates)
+    .where(inArray(taskTemplates.phaseTemplateId, pts.map(pt => pt.id)))
+    .orderBy(asc(taskTemplates.orderIndex));
+  const tasksByPhase = Map.groupBy(templates, task => task.phaseTemplateId);
 
   let phaseStart = start;
 
@@ -80,45 +149,15 @@ export async function materializePlan(
       })
       .returning({ id: phases.id });
 
-    const tts = await tx
-      .select()
-      .from(taskTemplates)
-      .where(eq(taskTemplates.phaseTemplateId, pt.id))
-      .orderBy(asc(taskTemplates.orderIndex));
-
-    let order = 0;
-    for (const tt of tts) {
-      const due = ymd(addDays(phaseStart, tt.defaultOffsetDays ?? 0));
-      const base = {
-        projectId: opts.projectId,
-        phaseId: phaseRow.id,
-        status: "todo" as const,
-        priority: "medium" as const,
-        dueDate: due,
-        createdBy: opts.createdBy,
-        sourceTaskTemplateId: tt.id,
-      };
-
-      if (tt.isPerUnit && unitRows.length > 0) {
-        for (const u of unitRows) {
-          await tx.insert(tasks).values({
-            ...base,
-            unitId: u.id,
-            title: `${tt.name} — ${u.name}`,
-            description: tt.description,
-            orderIndex: order++,
-          });
-        }
-      } else {
-        await tx.insert(tasks).values({
-          ...base,
-          title: tt.name,
-          description: tt.description,
-          orderIndex: order++,
-        });
-      }
-    }
-
+    await insertPhaseTasks(tx, {
+      projectId: opts.projectId, phaseId: phaseRow.id, start: phaseStart, createdBy: opts.createdBy,
+    }, unitRows, (tasksByPhase.get(pt.id) ?? []).map(task => ({
+      name: task.name,
+      description: task.description,
+      isPerUnit: task.isPerUnit,
+      offsetDays: task.defaultOffsetDays,
+      sourceTaskTemplateId: task.id,
+    })));
     if (phaseDue) phaseStart = phaseDue;
   }
 }
@@ -139,17 +178,7 @@ export async function materializeAiPlan(
 ) {
   const start = opts.startDate ?? new Date();
 
-  const unitRows: { id: string; name: string }[] = [];
-  const names = (opts.plan.suggestedUnits ?? [])
-    .map((n) => n.trim())
-    .filter(Boolean);
-  for (let i = 0; i < names.length; i++) {
-    const [u] = await tx
-      .insert(units)
-      .values({ projectId: opts.projectId, name: names[i], orderIndex: i })
-      .returning({ id: units.id, name: units.name });
-    unitRows.push(u);
-  }
+  const unitRows = await insertUnits(tx, opts.projectId, opts.plan.suggestedUnits);
 
   let phaseStart = start;
   for (let pi = 0; pi < opts.plan.phases.length; pi++) {
@@ -169,37 +198,9 @@ export async function materializeAiPlan(
       })
       .returning({ id: phases.id });
 
-    let order = 0;
-    for (const t of ph.tasks) {
-      const due = ymd(addDays(phaseStart, t.offsetDays ?? 0));
-      const base = {
-        projectId: opts.projectId,
-        phaseId: phaseRow.id,
-        status: "todo" as const,
-        priority: "medium" as const,
-        dueDate: due,
-        createdBy: opts.createdBy,
-      };
-      if (t.isPerUnit && unitRows.length > 0) {
-        for (const u of unitRows) {
-          await tx.insert(tasks).values({
-            ...base,
-            unitId: u.id,
-            title: `${t.name} — ${u.name}`,
-            description: t.description,
-            orderIndex: order++,
-          });
-        }
-      } else {
-        await tx.insert(tasks).values({
-          ...base,
-          title: t.name,
-          description: t.description,
-          orderIndex: order++,
-        });
-      }
-    }
-
+    await insertPhaseTasks(tx, {
+      projectId: opts.projectId, phaseId: phaseRow.id, start: phaseStart, createdBy: opts.createdBy,
+    }, unitRows, ph.tasks.map(proposedTask));
     if (phaseDue) phaseStart = phaseDue;
   }
 }
@@ -228,17 +229,9 @@ export async function materializeAiPlanIntoProject(
     .from(units)
     .where(eq(units.projectId, projectId))
     .orderBy(asc(units.orderIndex));
-  const unitRows = existingUnits.map((u) => ({ id: u.id, name: u.name }));
-  if (unitRows.length === 0) {
-    const names = (plan.suggestedUnits ?? []).map((n) => n.trim()).filter(Boolean);
-    for (let i = 0; i < names.length; i++) {
-      const [u] = await tx
-        .insert(units)
-        .values({ projectId, name: names[i], orderIndex: i })
-        .returning({ id: units.id, name: units.name });
-      unitRows.push(u);
-    }
-  }
+  const unitRows = existingUnits.length
+    ? existingUnits
+    : await insertUnits(tx, projectId, plan.suggestedUnits);
 
   // Append after existing phases; anchor at the project start / last phase due.
   const existing = await tx
@@ -294,39 +287,12 @@ export async function materializeAiPlanIntoProject(
       })
       .returning({ id: phases.id });
 
-    let order = 0;
-    for (const t of ph.tasks) {
-      const taskRoleKey = t.roleKey ?? ph.roleKey;
-      const assignedTo = taskRoleKey ? userByRole.get(taskRoleKey) ?? null : null;
-      const due = ymd(addDays(phaseStart, t.offsetDays ?? 0));
-      const base = {
-        projectId,
-        phaseId: phaseRow.id,
-        status: "todo" as const,
-        priority: "medium" as const,
-        dueDate: due,
-        assignedTo,
-        createdBy: opts.createdBy,
-      };
-      if (t.isPerUnit && unitRows.length > 0) {
-        for (const u of unitRows) {
-          await tx.insert(tasks).values({
-            ...base,
-            unitId: u.id,
-            title: `${t.name} — ${u.name}`,
-            description: t.description,
-            orderIndex: order++,
-          });
-        }
-      } else {
-        await tx.insert(tasks).values({
-          ...base,
-          title: t.name,
-          description: t.description,
-          orderIndex: order++,
-        });
-      }
-    }
+    await insertPhaseTasks(tx, {
+      projectId, phaseId: phaseRow.id, start: phaseStart, createdBy: opts.createdBy,
+    }, unitRows, ph.tasks.map(task => {
+      const key = task.roleKey ?? ph.roleKey;
+      return { ...proposedTask(task), assignedTo: key ? userByRole.get(key) ?? null : null };
+    }));
     if (phaseDue) phaseStart = phaseDue;
   }
 }

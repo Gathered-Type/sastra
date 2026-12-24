@@ -16,8 +16,13 @@ import postgres from "postgres";
 
 import {
   chatChannels,
+  chatChannelMembers,
   chatMessages,
+  notifications,
   projects,
+  printContacts,
+  printQuotes,
+  printRuns,
   tasks,
   user,
   userGuidanceDismissals,
@@ -99,6 +104,8 @@ async function main() {
       orgName: "Browser Test Ministry",
       sourceLanguage: "English",
       targetLanguage: "Portuguese",
+      // Set the test freight rate explicitly. A new installation may have no rate yet.
+      rateShippingPerCbm: "210.00",
       setupCompletedAt: new Date(),
     };
     await db
@@ -118,6 +125,22 @@ async function main() {
       .insert(projects)
       .values({ slug: "browser-test-book", title: "Browser Test Book", status: "active", kind: "book" })
       .returning({ id: projects.id });
+
+    // Each browser saves its own budget. Keep the shipping fixture independent.
+    await db.insert(projects).values(["chromium-desktop", "chromium-phone", "webkit-phone"].map(name => ({
+      slug: `walkthrough-${name}`, title: `Walkthrough ${name}`, status: "proposal" as const, kind: "book" as const,
+    })));
+    await db.insert(printContacts).values({ name: "Test printer", email: "printer@example.test" });
+
+    // The printer price was selected before freight was reviewed.
+    const [run] = await db.insert(printRuns).values({
+      projectId: project.id, title: "First printing", status: "quote_received",
+    }).returning({ id: printRuns.id });
+    await db.insert(printQuotes).values({
+      projectId: project.id, runId: run.id, reviewStatus: "estimated",
+      quantityCps: 1200, totalAmount: "945.00", trimWidthMm: "160", trimHeightMm: "240",
+      textPages: 128, textSpec: "80 gsm paper",
+    });
 
     const today = new Date();
     const dayOffset = (days: number) => {
@@ -174,6 +197,25 @@ async function main() {
     await seedMessages(general.id, 120);
     await seedMessages(projectChannel.id, 60);
 
+    const [teammate] = await db.insert(user).values({
+      id: randomUUID(), name: "Fixture Chat Teammate", email: "fixture-chat@example.test",
+    }).returning({ id: user.id });
+    const chatReads: Record<string, { channelId: string; notificationTitle: string }> = {};
+    for (const engine of ["chromium-desktop", "chromium-phone", "webkit-phone"]) {
+      const [channel] = await db.insert(chatChannels).values({ name: `Receipt ${engine}`, kind: "custom" }).returning();
+      await db.insert(chatChannelMembers).values([admin.id, teammate.id].map(userId => ({ channelId: channel.id, userId })));
+      const messageId = orderedId(Date.now(), Object.keys(chatReads).length);
+      await db.insert(chatMessages).values({
+        id: messageId, channelId: channel.id, userId: teammate.id, content: "The draft is ready for a review.",
+      });
+      const notificationTitle = `Review the draft in ${engine}`;
+      await db.insert(notifications).values({
+        userId: admin.id, type: "mention", title: notificationTitle, link: `/chat/${channel.id}`,
+        data: { channelId: channel.id, messageId },
+      });
+      chatReads[engine] = { channelId: channel.id, notificationTitle };
+    }
+
     const [wikiSubject] = await db.insert(wikiSubjects).values({
       title: "Browser tutorials", slug: "browser-tutorials", createdBy: admin.id,
     }).returning();
@@ -200,6 +242,7 @@ async function main() {
     writeFileSync(
       join(state, "fixtures.json"),
       JSON.stringify({
+        chatReads,
         wiki,
         projectSlug: "browser-test-book",
         generalChannelId: general.id,

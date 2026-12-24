@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireProjectRecord } from "@/lib/auth/project-access";
+import { requireProjectRecord } from "@/lib/auth/operation-project";
 import { db } from "@/lib/db";
 import { phases, projects } from "@/lib/db/schema";
 import { logActivity } from "@/lib/activity/log";

@@ -1,17 +1,19 @@
 import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { taskSourceHref } from "@/lib/email/task-source";
 import { Inbox, Mail } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
 import { inboxHref, inboxPage } from "@/lib/email/inbox-filters";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/search-input";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { countThreadsNeedingReview, listThreadsPage, type ThreadStatus } from "@/lib/email/queries";
 import { getProjectHeader } from "@/lib/projects/queries";
 import { isCorrespondenceCaptureEnabled } from "@/lib/gmail";
 import { EmptyState, PageHero, PageShell } from "@/components/cockpit";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +26,13 @@ const STATUS_VARIANT: Record<ThreadStatus, "default" | "secondary" | "outline"> 
   done: "outline",
 };
 
+const STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  { value: "open", label: "Open" },
+  { value: "waiting", label: "Waiting" },
+  { value: "done", label: "Done" },
+];
+
 const FILTERS = [
   { key: "review", label: "Needs review", href: "/correspondence?bucket=review" },
   { key: "project", label: "Project related", href: "/correspondence" },
@@ -35,6 +44,7 @@ export default async function CorrespondencePage({
   searchParams,
 }: {
   searchParams: Promise<{
+    task?: string;
     status?: string;
     needsLinking?: string;
     bucket?: string;
@@ -45,6 +55,11 @@ export default async function CorrespondencePage({
 }) {
   await requireRole("manager");
   const sp = await searchParams;
+  if (sp.task) {
+    const href = await taskSourceHref(sp.task);
+    if (!href) notFound();
+    redirect(href);
+  }
   const status = (["open", "waiting", "done"].includes(sp.status ?? "")
     ? sp.status
     : undefined) as ThreadStatus | undefined;
@@ -99,8 +114,23 @@ export default async function CorrespondencePage({
       <form action="/correspondence" className="grid max-w-4xl items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <input type="hidden" name="bucket" value={bucket} />
         {sp.project ? <input type="hidden" name="project" value={sp.project} /> : null}
-        <div className="min-w-0 flex-1 space-y-1"><Label htmlFor="email-search">Search subject or linked project</Label><Input id="email-search" name="q" defaultValue={sp.q ?? ""} /></div>
-        <div className="space-y-1"><Label htmlFor="email-status">Status</Label><select id="email-status" name="status" defaultValue={status ?? ""} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="">All statuses</option><option value="open">Open</option><option value="waiting">Waiting</option><option value="done">Done</option></select></div>
+        <Field className="min-w-0">
+          <FieldLabel>Search subject or linked project</FieldLabel>
+          <SearchInput id="email-search" name="q" defaultValue={sp.q ?? ""} className="h-10" />
+        </Field>
+        <Field className="sm:w-36">
+          <FieldLabel>Status</FieldLabel>
+          <Select name="status" items={STATUS_OPTIONS} defaultValue={status ?? ""}>
+            <SelectTrigger id="email-status" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              {STATUS_OPTIONS.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
         <Button type="submit">Search email</Button>
         {sp.q || sp.status || sp.project ? <Link href={inboxHref({ bucket })} className={buttonVariants({ variant: "ghost" })}>Clear filters</Link> : null}
       </form>

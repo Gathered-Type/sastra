@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { formatInTimeZone } from "date-fns-tz";
 
 import { db } from "@/lib/db";
@@ -45,35 +45,42 @@ export async function getMyOpenStandup(userId: string) {
 }
 
 export async function getStandupView(now = new Date()): Promise<StandupViewItem[]> {
-  const all = await db.select().from(standups).orderBy(standups.name);
-  return Promise.all(all.map(async (s) => {
-    const localDate = formatInTimeZone(now, s.timezone, "yyyy-MM-dd");
-    const [runs, [report]] = await Promise.all([db
-      .select({ userName: user.name, status: standupRuns.status })
-      .from(standupRuns)
-      .innerJoin(user, eq(user.id, standupRuns.userId))
-      .where(and(eq(standupRuns.standupId, s.id), eq(standupRuns.runDate, localDate))),
-      db
-      .select({ runDate: standupReports.runDate, summary: standupReports.summary })
-      .from(standupReports)
-      .where(eq(standupReports.standupId, s.id))
-      .orderBy(desc(standupReports.runDate))
-      .limit(1),
-    ]);
+  const latestReport = db
+    .select({ runDate: standupReports.runDate, summary: standupReports.summary })
+    .from(standupReports)
+    .where(eq(standupReports.standupId, standups.id))
+    .orderBy(desc(standupReports.runDate))
+    .limit(1)
+    .as("latest_report");
+  const all = await db
+    .select({ id: standups.id, name: standups.name, timezone: standups.timezone,
+      runDate: latestReport.runDate, summary: latestReport.summary })
+    .from(standups)
+    .leftJoinLateral(latestReport, sql`true`)
+    .orderBy(standups.name);
+  if (!all.length) return [];
 
+  // A single instant can be a different workday for each team.
+  const days = new Map<string, string>();
+  const views = all.map(({ id, name, timezone, runDate, summary }): StandupViewItem => {
+    const localDate = days.get(timezone) ?? formatInTimeZone(now, timezone, "yyyy-MM-dd");
+    days.set(timezone, localDate);
     return {
-      id: s.id,
-      name: s.name,
-      timezone: s.timezone,
-      localDate,
-      runs,
-      report: report
-        ? {
-            runDate: report.runDate,
-            people:
-              (report.summary as { people?: ReportPerson[] })?.people ?? [],
-          }
-        : null,
+      id, name, timezone, localDate, runs: [],
+      report: runDate ? { runDate, people: (summary as { people?: ReportPerson[] })?.people ?? [] } : null,
     };
-  }));
+  });
+  const byDate = Map.groupBy(views, view => view.localDate);
+  const runs = await db
+    .select({ standupId: standupRuns.standupId, userName: user.name, status: standupRuns.status })
+    .from(standupRuns)
+    .innerJoin(user, eq(user.id, standupRuns.userId))
+    .where(or(...Array.from(byDate, ([date, group]) =>
+      and(eq(standupRuns.runDate, date), inArray(standupRuns.standupId, group.map(view => view.id)))
+    )));
+  const byId = new Map(views.map(view => [view.id, view]));
+  for (const { standupId, userName, status } of runs) {
+    byId.get(standupId)!.runs.push({ userName, status });
+  }
+  return views;
 }

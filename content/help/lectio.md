@@ -2,9 +2,9 @@
 title: "Lectio translation projects"
 category: "Publishing"
 roles: [member, manager, admin]
-keywords: [Lectio, translation, integration, workflow, connect, disconnect, sync, chapters, assignment, translated files, reopen, team, project defaults, schedule, deadlines, start date, Sastra Cloud, paid, self-hosted, modules, shared sign-in, link account, different emails, match teammates, ownership, administrator approval, connection history, create project, Sastra only, Sastra and Lectio, create in both systems]
+keywords: [Lectio, translation, integration, workflow, connect, disconnect, sync, chapters, assignment, translated files, reopen, team, project settings, project mapping, confirm mapping and connect, disabled button, keep only in Lectio, book, article, project defaults, schedule, deadlines, start date, Sastra Cloud, paid, self-hosted, modules, shared sign-in, link account, different emails, match teammates, email suggestions, confirm match, ownership, administrator approval, connection history, create project, Sastra only, Sastra and Lectio, create in both apps]
 order: 65
-summary: "Create projects in Sastra only or in Sastra and Lectio, review existing matches, link accounts, and manage shared schedules."
+summary: "Choose a saved workflow mapping for a book or article, connect existing projects, link accounts, and manage shared schedules."
 ---
 
 ## Connect your team
@@ -47,19 +47,25 @@ editable independently, disconnect their project before disabling the module.
 ## Link an existing project
 
 Existing projects start **not connected**, even after their team is linked. No projects
-are automatically matched or copied. Open a Sastra project's **Translation** tab and
-turn on **Connected to Lectio**, or use **Connected to Sastra** on the Lectio project.
+are automatically matched or copied. Choose **Connect to Lectio** in Sastra’s **Project settings** or
+**Translation** tab. In Lectio, choose **Connect to Sastra** on the project.
 Choose the connected team when there is more than one.
 
 The review dialog checks existing projects first. Compare the title, languages, and
 project ID; a suggested match never connects automatically. Choose an existing project,
-or explicitly choose **Create a separate project** if none is right. Cancel leaves both
+or explicitly choose **Create a new Lectio project** if none is right. Cancel leaves both
 projects unchanged. You need permission to manage the project; checking from Lectio also
-requires your verified account link and management access to the Sastra project.
+requires an admin-confirmed teammate match and management access to the Sastra project.
 
-An existing-project choice opens workflow mapping in Sastra. Match every Lectio step to a
-Sastra phase, or choose **Keep only in Lectio**. Several steps can share a phase; its
-task finishes only when every mapped step finishes.
+When you choose an existing project, Sastra suggests stages using your team’s saved
+mapping and matching stage names. Check the choices and change any that need adjusting.
+Several Lectio steps can share a Sastra stage. Its task finishes when all those steps finish.
+
+If **Confirm mapping and connect** is disabled, read the message beside it.
+Choose **Go to step** to reach the first step that needs a choice. Pick a Sastra
+stage or **Keep only in Lectio** for each step. At least one step needs a Sastra stage.
+For **Next publishing stage**, keep **Manage manually** or choose a stage after
+all the stages you matched. Confirm to start syncing.
 
 Choose **Reuse existing project units** when a document already has a Sastra unit.
 A single task in each mapped phase is reused with its dates and history; Lectio then
@@ -72,24 +78,31 @@ each app belongs to the same person. Matching does not grant project access. A l
 assignee must be active and already belong to the Sastra project. Unmatched people
 remain visible by name in the translation overview.
 
-The email addresses in the two apps do not need to match. Use **Match teammates**
-to choose the same person's existing accounts. Review both names and emails, then
-choose **Confirm teammate match**. This match does not link sign-in or grant a role.
+Choose **Match teammates**. Sastra suggests a pair when an email appears once
+in each app and both accounts are available. If the emails differ, choose the
+Sastra teammate beside the Lectio account. You can change a suggestion or
+choose **Leave unmatched**.
 
-To correct a mistake, choose **Remove match** and review the confirmation. Sastra
-refreshes affected assignments and stops pending requests using the old match.
-Accounts, completed work, files, and history stay saved. You can remove a match
-while synchronization is paused. If shared sign-in already verifies that match,
-the person must first use their usual Sastra login and **Unlink shared sign-in**
-in Profile. An administrator cannot move a verified sign-in identity to someone else.
+Check both names and email addresses, then choose **Confirm match** in that row.
+Only **Matched** pairs are confirmed. This lets teammates use their existing
+permissions to connect projects, edit schedules, assign work and send source files.
+Each person can optionally link their accounts in Profile for shared sign-in.
+
+To correct a mistake, choose **Remove match**, then **Confirm removal** in the
+same row. Sastra refreshes affected assignments and stops pending requests using
+the old match. Accounts, completed work, files, and history stay saved.
+Removing a match leaves shared sign-in unchanged.
+Only the account owner can unlink shared sign-in in Profile. If a new match conflicts
+with an existing sign-in link, check both accounts before proceeding.
 
 ## Link sign-in to your existing Lectio account
 
 Your server administrator must first enable shared sign-in for the deployment.
 A Sastra administrator can then choose **Enable shared sign-in** in **Settings →
-Lectio** for the connected team. Each person opens **Settings → Profile → Link
-Lectio**, signs in to their existing Lectio account, and reviews both accounts in
-Sastra. Their emails can be different. Select **These accounts are mine**, then
+Lectio** for the connected team. Shared sign-in is optional. You can start with
+any active session from your usual Sastra login. Open **Settings → Profile → Link
+Lectio**, sign in to your existing Lectio account, and review both accounts in
+Sastra. The emails can be different. Select **These accounts are mine**, then
 **Link these accounts**. Nothing is linked until this final confirmation.
 
 This links two existing accounts. It does not create accounts, add members, or
@@ -103,10 +116,32 @@ created through shared sign-in end. Your independent Sastra login is retained.
 
 ## Create connected projects
 
-In **Connected project defaults**, review a Sastra project template, a Lectio team
-workflow, and their stage mapping. Choose the next publishing stage and whether completed
-translations should be delivered. Changes to defaults apply to new connected projects;
-existing project mappings and dates keep their reviewed values.
+A Sastra administrator opens **Settings → Lectio → Manage project mappings**.
+Choose a Sastra template and a Lectio workflow. Check the suggested phases and
+choose an option for each step. Map at least one step to a Sastra phase. Choose
+the project type, next publishing stage and file delivery preference, then **Save mapping**.
+
+Choose **Add mapping** for another template or workflow. A book and an article
+collection can share the same Lectio workflow. To change the default, edit another
+mapping and select **Make this the default mapping for this team**. Existing
+projects keep their own mappings and dates.
+
+When Sastra creates a Lectio project, **Project mapping** suggests a saved pair
+for the project template. You can choose another. Creating both projects uses
+the selected Sastra template. Connecting an existing Sastra project keeps its
+phases. Check the suggested phases when the review opens and select
+**Confirm and connect**. Steps without a clear match need your review.
+
+Projects started in Lectio use the team's default mapping. To accept them,
+enable **Use this connection by default** on the default mapping and turn on
+**From Lectio to Sastra** in Lectio’s team Security settings. You can leave
+both off if you only create connected projects from Sastra.
+
+Once both settings are on, anyone who can create projects for that team in Lectio
+can create a new project in both apps without linking personal accounts. Only
+projects your admin-matched Sastra account can manage appear in Lectio.
+If a project already exists but you cannot see it there, its manager can connect
+it from Sastra.
 
 New Lectio projects created from Sastra belong to the connected team's
 owner. That owner's plan and file-space limits apply consistently. Approving a
@@ -129,18 +164,19 @@ This releases the team for fresh approval; an old approval cannot restore it.
 
 The Sastra **New project** form offers **Sastra only** and **Sastra and Lectio** for
 book and article projects. **Sastra only** creates an independent project, even if
-Lectio is unavailable. You can connect it later from its **Translation** tab.
-**Sastra and Lectio** checks existing projects before you choose to connect one or
-create a new project in both systems. The connection's reviewed default controls
+Lectio is unavailable. You can connect it later from **Project settings** or **Translation**.
+With **Sastra and Lectio**, choose **Review Lectio projects** to connect an existing
+project or create a new project in both apps. The connection's reviewed default controls
 which option starts selected. With several linked teams, choose the intended team.
-In Lectio's **New project** form, turn off **Connected to Sastra** to create only a
+In Lectio's **New project** form, turn off **Connect to Sastra** to create only a
 Lectio project.
 
 Creating a connected project checks for existing matches before creating anything.
 Choose an existing counterpart or explicitly create a separate one. Selecting an existing
 counterpart creates only your new native project, then opens Sastra's mapping review.
-Creating a separate counterpart uses the approved defaults and queues setup in the background.
-The project's Translation tab shows progress and offers **Sync now** to retry preparation.
+Creating a separate counterpart uses the selected mapping and queues setup in the background.
+Open **Project settings** or **Translation** to check progress. If setup takes longer,
+choose **Check progress** to retry or **Review mapping** to complete the connection.
 A Lectio administrator must first allow creation from Sastra under the team's **Security**
 settings. Existing Lectio plan limits still apply.
 
@@ -148,16 +184,15 @@ The project review dialog also offers **Create in Sastra only**, including while
 Lectio is loading or unavailable. This does not create or connect a Lectio project.
 **Create in Sastra and Lectio** stays visible when setup is missing and explains
 the next step. A Sastra administrator can choose **Set up connected projects** to
-review the template and workflow without leaving the form. Save the defaults,
-then choose **Create project** again. Your draft details remain in the form.
+review the template and workflow without leaving the form. Save the mapping to return to the review. Your draft details remain in the form.
 
 Both administrators must approve creation from the reviewed defaults before a separate
 counterpart can be created. A Lectio team administrator allows creation from Sastra
-in the team's **Security** settings. Then choose **Check creation access again** in
+in the team's **Security** settings. Then choose **Check again** in
 the review dialog. Without approval, you can still choose an authorized existing
 project or create in Sastra only. Connecting an existing project to a newly created
 counterpart waits for mapping review before synchronization starts. Projects created through
-document import or AI planning remain separate; use their Translation tab to review a connection.
+document import or AI planning remain separate. Use Project settings or Translation to review a connection.
 The integration does not buy seats or grant memberships.
 
 ## Follow translation and publishing work
@@ -173,10 +208,8 @@ On a linked Lectio project's **Documents** tab, open **Edit schedule** under
 for its linked translation tasks. **Save schedule** saves the dates in Sastra and shows
 the confirmed result in Lectio. Clear a date field to remove that deadline.
 
-You need workflow-management permission in Lectio, a verified account link from
-Sastra Profile, and project-management permission in Sastra. An administrator's
-teammate match alone cannot delegate your authority. Linking accounts does not
-grant either application's permissions.
+You need a teammate match confirmed by a Sastra admin, workflow-management
+permission in Lectio and project-management permission in Sastra.
 All dates use the Sastra workspace timezone. Grouped workflow steps share one task deadline.
 
 If another person changes the dates or task mapping while your form is open, saving
@@ -211,7 +244,7 @@ older task history. An unavailable source leaves the last synchronized state vis
 Administrators can pause synchronization in either app. Resume it in the app where it
 was paused. Deliveries retry automatically after temporary failures.
 
-Turn off **Connected to Lectio** or **Connected to Sastra**, then confirm **Disconnect project**.
+Choose **Disconnect**, then confirm the disconnection.
 This preserves tasks, files, dates, and history and releases translation tasks for local editing.
 To reconnect, review the original project pair; the integration reuses it and its history.
 If disconnection is still being delivered, wait and retry the match review. Cancelling an
@@ -235,6 +268,7 @@ mark the request reviewed. Sastra updates from the resulting Lectio workflow.
 
 ## Share source documents
 
+Ask a Sastra admin to match your accounts in **Settings → Lectio**.
 Attach a DOCX, ODT, or IDML source file to the Sastra project, then choose it under
 **Send a source document** on the Translation tab. **Share and import in Lectio**
 authorizes that attachment revision for the connected team. Other attachments

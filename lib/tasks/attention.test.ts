@@ -103,6 +103,15 @@ it("groups payment follow-ups by their effective date in the workspace timezone"
   expect(selectPersonalWork([payment], "2037-04-15", "America/Vancouver").attention).toEqual([payment]);
 });
 
+it("orders payment reminders by effective deadline and keeps the queue order for ties", () => {
+  const payment = { ...task("wire", null, "review"), printPaymentStatus: "sent", printWireRequestedAt: "2038-03-26T18:42:00Z" };
+  const earlier = { ...payment, id: "earlier", printPaymentDueDate: "2038-03-29" };
+  const rows = [payment, earlier, { ...payment, id: "same-day" }];
+  const order = ["earlier", "wire", "same-day"];
+  expect(selectPersonalWork(rows, "2038-03-28").waiting.map(t => t.id)).toEqual(order);
+  expect(selectPersonalWork(rows, "2038-04-01").followUpDue.map(t => t.id)).toEqual(order);
+});
+
 it("waits three business days across a weekend and returns the payment to attention at month end", () => {
   const payment = { ...task("payment", null, "review"), printPaymentStatus: "requested", printWireRequestedAt: new Date("2038-03-26T18:42:00Z") };
   expect(printPaymentFollowUp(payment, "2038-03-30", "America/Vancouver")).toEqual({ state: "waiting", date: "2038-03-31" });

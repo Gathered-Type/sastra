@@ -21,6 +21,8 @@ export type TaskPrescreenState = {
     subject: string | null;
     originalSender: string | null;
     body: string;
+    originalOwnerEvidence?: "original_sender" | "direct_recipient";
+    forwarder?: { name: string; email: string };
   };
 };
 
@@ -28,12 +30,16 @@ export function buildTaskPrescreenState(input: {
   subject: string | null | undefined;
   originalSender: string | null | undefined;
   bodyText: string | null | undefined;
+  originalOwnerEvidence?: "original_sender" | "direct_recipient" | null;
+  forwarder?: { name: string; email: string };
 }): TaskPrescreenState {
   return {
     forwardedEmail: {
       subject: input.subject ?? null,
       originalSender: input.originalSender ?? null,
       body: (input.bodyText ?? "").slice(0, PRESCREEN_BODY_CHARS),
+      ...(input.originalOwnerEvidence ? { originalOwnerEvidence: input.originalOwnerEvidence } : {}),
+      ...(input.forwarder ? { forwarder: input.forwarder } : {}),
     },
   };
 }
@@ -41,9 +47,9 @@ export function buildTaskPrescreenState(input: {
 export function taskPrescreenQuestions() {
   return {
     hasActionableRequest: noul(
-      "Does `forwardedEmail` contain a concrete request that someone on the receiving team would need to do something about?",
+      "Does `forwardedEmail` contain work for the forwarder? For direct_recipient, look for a concrete request to that teammate. For original_sender, look for their own concrete commitment or next step. If no forwarder is supplied, look for a concrete request to someone on the receiving team.",
       {
-        true: "Someone asks for work, a decision, a reply, a payment, a document, or names a deadline to meet.",
+        true: "The message asks that teammate for work, a decision, a reply, a payment, or a document, or the teammate commits to a concrete next step as the sender.",
         false:
           "The email only shares information. It is a newsletter, an automated notification, a receipt, an advertisement, or a message needing no action.",
       }

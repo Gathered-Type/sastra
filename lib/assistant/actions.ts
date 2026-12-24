@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { canUseConnector } from "@/lib/connector/config";
+import { assistantInput } from "./attachment";
 import { requireRole, requireUser } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import {
@@ -34,14 +36,15 @@ import {
 } from "./queries";
 import type { Role } from "./tools";
 import { finishAssistantTrace, startAssistantTrace } from "./trace";
-import { setMorningSummaryPreferencesFor } from "./morning-summary";
+import { loadLatestMorningSummary, setMorningSummaryPreferencesFor } from "./morning-summary";
 import {
   clearMemoryFacts,
   setMemoryFactStatus,
   updateMemoryFact,
 } from "./memory";
 
-type ActionOpts = { projectSlug?: string; runScope?: string | null };
+type ActionOpts = { projectSlug?: string; runScope?: string | null; section?: string };
+const projectSections = new Set(["overview", "tasks", "rights", "budget", "print", "members", "episodes", "translation", "chat"]);
 
 type PrintRun = Awaited<ReturnType<typeof listPrintRuns>>[number];
 
@@ -79,7 +82,8 @@ function resolveTaskScope(
 /** Build the turn context, resolving the current project (floating assistant). */
 async function context(
   projectSlug?: string,
-  runScope?: string | null
+  runScope?: string | null,
+  section?: string
 ): Promise<AgentContext> {
   const { user } = await requireUser();
   const ctx: AgentContext = {
@@ -94,6 +98,7 @@ async function context(
       ctx.currentProjectId = data.project.id;
       ctx.currentProjectTitle = data.project.title;
       ctx.currentProjectSlug = data.project.slug;
+      if (section && projectSections.has(section)) ctx.currentSection = section;
       // Match the Tasks-board scope the user is viewing, so new tasks land where
       // they're looking instead of on a scope they can't see.
       const runs = await listPrintRuns(data.project.id);
@@ -107,11 +112,16 @@ async function context(
 
 export async function sendAssistantMessage(
   text: string,
-  opts?: ActionOpts
+  opts?: ActionOpts & { inputId?: string }
 ): Promise<TurnOutcome> {
   const clean = text.trim();
   if (!clean) return "complete";
-  const ctx = await context(opts?.projectSlug, opts?.runScope);
+  const ctx = await context(opts?.projectSlug, opts?.runScope, opts?.section);
+  if (opts?.inputId) {
+    if (!canUseConnector(ctx)) throw new Error("Manager access is required.");
+    const file = await assistantInput(ctx.userId, z.uuid().parse(opts.inputId));
+    ctx.attachment = { id: file.id, name: file.originalName };
+  }
   const outcome = await runAssistantTurn(ctx, clean.slice(0, 4000));
   revalidatePath("/assistant");
   return outcome;
@@ -121,7 +131,7 @@ export async function approveAssistantAction(
   actionId: string,
   opts?: ActionOpts
 ): Promise<{ status: string; result: string | null }> {
-  const ctx = await context(opts?.projectSlug, opts?.runScope);
+  const ctx = await context(opts?.projectSlug, opts?.runScope, opts?.section);
   actionId = z.string().uuid().parse(actionId);
   const trace = await startAssistantTrace(ctx.userId);
   try {
@@ -175,7 +185,7 @@ export async function updateAssistantAction(
   patch: Record<string, string>,
   opts?: ActionOpts
 ): Promise<void> {
-  const ctx = await context(opts?.projectSlug, opts?.runScope);
+  const ctx = await context(opts?.projectSlug, opts?.runScope, opts?.section);
   actionId = z.string().uuid().parse(actionId);
   await updatePendingAction(ctx, actionId, patch);
   revalidatePath("/assistant");
@@ -185,7 +195,7 @@ export async function approveAllAssistantActions(
   messageId: string,
   opts?: ActionOpts
 ): Promise<void> {
-  const ctx = await context(opts?.projectSlug, opts?.runScope);
+  const ctx = await context(opts?.projectSlug, opts?.runScope, opts?.section);
   const trace = await startAssistantTrace(ctx.userId);
   try {
     await approveAllPending(
@@ -209,7 +219,13 @@ export async function approveAllAssistantActions(
   revalidatePath("/assistant");
 }
 
+export async function getLatestMorningSummary() {
+  const { user } = await requireUser();
+  return loadLatestMorningSummary(user.id);
+}
+
 export type AssistantSnapshot = {
+  canAttach: boolean;
   timeZone: string;
   messages: AssistantThreadMessage[];
   pending: PendingActionView[];
@@ -233,6 +249,7 @@ export async function getAssistantSnapshot(
     projectSlug ? getProjectBySlug(projectSlug) : Promise.resolve(null),
   ]);
   return {
+    canAttach: canUseConnector(user),
     timeZone: user.timezone ?? "UTC",
     messages,
     pending,
@@ -344,13 +361,14 @@ export async function setAssistantMemoryEnabled(enabled: boolean): Promise<void>
 const morningSummarySchema = z.object({
   enabled: z.boolean(),
   timeZone: z.enum(["workspace", "profile"]),
+  teammatePace: z.number().int().min(0).max(2).default(0),
+  weeklyReview: z.boolean().default(false),
   time: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullable(),
 });
 
-/** The person's own morning summary switch, clock, and time. */
 export async function setMorningSummaryPreferences(
   input: z.input<typeof morningSummarySchema>
 ): Promise<void> {

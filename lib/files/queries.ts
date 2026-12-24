@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { fileAttachments, files } from "@/lib/db/schema";
@@ -56,7 +56,8 @@ export async function listAttachmentsByTargets(
         eq(files.status, "ready")
       )
     )
-    .orderBy(desc(fileAttachments.createdAt));
+    // Chat uploads serially. Keep the selected order when local previews become saved files.
+    .orderBy(targetType === "message" ? asc(fileAttachments.createdAt) : desc(fileAttachments.createdAt));
   for (const r of rows) {
     const list = map.get(r.targetId) ?? [];
     list.push({

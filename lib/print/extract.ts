@@ -16,7 +16,8 @@ import {
 } from "@/lib/db/schema";
 import { presignGet } from "@/lib/r2";
 import { getAccessibleExtractionFile, getEmailExtractionFile } from "@/lib/imports/file-access";
-import { documentCueText } from "@/lib/document-learning/source";
+import { JEV_VERSION_1_16, jevJudge } from "@/lib/ai/typesafe";
+import { documentCue } from "@/lib/document-learning/source";
 import { localDocumentGuidance } from "@/lib/document-learning/service";
 import {
   normalizePrintQuoteExtract,
@@ -34,12 +35,18 @@ import {
 } from "@/lib/print/extraction-jobs";
 import type { ParsedPrinterQuote } from "@/lib/print/parser";
 import {
+  QUOTE_MAX_PAGES,
+  quotePrescreenQuestions,
+  quotePrescreenState,
+  shouldSkipQuoteFile,
+} from "@/lib/print/quote-prescreen";
+import {
   invoiceFilePaymentKinds,
   quoteHasMeaningfulChanges,
   quoteIdentityKind,
 } from "@/lib/print/quote-reconciliation";
 
-import { suggestedQuoteValues, type SuggestedQuoteMeta } from "./suggested-quote-values";
+import { quoteThreadCondition, suggestedQuoteValues, type SuggestedQuoteMeta } from "./suggested-quote-values";
 export type { SuggestedQuoteMeta } from "./suggested-quote-values";
 
 type QuoteRun = { id: string; projectId: string; contactId: string | null };
@@ -57,7 +64,11 @@ async function propagateProofUrl(runId: string, latestProofUrl: string | null) {
     .where(eq(printRuns.id, runId));
 }
 
-function quoteIdentityCondition(runId: string, parsed: ParsedPrinterQuote) {
+function quoteIdentityCondition(
+  runId: string,
+  parsed: ParsedPrinterQuote,
+  sourceThreadId?: string | null
+) {
   const kindIdentity =
     quoteIdentityKind(parsed.kind) === "quote_or_invoice"
       ? inArray(printQuotes.kind, ["quote", "invoice"])
@@ -66,6 +77,7 @@ function quoteIdentityCondition(runId: string, parsed: ParsedPrinterQuote) {
     return and(
       eq(printQuotes.runId, runId),
       kindIdentity,
+      quoteThreadCondition(sourceThreadId),
       eq(printQuotes.quantityCps, parsed.quantityCps)
     );
   }
@@ -96,6 +108,31 @@ function hasFinancialSignal(q: ParsedPrinterQuote): boolean {
   );
 }
 
+/** Whether an emailed PDF is clearly not a quote, so reading it is wasted. */
+async function isNotQuote(
+  file: { name: string; pages: number | null; text: string },
+  run: { projectId: string; runId?: string | null; fileId: string }
+): Promise<boolean> {
+  if (file.pages !== null && file.pages > QUOTE_MAX_PAGES) return true;
+  const judgment = await jevJudge({
+    model: JEV_VERSION_1_16,
+    state: quotePrescreenState(file),
+    questions: quotePrescreenQuestions(),
+    timeoutMs: 10_000,
+    metering: {
+      scope: "workspace",
+      feature: "print",
+      operation: "prescreen_quote_file",
+      taskKey: "print_quote_extract",
+      projectId: run.projectId,
+      entityType: "print_quote",
+      entityId: run.runId ?? run.fileId,
+    },
+    decide: (result) => (shouldSkipQuoteFile(result.answers) ? "skip" : "escalate"),
+  });
+  return shouldSkipQuoteFile(judgment?.answers);
+}
+
 /**
  * Download a printer quote/invoice file from R2 and extract its fields with the
  * vision model, returning the same shape as the regex parser. Throws on
@@ -120,7 +157,11 @@ export async function runPrintQuoteExtraction(input: {
   const res = await withTimeout(fetch(url), 30_000, "Downloading the invoice");
   if (!res.ok) throw new Error("Could not download the invoice from storage.");
   const buf = Buffer.from(await res.arrayBuffer());
-  const sourceText = await documentCueText(buf, file.mimeType);
+  const { text: sourceText, pages } = await documentCue(buf, file.mimeType);
+  // An emailed book or cover reads as an empty quote, which nobody is shown.
+  if (!input.actorUserId && (await isNotQuote({ name: file.originalName, pages, text: sourceText }, input))) {
+    return normalizePrintQuoteExtract({}, { sourceFileName: file.originalName });
+  }
   const guidance = await localDocumentGuidance("print_quote", `${file.originalName}\n${sourceText}`);
 
   const mime = file.mimeType;
@@ -207,7 +248,7 @@ export async function insertSuggestedQuote(
         .returning({ id: printQuotes.id });
   let quoteId = inserted?.id ?? null;
   if (!quoteId) {
-    const identity = quoteIdentityCondition(run.id, parsed);
+    const identity = quoteIdentityCondition(run.id, parsed, meta?.sourceThreadId);
     const [suggested] = identity
       ? await db
           .select({ id: printQuotes.id })
@@ -268,8 +309,8 @@ function mergeSuggestedQuotePatch(
 
 /**
  * Save a quote parsed from captured email without creating another copy of the
- * same active tier. Repeated follow-ups refresh the suggested row. Accepted
- * rows are never changed: an identical repeat is ignored, while changed values
+ * same active tier in a thread. Follow-ups refresh the suggested row.
+ * Accepted rows stay unchanged. Identical repeats are ignored, while revisions
  * create one new suggestion for manager review.
  */
 export async function upsertEmailSuggestedQuote(
@@ -278,7 +319,7 @@ export async function upsertEmailSuggestedQuote(
   createdBy: string | null,
   meta: SuggestedQuoteMeta
 ): Promise<SuggestedQuoteSaveResult> {
-  const identity = quoteIdentityCondition(run.id, parsed);
+  const identity = quoteIdentityCondition(run.id, parsed, meta.sourceThreadId);
 
   if (!identity) {
     return {

@@ -142,5 +142,6 @@ export function hasMention(text: string, members: MentionUser[]): boolean {
 
 /** Channel-wide mentions are opt-in for chat; other mention surfaces stay personal. */
 export function hasChannelMention(text: string, members: MentionUser[] = []): boolean {
-  return tokenizeMentions(text, members, true).some((segment) => segment.type === "channel");
+  return /@channel/i.test(text) &&
+    tokenizeMentions(text, members, true).some((segment) => segment.type === "channel");
 }

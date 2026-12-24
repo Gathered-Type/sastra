@@ -8,3 +8,14 @@
 export function reuseChatSnapshot<T>(current: T, incoming: T): T {
   return JSON.stringify(current) === JSON.stringify(incoming) ? current : incoming;
 }
+
+// A full recent window shifts on every arrival. Match by ID across positions,
+// then compare the reconciled payload before reusing a memoized row.
+export function reuseMessageSnapshot<T extends { id: string }>(current: T[], incoming: T[]): T[] {
+  if (reuseChatSnapshot(current, incoming) === current) return current;
+  const previous = new Map(current.map(message => [message.id, message]));
+  return incoming.map(message => {
+    const saved = previous.get(message.id);
+    return saved ? reuseChatSnapshot(saved, message) : message;
+  });
+}

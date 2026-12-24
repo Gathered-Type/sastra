@@ -65,7 +65,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
-import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
+import { TaskDetailDialog } from "@/components/tasks/task-detail";
 import { TaskAttachmentShortcut } from "@/components/tasks/task-attachment-shortcut";
 import { offerToLearnTerms } from "@/components/tasks/learn-terms";
 import { HelpTip } from "@/components/ui/help-tip";

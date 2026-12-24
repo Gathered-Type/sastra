@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireUser } from "@/lib/auth/guards";
-import { hasProjectCapability, requireProjectCapability } from "@/lib/auth/project-access";
+import { requireUser } from "@/lib/auth/operation-actor";
+import { hasProjectCapability, requireProjectCapability } from "@/lib/auth/operation-project";
 import { db } from "@/lib/db";
 import { projectUpdates, projects } from "@/lib/db/schema";
 import { logActivity } from "@/lib/activity/log";

@@ -112,7 +112,9 @@ describe("attachment target authorization", () => {
     const set = vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }));
     mocks.update.mockReturnValue({ set });
     const audioMetadata = { durationMs: 1400, peaks: Array(34).fill(0.5) };
-    expect((await POST(request({ targetType: "message", targetId, label: "voice", audioMetadata }))).status).toBe(200);
+    const response = await POST(request({ targetType: "message", targetId, label: "voice", audioMetadata }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ attachmentId: "attachment" });
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: "ready", audioMetadata }));
     mocks.head.mockClear();
     expect((await POST(request({ targetType: "message", targetId, label: "voice", audioMetadata: { ...audioMetadata, peaks: [Infinity] } }))).status).toBe(400);

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, BookOpen, Search, X } from "lucide-react";
+import { ArrowRight, BookOpen, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState } from "@/components/cockpit";
 import { Badge } from "@/components/ui/badge";
 import type { HelpTopic } from "@/lib/help/content";
@@ -59,40 +59,18 @@ export function HelpBrowser({ topics }: { topics: HelpTopic[] }) {
     <section className="space-y-6" aria-label="Help guides">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full space-y-2 sm:max-w-xl">
-          <label htmlFor={searchId} className="text-sm font-medium">
+          <label htmlFor={searchId} className="block text-sm font-medium">
             Find a guide
           </label>
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search topics, questions, or keywords"
-              className="h-11 pl-10 pr-11"
-            />
-            {query && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                className="absolute right-0 top-0"
-                aria-label="Clear help search"
-                onClick={() => {
-                  setQuery("");
-                  document.getElementById(searchId)?.focus();
-                }}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            )}
-          </div>
+          <SearchInput
+            id={searchId}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Search topics or questions"
+            clearLabel="Clear help search"
+          />
         </div>
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="flex shrink-0 items-center text-sm tabular-nums text-muted-foreground sm:min-h-11">
           {filtered.length} {filtered.length === 1 ? "guide" : "guides"}
           {query.trim() ? " found" : " to explore"}
         </p>

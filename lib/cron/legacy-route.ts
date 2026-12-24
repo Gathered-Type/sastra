@@ -16,7 +16,12 @@ export function legacyCronRoute(name: CronJobName) {
     if (!isCronRequestAuthorized(request)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const report = await runScheduledTick({ only: [name], force: true });
+    // Per-job installations already call notification-emails every minute.
+    // Give newer jobs without legacy endpoints a clock too, while respecting
+    // their due times and the leases shared with /api/cron/tick.
+    const only: CronJobName[] = [name];
+    if (name === "notification-emails") only.push("personal-reminders", "email-search-index");
+    const report = await runScheduledTick({ only, force: name });
     const ran = report.ran.find((r) => r.name === name);
     if (!ran) {
       // A slow run overlapping the next schedule is normal: the earlier run is

@@ -78,6 +78,18 @@ describe("channel-wide alerts", () => {
     expect(mocks.insert).toHaveBeenCalledOnce();
   });
 
+  // A direct message is stored as "Direct message"; the alert must not read like
+  // a channel, and a mention must not add a second alert for the same message.
+  it("sends one naturally worded alert for a mention in a direct message", async () => {
+    mocks.original.mockResolvedValue([{ kind: "direct", projectId: null, name: "Direct message" }]);
+    mocks.recipient.mockResolvedValue([{ userId: "teammate" }]);
+    await postMessage({ channelId: CHANNEL, content: "@Alex please review" });
+    expect(mocks.notifyMany).toHaveBeenCalledExactlyOnceWith(["teammate"], expect.objectContaining({
+      type: "mention", title: "Teammate mentioned you in a direct message",
+    }));
+    expect(mocks.notify).not.toHaveBeenCalled();
+  });
+
   it.each(["direct", "standup"])("does not broadcast in a %s conversation", async kind => {
     mocks.original.mockResolvedValue([{ kind, projectId: null, name: "Private" }]);
     await postMessage({ channelId: CHANNEL, content: "@channel" });

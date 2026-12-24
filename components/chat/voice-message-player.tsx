@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Download, Loader2, Pause, Play, RotateCcw } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useVoicePlayer } from "./voice-playback-provider";
 import type { VoiceMetadata } from "@/lib/chat/voice-metadata";
@@ -30,6 +31,7 @@ export function VoiceMessagePlayer({
 }) {
   const player = useVoicePlayer();
   const state = useSyncExternalStore(player.subscribe, () => player.snapshot(id), player.serverSnapshot);
+  const rate = useSyncExternalStore(player.subscribe, player.getPlaybackRate, player.getPlaybackRate);
   const { currentTime, error } = state;
   const duration = state.duration || (metadata?.durationMs ?? 0) / 1000;
   const playing = state.status === "playing";
@@ -48,7 +50,7 @@ export function VoiceMessagePlayer({
           : "border bg-secondary/70 text-secondary-foreground"
       )}
     >
-      <div className="flex items-center gap-3">
+      <div className="-mr-2 flex items-center gap-2">
         <button
           type="button"
           onClick={() => player.play({ id, src, durationMs: metadata?.durationMs })}
@@ -71,10 +73,10 @@ export function VoiceMessagePlayer({
           )}
         </button>
 
-        <div className="min-w-0 flex-1">
+        <div className="@container min-w-0 flex-1">
           <div
             className={cn(
-              "relative flex h-9 items-center gap-[2px] rounded-md outline-none focus-within:ring-2",
+              "relative flex h-9 items-center gap-[1.5%] rounded-md outline-none focus-within:ring-2",
               isOwn
                 ? "focus-within:ring-primary-foreground/60"
                 : "focus-within:ring-ring/55"
@@ -124,13 +126,33 @@ export function VoiceMessagePlayer({
             )}
           >
             <span aria-label={duration ? undefined : "Duration loads when you press Play"}>{loading ? "Loading…" : duration ? audioTime(displayedTime) : "—:—"}</span>
-            <span className="font-medium">Voice message</span>
+            <span className="truncate font-medium @max-[7rem]:sr-only">Voice message</span>
           </div>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          onClick={player.cyclePlaybackRate}
+          aria-label={`Change voice message speed, currently ${rate}×`}
+          title="Change playback speed"
+          className="rounded-full hover:bg-transparent hover:text-inherit focus-visible:border-transparent focus-visible:ring-0 dark:hover:bg-transparent"
+        >
+          <span
+            className={cn(
+              "w-full rounded-full py-1 text-xs font-semibold tabular-nums transition-colors group-focus-visible/button:ring-2 group-focus-visible/button:ring-current",
+              isOwn
+                ? "bg-white/25 group-hover/button:bg-white/40"
+                : "bg-current/10 group-hover/button:bg-current/20"
+            )}
+          >
+            {rate}×
+          </span>
+        </Button>
         <button type="button" onClick={() => player.play({ id, src, durationMs: metadata?.durationMs }, true)}
           disabled={state.status === "idle" || loading}
           aria-label="Reload voice message" title="Reload audio if you cannot hear it"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-black/10 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-current">
+          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-black/10 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-current">
           <RotateCcw aria-hidden className="size-4" />
         </button>
       </div>

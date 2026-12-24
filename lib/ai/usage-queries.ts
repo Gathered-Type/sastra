@@ -27,6 +27,7 @@ import {
   getCloudflareBudgetStatus,
   getR2CurrentMonthlyEstimate,
   getWorkspaceAiBudgetStatus,
+  workspaceOpenRouterEvent,
 } from "./usage";
 
 function assistantRange(start: Date | null) {
@@ -44,7 +45,7 @@ function eventRange(start: Date | null) {
  * these member-scope rows from the `aiUsageEvents` side to avoid double-counting;
  * `assistantUsage` stays the single source of truth for assistant spend there.
  */
-const notAssistantEvent = sql`not (${aiUsageEvents.provider} = 'openrouter' and ${aiUsageEvents.scope} = 'member')`;
+const notAssistantEvent = sql`(${aiUsageEvents.provider} <> 'openrouter' or ${workspaceOpenRouterEvent()})`;
 
 export type UnifiedUsageTotals = {
   spendUsd: number;
@@ -110,7 +111,7 @@ export async function getUnifiedUsageTotals(
       .then((rows) => rows[0]),
     db
       .select({
-        openrouterSpendUsd: sql<number>`coalesce(sum(case when ${aiUsageEvents.provider} = 'openrouter' and ${aiUsageEvents.scope} = 'workspace' then ${aiUsageEvents.costUsd} else 0 end), 0)::float8`,
+        openrouterSpendUsd: sql<number>`coalesce(sum(case when ${workspaceOpenRouterEvent()} then ${aiUsageEvents.costUsd} else 0 end), 0)::float8`,
         cloudflareVoiceSpendUsd: sql<number>`coalesce(sum(case when ${aiUsageEvents.provider} = 'cloudflare_workers_ai' then ${aiUsageEvents.costUsd} else 0 end), 0)::float8`,
         typesafeSpendUsd: sql<number>`coalesce(sum(case when ${aiUsageEvents.provider} = 'typesafe' then ${aiUsageEvents.costUsd} else 0 end), 0)::float8`,
         aiCalls: sql<number>`coalesce(sum(case when ${aiUsageEvents.provider} in ('openrouter', 'cloudflare_workers_ai', 'typesafe') then 1 else 0 end), 0)::int`,

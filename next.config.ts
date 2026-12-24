@@ -21,7 +21,8 @@ const sharedConfig: NextConfig = {
     ignoreBuildErrors: process.env.SASTRA_TSRS_CHECKED === "1",
   },
   // PDFKit loads font metrics relative to its installed package at runtime.
-  serverExternalPackages: ["pdfkit", "exceljs", "mammoth", "mailparser", "imapflow"],
+  // PDF.js resolves its worker relative to the installed module on Node.
+  serverExternalPackages: ["pdfkit", "pdfjs-dist", "exceljs", "mammoth", "mailparser", "imapflow"],
   // React's <ViewTransition> is on by default since Next 16.3; the former
   // experimental.viewTransition flag no longer exists.
   async headers() {

@@ -1,4 +1,5 @@
 import "server-only";
+import { confirmedMatches } from "./identity";
 import { handoffTranslation } from "./handoff";
 import { mappedPhases } from "./mapping";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -30,7 +31,7 @@ export async function applySnapshot(tx: IntegrationTransaction, connection: Lect
   }
   const people = await tx.select({ remoteId: lectioUserLinks.remoteUserId, localId: user.id }).from(lectioUserLinks)
     .innerJoin(user, and(eq(user.id, lectioUserLinks.userId), eq(user.isActive, true)))
-    .where(and(eq(lectioUserLinks.connectionId, connection.id), sql`exists (
+    .where(and(confirmedMatches(connection.id), sql`exists (
       select 1 from ${projectMembers} where ${projectMembers.userId} = ${user.id} and ${projectMembers.projectId} = ${link.projectId}
     )`));
   const members = await tx.select({ roleId: projectMembers.projectRoleId, userId: user.id }).from(projectMembers)

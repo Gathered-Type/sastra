@@ -17,6 +17,8 @@ import {
 } from "drizzle-orm";
 import { fromZonedTime } from "date-fns-tz";
 
+import { isCourtesyReply } from "./automatic-review";
+import { AiBudgetExceededError } from "@/lib/ai/usage";
 import { aiStructured } from "@/lib/ai/openrouter";
 import { jevJudge } from "@/lib/ai/typesafe";
 import { db } from "@/lib/db";
@@ -165,10 +167,14 @@ async function claimMessage(messageId: string): Promise<ClaimedMessage | null> {
   return row ?? null;
 }
 
-async function releaseClaim(messageId: string) {
+async function releaseClaim(messageId: string, paused: boolean) {
   await db
     .update(emailMessages)
-    .set({ replyReviewedAt: null })
+    .set({
+      replyReviewedAt: null,
+      // A paused workspace should still be able to catch up after a top-up.
+      ...(paused ? { replyReviewAttempts: sql`greatest(0, ${emailMessages.replyReviewAttempts} - 1)` } : {}),
+    })
     .where(eq(emailMessages.id, messageId));
 }
 
@@ -283,7 +289,7 @@ async function clearItemNotifications(itemIds: string[]) {
 
 async function reviewInbound(message: ClaimedMessage, now: Date) {
   const text = newestText(message);
-  if (!text.trim() || message.forwardedByUserId) return;
+  if (!text.trim() || message.forwardedByUserId || isCourtesyReply(message.subject, text)) return;
   const [settings, teammates, links, [thread]] = await Promise.all([
     getWorkspaceSettings(),
     loadTeammates(),
@@ -1089,13 +1095,21 @@ export async function readProposalChoices(limit = 10, now = new Date()) {
         .set({ choiceCheckedAt: now, ...extra })
         .where(and(eq(proposalSubmissions.id, proposal.id), eq(proposalSubmissions.status, "sent")));
     if (!replies.length) continue;
+    const relevant = replies.filter(message => {
+      const text = newestText(message);
+      return text.trim() && !isCourtesyReply(message.subject, text);
+    });
+    if (!relevant.length) {
+      await markChecked();
+      continue;
+    }
     const choices = await loadProposalPrintChoices(proposal);
     if (choices.length < 2) {
       await markChecked();
       continue;
     }
     read += 1;
-    const recent = replies.slice(-5);
+    const recent = relevant.slice(-5);
     const texts = recent.map((message) => newestText(message));
     try {
       const raw = await aiStructured(
@@ -1175,7 +1189,9 @@ async function reviewMessage(messageId: string, now = new Date()) {
     return true;
   } catch (error) {
     // Leave the message for a later pass; the attempt counter stops retries.
-    await releaseClaim(message.id).catch(() => undefined);
+    const paused = error instanceof AiBudgetExceededError;
+    await releaseClaim(message.id, paused).catch(() => undefined);
+    if (paused) return "paused";
     logger.error("reply tracking failed", error);
     return false;
   }
@@ -1203,7 +1219,9 @@ export function runReplyTrackingQueue(limit = 20, now = new Date()) {
       .limit(Math.max(1, Math.min(100, limit)));
     let reviewed = 0;
     for (const row of rows) {
-      if (await reviewMessage(row.id, now)) reviewed += 1;
+      const result = await reviewMessage(row.id, now);
+      if (result === "paused") return { reviewed, more: true };
+      if (result) reviewed += 1;
     }
     return { reviewed, more: rows.length === limit };
   });

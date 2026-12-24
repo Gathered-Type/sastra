@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle, Loader2, Search, SearchX, X } from "lucide-react";
+import { CheckCircle2, Circle, Loader2, SearchX } from "lucide-react";
 
 import type { MyWorkTaskRow } from "@/lib/tasks/queries";
 import { listTaskSearchResults } from "@/lib/tasks/search-actions";
@@ -18,8 +18,9 @@ import {
 import { TaskStatusBadge } from "@/components/badges";
 import { TaskPinButton } from "@/components/tasks/pinned-tasks-provider";
 import { Button } from "@/components/ui/button";
+import { Highlight } from "@/components/ui/highlight";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { dueLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,10 @@ export function useOtherTaskSearch(query: string, revision: unknown) {
   return {
     result: current,
     loading: Boolean(key) && !current,
-    retry: () => setAttempt((value) => value + 1),
+    retry: () => {
+      setResult(null);
+      setAttempt(value => value + 1);
+    },
     // Optimistic edits from the task dialog apply to these rows too.
     update: (apply: (tasks: MyWorkTaskRow[]) => MyWorkTaskRow[]) =>
       setResult((value) => (value ? { ...value, tasks: apply(value.tasks) } : value)),
@@ -91,35 +95,20 @@ export function TaskSearchField({
 }) {
   return (
     <div className={cn("relative", className)} role="search">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="search"
+      <SearchInput
+        id="task-search"
         value={value}
-        onChange={(event) => onValueChange(event.target.value)}
+        onValueChange={onValueChange}
         onKeyDown={(event) => {
           if (event.key === "Escape" && value) {
             event.preventDefault();
             onValueChange("");
           }
         }}
-        className="h-10 pr-10 pl-9 [&::-webkit-search-cancel-button]:hidden"
+        className="h-9"
         placeholder={scope === "mine" ? "Search my tasks" : "Search all tasks"}
         aria-label="Search tasks"
-        autoComplete="off"
-        enterKeyHint="search"
       />
-      {value ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="absolute top-1/2 right-0.5 size-9 -translate-y-1/2"
-          onClick={() => onValueChange("")}
-          aria-label="Clear search"
-        >
-          <X className="size-4" />
-        </Button>
-      ) : null}
     </div>
   );
 }
@@ -128,6 +117,7 @@ export function TaskSearchResults({
   query,
   scope,
   onScopeChange,
+  onClear,
   tasks,
   other,
   todayIso,
@@ -138,6 +128,7 @@ export function TaskSearchResults({
   query: string;
   scope: TaskSearchScope;
   onScopeChange: (scope: TaskSearchScope) => void;
+  onClear: () => void;
   tasks: MyWorkTaskRow[];
   other: ReturnType<typeof useOtherTaskSearch>;
   todayIso: string;
@@ -196,7 +187,7 @@ export function TaskSearchResults({
           ))}
         </SegmentedControl>
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {terms.length > 0 ? summary : ""}
+          {terms.length > 0 && !nothingFound ? summary : ""}
         </p>
       </div>
 
@@ -209,13 +200,14 @@ export function TaskSearchResults({
           {nothingFound ? (
             <div className="rounded-xl border bg-card px-4 py-10 text-center">
               <SearchX className="mx-auto mb-2 size-6 text-muted-foreground" />
-              <p className="font-medium">
+              <p className="font-medium wrap-anywhere">
                 {mineOnly ? "None of your tasks match" : "No tasks match"} “{query.trim()}”
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Check the spelling or use fewer words.
                 {hiddenCount === 0 ? " Deleted tasks cannot be found." : null}
               </p>
+              {hiddenCount === 0 && <Button size="sm" variant="outline" className="mt-3" onClick={onClear}>Clear search</Button>}
             </div>
           ) : null}
 
@@ -238,7 +230,7 @@ export function TaskSearchResults({
             </ResultGroup>
           ) : null}
 
-          {(mineOnly ? others.length > 0 || !settled : others.length > 0 || !nothingFound) ? (
+          {(others.length > 0 || !settled) ? (
             <ResultGroup
               title={mineOnly ? "Done earlier" : "Other tasks"}
               description={
@@ -275,9 +267,6 @@ export function TaskSearchResults({
                     Try again
                   </Button>
                 </li>
-              ) : null}
-              {!mineOnly && settled && others.length === 0 && mine.length > 0 ? (
-                <li className="px-4 py-4 text-sm text-muted-foreground">No other tasks match.</li>
               ) : null}
             </ResultGroup>
           ) : null}
@@ -414,21 +403,5 @@ function Separated({ className, children }: { className?: string; children: Reac
       <span aria-hidden className="text-muted-foreground">·</span>
       <span className={className}>{children}</span>
     </span>
-  );
-}
-
-function Highlight({ text, terms }: { text: string; terms: string[] }) {
-  const pattern = new RegExp(
-    `(${terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
-    "gi"
-  );
-  return text.split(pattern).map((part, index) =>
-    index % 2 === 1 ? (
-      <mark key={index} className="rounded-sm bg-primary/15 px-0.5 text-foreground">
-        {part}
-      </mark>
-    ) : (
-      part
-    )
   );
 }

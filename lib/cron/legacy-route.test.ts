@@ -18,6 +18,19 @@ describe("legacyCronRoute", () => {
     expect(await response.json()).toMatchObject({ ok: true, skipped: "already-running" });
   });
 
+  it("checks the two newer jobs on the legacy minute schedule without forcing them", async () => {
+    runScheduledTick.mockResolvedValue({
+      ran: [{ name: "notification-emails", ok: true, note: "sent", result: { sent: 1 } }],
+      nextDueAt: null,
+    });
+    const response = await legacyCronRoute("notification-emails")(request());
+    expect(runScheduledTick).toHaveBeenCalledWith({
+      only: ["notification-emails", "personal-reminders", "email-search-index"],
+      force: "notification-emails",
+    });
+    expect(await response.json()).toMatchObject({ ok: true, sent: 1 });
+  });
+
   it("still reports a job that ran and failed", async () => {
     runScheduledTick.mockResolvedValue({
       ran: [{ name: "gmail-poll", ok: false, note: "failed", result: {} }],

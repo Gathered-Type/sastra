@@ -29,5 +29,28 @@ Either way:
 - Optional database backups use that same minute task. Set `BACKUP_S3_*` and
   see [Database backups](./database-backups.md). No extra Coolify task is required.
 
+## Releases without downtime
+
+This applies to the Dockerfile build pack. Coolify starts the new version before it stops the old one, but the
+old one refuses connections as soon as it is told to stop while the proxy still sends visitors to it. To close
+that gap, let the old version say that it is leaving and have the proxy listen:
+
+1. Set `SHUTDOWN_DRAIN_SECONDS=5`. When it is stopped, the app then answers 503 at `/api/health` and keeps
+   serving for five more seconds. The proxy must allow at least that long plus your slowest request before it
+   ends the container. Coolify allows 30 seconds by default.
+2. Under **Container Labels**, switch off the read-only labels and add a health check to the service that
+   Coolify generated for Traefik:
+
+   ```
+   traefik.http.services.<service>.loadbalancer.healthcheck.path=/api/health
+   traefik.http.services.<service>.loadbalancer.healthcheck.interval=1s
+   traefik.http.services.<service>.loadbalancer.healthcheck.timeout=10s
+   ```
+
+Traefik ignores a service or router that two running containers describe differently. During the first release
+with new labels both versions run side by side, so give the changed services and routers new names and the
+routers a higher `priority`. Later releases need nothing special. Coolify no longer updates the labels itself
+after this, so change them by hand when you change the domain.
+
 See [deployment updates](./updates.md) for handling long-lived PWA windows,
 version skew, and rolling-deployment limits.

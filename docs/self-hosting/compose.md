@@ -82,7 +82,7 @@ For upgrades from an older release, change `ghcr.io/sastra-cloud/sastra` to
 This applies to the standard and Neon bundles. Keep your existing `.env` and
 Compose project name. For PostgreSQL 18, keep the existing database and data
 volume. If you run PostgreSQL 17, [upgrade the database first](./postgresql-upgrade.md#upgrade-a-postgresql-17-compose-installation).
-Set `SASTRA_TAG=0.9.3` in `.env` after the database is ready.
+Set `SASTRA_TAG=0.9.4` in `.env` after the database is ready.
 Update any custom `SECURITY_STATUS_URL` or `SASTRA_SOURCE_REPOSITORY_URL` that
 still targets the old public repository. Older releases lose their security
 status updates when the old feed goes offline.
@@ -112,7 +112,7 @@ The `migrate` service applies new migrations before the app starts.
 Use Cosign to verify that the tagged release workflow signed the image.
 
 ```bash
-version=0.9.3
+version=0.9.4
 cosign verify \
   --certificate-identity "https://github.com/Gathered-Type/sastra/.github/workflows/release.yml@refs/tags/v${version}" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \

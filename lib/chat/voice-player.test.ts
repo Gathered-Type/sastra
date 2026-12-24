@@ -4,13 +4,14 @@ import { VoicePlayer } from "./voice-player";
 class AudioDouble extends EventTarget {
   src = "";
   paused = true;
+  playbackRate = 1;
   currentTime = 0;
   duration = NaN;
   preload = "";
   error: { code: number } | null = null;
   setAttribute = vi.fn();
   removeAttribute = vi.fn();
-  load = vi.fn(() => { this.error = null; this.currentTime = 0; this.duration = NaN; });
+  load = vi.fn(() => { this.error = null; this.currentTime = 0; this.duration = NaN; this.playbackRate = 1; });
   play = vi.fn((): Promise<void> => { this.paused = false; return Promise.resolve(); });
   pause = vi.fn(() => { this.paused = true; this.dispatchEvent(new Event("pause")); });
   playing() { this.paused = false; this.dispatchEvent(new Event("playing")); }
@@ -28,15 +29,26 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 it("makes no media element or request until Play, then shares one element across messages", () => {
   const { audio, player, create } = setup();
-  const unsubscribe = player.subscribe(() => {});
+  const listener = vi.fn();
+  const unsubscribe = player.subscribe(listener);
+  player.cyclePlaybackRate();
+  expect(listener).toHaveBeenCalledOnce();
   for (let i = 0; i < 100; i++) player.snapshot(String(i));
   expect(create).not.toHaveBeenCalled();
   player.play(first);
+  expect(audio.playbackRate).toBe(1.5);
   expect(audio.play).toHaveBeenCalledTimes(1);
   expect(player.snapshot(first.id).status).toBe("loading");
   audio.metadata(24); audio.playing();
   audio.currentTime = 5; audio.dispatchEvent(new Event("timeupdate"));
+  player.cyclePlaybackRate();
+  expect(audio.playbackRate).toBe(2);
+  expect(audio.currentTime).toBe(5);
+  expect(audio.paused).toBe(false);
   player.play(second);
+  expect(audio.playbackRate).toBe(2);
+  player.cyclePlaybackRate();
+  expect(audio.playbackRate).toBe(1);
   expect(create).toHaveBeenCalledTimes(1);
   expect(player.snapshot(first.id)).toMatchObject({ status: "idle", currentTime: 5 });
   expect(player.snapshot(second.id).status).toBe("loading");

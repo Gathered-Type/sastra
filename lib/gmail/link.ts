@@ -63,6 +63,7 @@ export async function resolveThreadLink(
     subject?: string | null;
     bodyText?: string | null;
     includeQuotedHistory?: boolean;
+    skipProjectMatch?: boolean;
   } = {}
 ): Promise<ThreadLink> {
   const emails = new Set(
@@ -139,7 +140,7 @@ export async function resolveThreadLink(
 
   // 3) project via a rights record that references this holder — only if unambiguous
   let projectId: string | null = null;
-  if (holderId) {
+  if (holderId && !context.skipProjectMatch) {
     const items = await db
       .select({
         projectId: rightsItems.projectId,
@@ -182,7 +183,7 @@ export async function resolveThreadLink(
   // exact contact when available; otherwise use every project tied to the
   // partner. One candidate is deterministic, while several are constrained to
   // those known projects and disambiguated from the current message.
-  if (!projectId && partnerId) {
+  if (!projectId && partnerId && !context.skipProjectMatch) {
     const fundingProjects = await db
       .select({
         id: projects.id,

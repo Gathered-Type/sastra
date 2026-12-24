@@ -15,7 +15,8 @@ import { adoptExistingUnits } from "./adoption";
 import { applySnapshot } from "./projection";
 import { mappedPhases } from "./mapping";
 import { detachProject, queueLifecycle, revokeConnection } from "./lifecycle";
-import { parseProfile } from "./protocol/profile";
+import { parseProfile, type SetupProfile } from "./protocol/profile";
+import { changeProjectProfiles, projectProfiles, suggestProjectPhases, type MappingChange } from "./project-profiles";
 import { validateProfile } from "./profile";
 import { digest } from "./protocol/signing";
 import { deliverLectioProject } from "./create-project";
@@ -37,32 +38,41 @@ export async function listLectioSetup(connectionId: string) {
   try {
     const con = await connection(connectionId);
     const [remote, templates, stages] = await Promise.all([
-      lectioRequest<{ templates: { id: string; name: string; isDefault: boolean; steps: { key: string; name: string }[] }[] }>(con, "/api/integrations/sastra/v1/templates"),
-      db.select({ id: planTemplates.id, name: planTemplates.name }).from(planTemplates).where(eq(planTemplates.isActive, true)),
+      lectioRequest<{ allowCreate?: boolean; templates: { id: string; name: string; isDefault: boolean; steps: { key: string; name: string }[] }[] }>(con, "/api/integrations/sastra/v1/templates"),
+      db.select({ id: planTemplates.id, name: planTemplates.name, key: planTemplates.key }).from(planTemplates).where(eq(planTemplates.isActive, true)),
       db.select({ id: phaseTemplates.id, templateId: phaseTemplates.planTemplateId, name: phaseTemplates.name }).from(phaseTemplates).orderBy(phaseTemplates.orderIndex),
     ]);
-    return { remote: remote.templates, templates, stages, profile: con.profile, autoCreate: con.autoCreate };
+    return { remote: remote.templates, templates: templates.filter(t => !t.key || /^(book|article)-/.test(t.key)), stages, ...projectProfiles(con.profile), autoCreate: con.autoCreate,
+      allowCreate: remote.allowCreate, teamUrl: new URL(`/teams/${encodeURIComponent(con.teamId)}`, con.origin).href };
   } catch (error) { return { error: message(error) }; }
 }
 
-export async function saveLectioSetup(connectionId: string, input: unknown, autoCreate: boolean) {
+export async function saveLectioSetup(connectionId: string, change: MappingChange) {
   await requireRole("admin");
   try {
-    const con = await connection(connectionId), requested = parseProfile(input);
-    const { templates } = await lectioRequest<{ templates: { id: string; steps: { key: string }[] }[] }>(con, "/api/integrations/sastra/v1/templates");
-    const template = templates.find(t => t.id === requested.teamWorkflowId);
-    if (!template) throw new IntegrationError("template_unavailable", "Choose a workflow from this Lectio team.");
-    await db.transaction(async tx => {
+    const con = await connection(connectionId);
+    const remote = change.type === "save"
+      ? await lectioRequest<{ templates: { id: string; steps: { key: string }[] }[] }>(con, "/api/integrations/sastra/v1/templates")
+      : null;
+    const saved = await db.transaction(async tx => {
       const current = await lockActiveConnection(tx, con.id);
-      if (current?.state !== "active") throw new IntegrationError("connection_inactive", "Resume this connection before updating its defaults.");
-      const profile = { ...requested, version: Number(current.profile.version || 0) + 1 };
-      await validateProfile(tx, profile, template.steps.map(s => s.key));
-      await tx.update(lectioConnections).set({ profile: { ...current.profile, ...profile }, autoCreate: autoCreate === true }).where(eq(lectioConnections.id, con.id));
-      await tx.insert(lectioOperations).values({ connectionId: con.id, direction: "out", operationId: `profile-${profile.version}`, kind: "profile",
-        fingerprint: digest(JSON.stringify(profile)), payload: { path: "/api/integrations/sastra/v1/profile", body: { profile } } });
+      const { stored, publish } = changeProjectProfiles(current.profile, change);
+      if (change.type === "save") {
+        const profile = parseProfile(change.profile);
+        const template = remote?.templates.find(t => t.id === profile.teamWorkflowId);
+        if (!template) throw new IntegrationError("template_unavailable", "Choose a workflow from this Lectio team.");
+        await validateProfile(tx, profile, template.steps.map(s => s.key));
+      }
+      const autoCreate = change.type === "save" ? change.automatic === true : current.autoCreate;
+      await tx.update(lectioConnections).set({ profile: stored, autoCreate }).where(eq(lectioConnections.id, con.id));
+      if (publish) {
+        await tx.insert(lectioOperations).values({ connectionId: con.id, direction: "out", operationId: `profile-${publish.version}`, kind: "profile",
+          fingerprint: digest(JSON.stringify(publish)), payload: { path: "/api/integrations/sastra/v1/profile", body: { profile: publish } } });
+      }
+      return { ...projectProfiles(stored), autoCreate };
     });
     revalidatePath("/settings/lectio");
-    return { saved: true };
+    return saved;
   } catch (error) { return { error: message(error) }; }
 }
 
@@ -73,7 +83,7 @@ export async function listLectioPeople(connectionId: string) {
     const [remote, local, linked] = await Promise.all([
       lectioRequest<{ people: { id: string; name: string; email: string }[] }>(con, "/api/integrations/sastra/v1/people"),
       db.select({ id: user.id, name: user.name, email: user.email }).from(user).where(and(eq(user.isActive, true), eq(user.isBot, false))),
-      db.select({ remoteId: lectioUserLinks.remoteUserId, localId: lectioUserLinks.userId }).from(lectioUserLinks).where(eq(lectioUserLinks.connectionId, con.id)),
+      db.select({ remoteId: lectioUserLinks.remoteUserId, localId: lectioUserLinks.userId, confirmed: lectioUserLinks.adminConfirmed }).from(lectioUserLinks).where(eq(lectioUserLinks.connectionId, con.id)),
     ]);
     if (!Array.isArray(remote.people) || remote.people.some(person => typeof person.email !== "string" || !person.email)) throw new IntegrationError("peer_update_required", "Update Lectio before reviewing teammate matches.", 409);
     return { remote: remote.people, local, linked };
@@ -93,9 +103,11 @@ export async function confirmLectioPerson(connectionId: string, remoteId: string
       if (identities.some(identity => (identity.userId === local.id && identity.subject !== person.id) || (identity.subject === person.id && identity.userId !== local.id))) throw new IntegrationError("identity_conflict", "This account has a different verified sign-in link. Its owner must unlink shared sign-in in Profile first.", 409);
       const existing = await tx.select().from(lectioUserLinks).where(eq(lectioUserLinks.connectionId, con.id));
       if (existing.some(match => (match.userId === local.id || match.remoteUserId === person.id) && !(match.userId === local.id && match.remoteUserId === person.id))) throw new IntegrationError("match_changed", "An account is already matched. Remove the old match and review both people first.", 409);
-      if (existing.some(match => match.userId === local.id && match.remoteUserId === person.id)) return;
-      await tx.insert(lectioUserLinks).values({ connectionId: con.id, userId: local.id, remoteUserId: person.id,
-        remoteName: person.name, confirmedBy: session.user.id });
+      const same = existing.find(match => match.userId === local.id && match.remoteUserId === person.id);
+      if (same?.adminConfirmed) return;
+      const approval = { remoteName: person.name, confirmedBy: session.user.id, adminConfirmed: true };
+      if (same) await tx.update(lectioUserLinks).set(approval).where(eq(lectioUserLinks.id, same.id));
+      else await tx.insert(lectioUserLinks).values({ connectionId: con.id, userId: local.id, remoteUserId: person.id, ...approval });
       await auditLectio(tx, con.id, session.user.id, "person_matched", { remoteUserId: person.id, userId: local.id });
       const links = await tx.select().from(lectioProjectLinks).where(and(eq(lectioProjectLinks.connectionId, con.id), eq(lectioProjectLinks.state, "active"))).for("update");
       for (const link of links) if (link.snapshot) await applySnapshot(tx, current, link.snapshot, { mappingReview: true });
@@ -113,8 +125,6 @@ export async function removeLectioPerson(connectionId: string, remoteId: string,
       const con = await lockActiveConnection(tx, identifier(connectionId), true);
       const [match] = await tx.select().from(lectioUserLinks).where(and(eq(lectioUserLinks.connectionId, con.id), eq(lectioUserLinks.remoteUserId, remoteId))).for("update");
       if (!match || match.userId !== expectedLocalId) throw new IntegrationError("match_changed", "This match changed. Reload teammates before removing it.", 409);
-      const [verified] = await tx.select().from(lectioSsoIdentities).where(and(eq(lectioSsoIdentities.issuer, `${con.origin}/api/auth`), eq(lectioSsoIdentities.subject, remoteId)));
-      if (verified) throw new IntegrationError("verified_identity", "This person must unlink shared sign-in in Profile before you can change their teammate match.", 409);
       await tx.delete(lectioUserLinks).where(eq(lectioUserLinks.id, match.id));
       await tx.update(lectioOperations).set({ state: "parked", lastError: "person_match_removed" }).where(and(eq(lectioOperations.connectionId, con.id), eq(lectioOperations.direction, "out"), or(eq(lectioOperations.state, "pending"), eq(lectioOperations.kind, "source-file")),
         sql`(${lectioOperations.payload}->'body'->>'actorId' = ${remoteId} OR ${lectioOperations.payload}->'body'->>'assigneeId' = ${remoteId})`));
@@ -132,11 +142,32 @@ export async function listLectioProjects(projectId: string, connectionId: string
     await connection(connectionId), "/api/integrations/sastra/v1/projects"); }
   catch (error) { return { error: message(error) }; }
 }
+async function mappingOptions(projectId: string, raw: Record<string, unknown>, selected?: SetupProfile) {
+  const [local, templates] = await Promise.all([
+    db.select({ id: phases.id, name: phases.name, sourcePhaseTemplateId: phases.sourcePhaseTemplateId, kind: projects.kind })
+      .from(phases).innerJoin(projects, eq(projects.id, phases.projectId)).where(eq(phases.projectId, projectId)),
+    db.select({ id: phaseTemplates.id, name: phaseTemplates.name, planTemplateId: phaseTemplates.planTemplateId }).from(phaseTemplates),
+  ]);
+  let profiles: SetupProfile[] = [];
+  if (!selected) {
+    try { profiles = projectProfiles(raw).profiles; }
+    catch { /* An outdated setup must not block manual linking. */ }
+  }
+  const source = selected ? { selected } : { profiles, kind: local[0]?.kind ?? null };
+  return { local, templates, source };
+}
+
 export async function previewLectioProject(projectId: string, connectionId: string, remoteProjectId: string) {
   await requireProjectCapability(projectId, "project.edit");
-  try { return { snapshot: parseSnapshot(await lectioRequest(await connection(connectionId),
-    `/api/integrations/sastra/v1/preview?projectId=${identifier(remoteProjectId)}`)) }; }
-  catch (error) { return { error: message(error) }; }
+  try {
+    const con = await connection(connectionId);
+    const [remote, options] = await Promise.all([
+      lectioRequest(con, `/api/integrations/sastra/v1/preview?projectId=${identifier(remoteProjectId)}`),
+      mappingOptions(projectId, con.profile),
+    ]);
+    const snapshot = parseSnapshot(remote);
+    return { snapshot, ...suggestProjectPhases(options.source, snapshot.steps, options.local, options.templates) };
+  } catch (error) { return { error: message(error) }; }
 }
 export async function linkLectioProject(projectId: string, connectionId: string, remoteProjectId: string, mapping: StageMapping[], handoffPhaseId: string | null = null, deliverFiles = false, adoptions: { documentId: string; unitId: string }[] = []) {
   await requireProjectCapability(projectId, "project.edit");
@@ -258,12 +289,21 @@ export async function previewLectioMapping(projectId: string) {
   try {
     const [link] = await db.select().from(lectioProjectLinks).where(and(eq(lectioProjectLinks.projectId, projectId), inArray(lectioProjectLinks.state, ["active", "linking"])));
     if (!link) throw new IntegrationError("not_linked", "Connect this project first.");
-    const snapshot = parseSnapshot(await lectioRequest(await connection(link.connectionId), `/api/integrations/sastra/v1/snapshot?projectId=${identifier(link.remoteProjectId)}`));
-    return { snapshot, mapping: link.stageMap };
+    const con = await connection(link.connectionId);
+    const snapshot = parseSnapshot(await lectioRequest(con, `/api/integrations/sastra/v1/snapshot?projectId=${identifier(link.remoteProjectId)}`));
+    if (link.state === "linking" && !link.stageMap.length) {
+      const [creation] = await db.select({ payload: lectioOperations.payload }).from(lectioOperations).where(and(
+        eq(lectioOperations.connectionId, link.connectionId), eq(lectioOperations.direction, "out"),
+        eq(lectioOperations.operationId, `create-${link.projectKey}`)));
+      const selected = creation?.payload.reviewBeforeLink === true ? parseProfile(creation.payload.profile) : undefined;
+      const options = await mappingOptions(projectId, con.profile, selected);
+      return { snapshot, ...suggestProjectPhases(options.source, snapshot.steps, options.local, options.templates) };
+    }
+    return { snapshot, mapping: link.stageMap, handoffPhaseId: link.handoffPhaseId };
   } catch (error) { return { error: message(error) }; }
 }
 
-export async function updateLectioMapping(projectId: string, mapping: StageMapping[], expectedVersion: number) {
+export async function updateLectioMapping(projectId: string, mapping: StageMapping[], expectedVersion: number, handoffPhaseId?: string | null) {
   await requireProjectCapability(projectId, "project.edit");
   try {
     const [candidate] = await db.select().from(lectioProjectLinks).where(and(eq(lectioProjectLinks.projectId, projectId), inArray(lectioProjectLinks.state, ["active", "linking"])));
@@ -279,7 +319,13 @@ export async function updateLectioMapping(projectId: string, mapping: StageMappi
       if (current?.state !== "active") throw new IntegrationError("connection_inactive", "This connection was paused.", 409);
       const [link] = await tx.select().from(lectioProjectLinks).where(eq(lectioProjectLinks.id, candidate.id)).for("update");
       if (!link || link.generation !== candidate.generation || !["active", "linking"].includes(link.state) || link.lastVersion > expectedVersion) throw new IntegrationError("concurrent_change", "The project changed. Review it again.", 409);
-      await tx.update(lectioProjectLinks).set({ stageMap: mapping }).where(eq(lectioProjectLinks.id, candidate.id));
+      const initialReview = link.state === "linking" && !link.stageMap.length;
+      if (initialReview && handoffPhaseId != null) {
+        const [phase] = await tx.select({ id: phases.id }).from(phases).where(and(eq(phases.id, handoffPhaseId), eq(phases.projectId, projectId)));
+        if (!phase) throw new IntegrationError("invalid_handoff", "Choose a publishing phase from this project.");
+      }
+      await tx.update(lectioProjectLinks).set({ stageMap: mapping, handoffPhaseId: initialReview ? handoffPhaseId : undefined })
+        .where(eq(lectioProjectLinks.id, candidate.id));
       await applySnapshot(tx, current, snapshot, { mappingReview: true });
       if (candidate.state === "linking") await tx.insert(lectioOperations).values({ connectionId: con.id, direction: "out", kind: "mapping-approval", operationId: approvalId,
         fingerprint: digest(JSON.stringify(approvalBody)), payload: { linkId: candidate.id, path: "/api/integrations/sastra/v1/link", body: approvalBody } }).onConflictDoNothing();

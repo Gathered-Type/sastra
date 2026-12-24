@@ -64,6 +64,7 @@
     "@/components/imports/retry-import-button"
   ],
   "app/(app)/assistant/page.tsx": [
+    "@/lib/connector/config",
     "@/lib/auth/guards",
     "@/lib/assistant/budget",
     "@/lib/assistant/queries",
@@ -143,7 +144,6 @@
     "@/lib/notifications/queries",
     "@/lib/email/task-suggestions",
     "@/components/tasks/email-task-suggestions",
-    "@/lib/projects/visibility",
     "@/lib/email/follow-ups",
     "@/components/correspondence/external-follow-up-card",
     "@/components/correspondence/email-rights-reviews",
@@ -171,18 +171,20 @@
   ],
   "app/(app)/correspondence/page.tsx": [
     "next/link",
+    "next/navigation",
+    "@/lib/email/task-source",
     "lucide-react",
     "@/lib/auth/guards",
     "@/lib/email/inbox-filters",
-    "@/components/ui/input",
-    "@/components/ui/label",
+    "@/components/ui/search-input",
+    "@/components/ui/field",
+    "@/components/ui/select",
     "@/components/ui/button",
     "@/lib/email/queries",
     "@/lib/projects/queries",
     "@/lib/gmail",
     "@/components/cockpit",
     "@/components/ui/badge",
-    "@/components/ui/button",
     "@/lib/format",
     "@/lib/utils"
   ],
@@ -199,6 +201,8 @@
     "@/lib/format",
     "@/lib/utils",
     "@/components/badges",
+    "@/components/guidance/project-guide",
+    "@/lib/guidance/project-guide",
     "@/components/tasks/my-tasks-list",
     "@/components/tasks/create-task-dialog",
     "@/components/dashboard/streamed-sections",
@@ -361,6 +365,7 @@
     "@/lib/mentions/roster",
     "@/lib/episodes/queries",
     "@/lib/budget/queries",
+    "@/lib/budget/project-guidance",
     "@/lib/budget/print-options",
     "@/lib/proposals/print-choice",
     "@/lib/budget/shipping-estimate-queries",
@@ -429,6 +434,7 @@
     "@/lib/db/schema",
     "drizzle-orm",
     "next/navigation",
+    "zod",
     "@/lib/auth/guards",
     "@/lib/projects/queries",
     "@/lib/mentions/roster",
@@ -454,7 +460,9 @@
     "next/link",
     "next/navigation",
     "lucide-react",
+    "@/components/guidance/project-guide",
     "@/components/projects/project-actions",
+    "@/components/projects/project-search",
     "@/components/projects/project-workspace-frame",
     "@/components/cockpit",
     "@/lib/projects/queries",
@@ -512,6 +520,7 @@
     "@/lib/auth/policy",
     "@/lib/projects/queries",
     "@/lib/projects/funding-overview-queries",
+    "@/lib/budget/project-guidance-queries",
     "@/components/projects/project-funding-overview",
     "@/components/projects/book-details",
     "@/lib/print/queries",
@@ -535,6 +544,8 @@
     "@/components/files/file-attachments",
     "@/components/projects/project-drive-folder",
     "@/lib/projects/google-drive-picker",
+    "@/lib/lectio/project-connection-details",
+    "@/components/lectio/project-translation",
     "@/components/projects/project-settings-dialog",
     "@/components/projects/manager-health-band",
     "@/components/blockers/refresh-health",
@@ -565,6 +576,9 @@
     "@/lib/auth/guards",
     "@/lib/auth/policy",
     "@/lib/projects/queries",
+    "@/lib/projects/print-funding",
+    "@/lib/budget/shipping-estimate",
+    "@/lib/workspace/queries",
     "@/lib/print/queries",
     "@/lib/files/queries",
     "@/components/print/print-manager",
@@ -635,8 +649,7 @@
     "@/components/tasks/create-task-dialog",
     "@/components/tasks/recurring-list",
     "@/lib/utils",
-    "@/lib/projects/kinds",
-    "@/lib/projects/visibility"
+    "@/lib/projects/kinds"
   ],
   "app/(app)/projects/[slug]/tasks/pipeline/loading.tsx": [
     "@/components/page-skeleton"
@@ -653,7 +666,9 @@
     "@/lib/projects/kinds"
   ],
   "app/(app)/projects/[slug]/translation/page.tsx": [
+    "@/lib/lectio/identity",
     "drizzle-orm",
+    "@/lib/lectio/project-connection-details",
     "next/navigation",
     "@/lib/auth/guards",
     "@/lib/auth/project-access",
@@ -712,7 +727,6 @@
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/workspace/modules",
-    "@/lib/lectio/protocol/profile",
     "@/lib/lectio/cloud-eligibility"
   ],
   "app/(app)/projects/new/proposal-budget/page.tsx": [
@@ -797,6 +811,7 @@
     "@/components/settings/ai-key-card",
     "@/lib/hosted/mode",
     "@/lib/ai/typesafe",
+    "@/components/settings/assistant-chat-toggle",
     "@/components/settings/typesafe-toggle",
     "@/components/ui/badge",
     "@/lib/ai/queries",
@@ -1100,7 +1115,6 @@
     "@/components/cockpit",
     "@/lib/email/task-suggestions",
     "@/lib/email/task-rule-queries",
-    "@/lib/projects/visibility",
     "@/lib/email/follow-ups",
     "@/lib/email/reply-items"
   ],
@@ -1137,7 +1151,7 @@
     "lucide-react",
     "@/components/cockpit",
     "@/components/ui/button",
-    "@/components/ui/input",
+    "@/components/ui/search-input",
     "@/components/wiki/wiki-workspace",
     "@/lib/auth/guards",
     "@/lib/auth/policy",
@@ -1397,13 +1411,17 @@
     "crypto",
     "next/server",
     "zod",
+    "@/lib/assistant/attachment",
+    "@/lib/connector/config",
     "@/lib/auth/guards",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/r2",
     "@/lib/hosted/storage-usage"
   ],
-  "app/api/health/route.ts": [],
+  "app/api/health/route.ts": [
+    "node:fs"
+  ],
   "app/api/integrations/lectio/callback/route.ts": [
     "@/lib/auth/policy",
     "@/lib/auth/guards",
@@ -1542,6 +1560,15 @@
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/security/request-origin"
+  ],
+  "app/api/projects/[slug]/search/route.ts": [
+    "next/server",
+    "drizzle-orm",
+    "@/lib/auth/guards",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/project-search/queries",
+    "@/lib/project-search/search"
   ],
   "app/api/push/public-key/route.ts": [
     "next/server",
@@ -1833,11 +1860,15 @@
   ],
   "components/app-nav.tsx": [
     "react",
+    "next/link",
+    "lucide-react",
     "@/components/navigation-link",
     "next/navigation",
     "@/components/ui/tooltip",
     "@/lib/utils",
     "@/lib/navigation",
+    "@/lib/chat/navigation",
+    "@/lib/chat/read-client",
     "@/components/navigation-icons",
     "@/components/settings/workspace-modules-provider",
     "@/components/navigation-badges-provider",
@@ -1847,6 +1878,7 @@
     "react",
     "next/link",
     "lucide-react",
+    "@/components/navigation-feedback",
     "@/components/app-nav",
     "@/components/brand",
     "@/components/source-link",
@@ -1877,11 +1909,29 @@
   "components/assistant/assistant-message-content.tsx": [
     "next/link"
   ],
+  "components/assistant/assistant-morning-summary.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "@/lib/assistant/types",
+    "./assistant-morning-summary"
+  ],
   "components/assistant/assistant-morning-summary.tsx": [
+    "react",
     "next/link",
+    "next/navigation",
     "lucide-react",
+    "sonner",
     "@/components/ui/badge",
-    "@/lib/assistant/types"
+    "@/components/ui/button",
+    "@/components/ui/collapsible",
+    "@/hooks/use-optimistic-action",
+    "@/hooks/use-user-active",
+    "@/lib/assistant/actions",
+    "@/lib/assistant/types",
+    "@/lib/chat/follow-through-actions",
+    "@/lib/tasks/actions",
+    "@/lib/utils"
   ],
   "components/assistant/assistant-shortcut.tsx": [
     "lucide-react",
@@ -1889,6 +1939,8 @@
     "@/lib/assistant/launcher"
   ],
   "components/assistant/assistant-workspace.tsx": [
+    "@/lib/files/upload-client",
+    "@/lib/files/upload-rules",
     "@/lib/dialog-requests",
     "react",
     "next/navigation",
@@ -1915,6 +1967,7 @@
     "@/lib/chat/composer-key",
     "@/lib/chat/conversation",
     "@/hooks/use-prop-state",
+    "@/lib/assistant/read-client",
     "Walk me through this"
   ],
   "components/assistant/floating-assistant.tsx": [
@@ -2215,6 +2268,8 @@
     "@/hooks/use-optimistic-action",
     "./shipping-estimate-editor",
     "@/lib/budget/shipping-estimate",
+    "@/lib/budget/project-guidance",
+    "./budget-update-guide",
     "./budget-setup-guide",
     "@/components/budget/partner-quote-panel",
     "@/lib/budget/partner-line-state",
@@ -2249,6 +2304,27 @@
     "@/lib/budget/proposal-builder",
     "@/lib/budget/setup",
     "@/lib/budget/setup-actions"
+  ],
+  "components/budget/budget-update-guide.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./budget-update-guide",
+    "./budget-manager"
+  ],
+  "components/budget/budget-update-guide.tsx": [
+    "react",
+    "next/navigation",
+    "sonner",
+    "@/components/guidance/guided-steps",
+    "@/components/ui/button",
+    "@/components/ui/dialog",
+    "@/components/ui/input",
+    "@/components/ui/label",
+    "@/lib/budget/actions",
+    "@/lib/budget/compute",
+    "./use-budget-guide",
+    "./budget-manager"
   ],
   "components/budget/cashflow-card.tsx": [
     "lucide-react",
@@ -2432,6 +2508,7 @@
   ],
   "components/budget/partner-quotations-panel.tsx": [
     "react",
+    "./use-budget-guide",
     "@/components/guidance/guided-steps",
     "next/navigation",
     "lucide-react",
@@ -2588,11 +2665,19 @@
     "@/components/ui/label",
     "@/lib/budget/shipping-estimate"
   ],
+  "components/budget/use-budget-guide.ts": [
+    "react"
+  ],
   "components/chat/channel-list.tsx": [
     "react",
+    "next/link",
     "@/components/navigation-link",
     "lucide-react",
     "@/lib/chat/queries",
+    "@/components/ui/search-input",
+    "@/components/ui/button",
+    "@/lib/chat/read-client",
+    "@/lib/chat/sidebar-order",
     "@/lib/users/avatar",
     "@/lib/utils",
     "./chat-navigation-context",
@@ -2710,6 +2795,7 @@
   "components/chat/chat-video.tsx": [
     "react",
     "lucide-react",
+    "@/components/ui/progress",
     "@/components/ui/button",
     "@/components/files/file-link",
     "@/lib/format",
@@ -2759,6 +2845,17 @@
   "components/chat/frequent-reactions-provider.tsx": [
     "react",
     "@/lib/chat/frequent-reactions-cache"
+  ],
+  "components/chat/linked-message.tsx": [
+    "react",
+    "lucide-react",
+    "sonner",
+    "@/components/chat/message-pins",
+    "@/components/chat/message-text",
+    "@/components/files/file-link",
+    "@/components/ui/dialog",
+    "@/lib/chat/queries",
+    "@/lib/mentions/roster"
   ],
   "components/chat/message-actions.test.tsx": [
     "react",
@@ -2860,6 +2957,7 @@
   "components/chat/project-channel-tabs.tsx": [
     "lucide-react",
     "@/lib/chat/queries",
+    "@/lib/chat/read-client",
     "@/components/cockpit",
     "@/components/chat/chat-navigation-context",
     "@/components/tab-link",
@@ -2876,6 +2974,7 @@
     "@/lib/mentions/roster",
     "@/components/chat/chat-thread",
     "@/components/chat/message-pins",
+    "@/components/chat/linked-message",
     "@/components/chat/project-channel-tabs"
   ],
   "components/chat/project-pin-toggle.tsx": [
@@ -2918,6 +3017,7 @@
   "components/chat/voice-message-player.tsx": [
     "react",
     "lucide-react",
+    "@/components/ui/button",
     "@/lib/utils",
     "./voice-playback-provider",
     "@/lib/chat/voice-metadata"
@@ -2946,6 +3046,7 @@
     "@/components/ui/collapsible",
     "@/components/ui/label",
     "@/components/ui/switch",
+    "@/components/ui/select",
     "@/lib/connector/permissions",
     "@/lib/connector/review-actions",
     "@/lib/connector/reviews",
@@ -3230,6 +3331,7 @@
     "@/components/ui/checkbox",
     "@/components/ui/input",
     "@/components/ui/label",
+    "@/components/ui/radio-group",
     "@/components/ui/textarea",
     "./series-allocation-fields",
     "@/lib/budget/reconcile-math",
@@ -3342,6 +3444,18 @@
     "@/components/ui/stepper",
     "@/lib/utils"
   ],
+  "components/guidance/project-guide.tsx": [
+    "next/link",
+    "next/navigation",
+    "react",
+    "lucide-react",
+    "@/components/ui/dialog",
+    "@/components/ui/button",
+    "@/lib/guidance/actions",
+    "@/lib/guidance/project-guide",
+    "@/lib/assistant/launcher",
+    "@/lib/utils"
+  ],
   "components/guidance/step-list.tsx": [
     "react",
     "next/link",
@@ -3363,7 +3477,7 @@
     "next/navigation",
     "lucide-react",
     "@/components/ui/button",
-    "@/components/ui/input",
+    "@/components/ui/search-input",
     "@/components/cockpit",
     "@/components/ui/badge",
     "@/lib/help/content",
@@ -3462,9 +3576,24 @@
     "@/components/ui/checkbox",
     "@/components/ui/button"
   ],
+  "components/lectio/mapping-select.tsx": [
+    "@/components/ui/field",
+    "@/components/ui/select"
+  ],
+  "components/lectio/people-settings.test.tsx": [
+    "@ui-sdk/react/agent",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "@/lib/lectio/actions",
+    "./people-settings"
+  ],
   "components/lectio/people-settings.tsx": [
     "react",
+    "lucide-react",
     "@/components/ui/button",
+    "@/components/ui/field",
+    "@/components/ui/select",
     "@/lib/lectio/actions"
   ],
   "components/lectio/project-match-dialog.tsx": [
@@ -3473,7 +3602,18 @@
     "@/components/ui/button",
     "@/components/ui/input",
     "@/components/ui/radio-group",
-    "@/lib/lectio/protocol/project-matches"
+    "@/lib/lectio/match-actions",
+    "@/lib/lectio/protocol/project-matches",
+    "@/lib/lectio/project-profiles",
+    "./mapping-select"
+  ],
+  "components/lectio/project-translation.test.tsx": [
+    "@ui-sdk/react/agent",
+    "react",
+    "react-dom/client",
+    "vitest",
+    "@/lib/lectio/actions",
+    "./project-translation"
   ],
   "components/lectio/project-translation.tsx": [
     "react",
@@ -3484,9 +3624,11 @@
     "@/components/ui/label",
     "@/lib/lectio/actions",
     "@/lib/lectio/match-actions",
-    "@/components/ui/switch",
+    "next/link",
+    "./mapping-select",
+    "./setup-settings",
+    "@/components/ui/dialog",
     "./project-match-dialog",
-    "@/lib/lectio/protocol/project-matches",
     "@/lib/lectio/protocol/contract"
   ],
   "components/lectio/setup-settings.tsx": [
@@ -3494,9 +3636,11 @@
     "sonner",
     "@/components/ui/checkbox",
     "@/components/ui/button",
-    "@/components/ui/label",
+    "@/lib/dialog-requests",
     "@/lib/lectio/actions",
-    "@/lib/lectio/protocol/profile"
+    "@/lib/lectio/project-profiles",
+    "@/lib/lectio/protocol/profile",
+    "./mapping-select"
   ],
   "components/lectio/shared-sign-in.tsx": [
     "react",
@@ -3513,6 +3657,7 @@
   ],
   "components/mentions/mention-input.tsx": [
     "react",
+    "@ui-sdk/core",
     "react-dom",
     "lucide-react",
     "@/lib/mentions/actions",
@@ -3548,6 +3693,9 @@
     "@/lib/notifications/client-events",
     "@/lib/navigation/badges"
   ],
+  "components/navigation-feedback.tsx": [
+    "react"
+  ],
   "components/navigation-icons.ts": [
     "lucide-react"
   ],
@@ -3564,25 +3712,36 @@
     "@/lib/push/client",
     "@/components/ui/button",
     "@/components/ui/popover",
-    "@/lib/utils",
+    "@/components/navigation-link",
+    "./notification-row",
     "@/lib/notifications/client-events",
     "@/hooks/use-user-active",
     "@/lib/notifications/client-feed"
   ],
   "components/notifications/notification-navigation.test.tsx": [
+    "react",
+    "react-dom/client",
     "vitest",
-    "react",
-    "react",
     "./notification-bell",
     "./notifications-list"
+  ],
+  "components/notifications/notification-row.tsx": [
+    "lucide-react",
+    "@/components/ui/button",
+    "@/lib/notifications/client-feed",
+    "@/lib/utils"
   ],
   "components/notifications/notifications-list.tsx": [
     "react",
     "next/navigation",
-    "sonner",
     "@/lib/notifications/actions",
+    "@/lib/notifications/client-feed",
+    "@/lib/chat/read-client",
+    "@/lib/notifications/client-events",
+    "@/hooks/use-optimistic-action",
     "@/components/ui/button",
-    "@/lib/utils"
+    "@/components/ui/segmented-control",
+    "./notification-row"
   ],
   "components/observability/performance-reporter.tsx": [
     "react",
@@ -3599,6 +3758,7 @@
   "components/page-skeleton.tsx": [
     "react",
     "lucide-react",
+    "@/components/projects/project-toolbar-layout",
     "@/components/ui/skeleton",
     "@/lib/utils",
     "@/components/chat/conversation-header"
@@ -3709,6 +3869,8 @@
     "next/link",
     "next/navigation",
     "lucide-react",
+    "@/components/guidance/guided-steps",
+    "@/components/budget/use-budget-guide",
     "@/components/ui/combobox",
     "@/components/ui/collapsible",
     "sonner",
@@ -3731,6 +3893,8 @@
     "@/components/ui/button",
     "@/components/ui/card",
     "@/components/ui/badge",
+    "@/components/ui/field",
+    "@/components/ui/select",
     "@/components/ui/input",
     "@/components/ui/label",
     "@/components/ui/textarea",
@@ -3880,9 +4044,7 @@
     "@/components/ui/radio-group",
     "@/components/ui/dialog",
     "@/components/lectio/setup-settings",
-    "@/components/lectio/project-match-dialog",
-    "@/lib/lectio/match-actions",
-    "@/lib/lectio/protocol/project-matches"
+    "@/components/lectio/project-match-dialog"
   ],
   "components/projects/new-project-form.tsx": [
     "./project-draft",
@@ -3990,6 +4152,7 @@
     "./project-funding-overview"
   ],
   "components/projects/project-funding-overview.tsx": [
+    "@/components/ui/button",
     "next/link",
     "lucide-react",
     "@/lib/format",
@@ -4008,6 +4171,7 @@
     "@/hooks/use-optimistic-action",
     "@/components/ui/button",
     "@/components/ui/card",
+    "@/components/ui/searchable-picker",
     "@/components/ui/user-avatar"
   ],
   "components/projects/project-people-manager.tsx": [
@@ -4021,7 +4185,25 @@
     "@/components/ui/button",
     "@/components/ui/badge",
     "@/components/ui/user-avatar",
-    "@/components/ui/label"
+    "@/components/ui/field",
+    "@/components/ui/searchable-picker",
+    "@/components/ui/search-input"
+  ],
+  "components/projects/project-search.tsx": [
+    "react",
+    "next/link",
+    "lucide-react",
+    "@ui-sdk/react/async-options",
+    "@/components/navigation-icons",
+    "@/components/projects/project-title-context",
+    "@/components/ui/button",
+    "@/components/ui/command",
+    "@/components/ui/dialog",
+    "@/components/ui/highlight",
+    "@/components/ui/segmented-control",
+    "@/lib/format",
+    "@/lib/project-search/search",
+    "@/lib/utils"
   ],
   "components/projects/project-settings-dialog.test.tsx": [
     "react",
@@ -4086,6 +4268,7 @@
     "react",
     "@/components/ui/button"
   ],
+  "components/projects/project-toolbar-layout.ts": [],
   "components/projects/project-workspace-frame.tsx": [
     "next/navigation",
     "@/hooks/use-conversation-viewport",
@@ -4097,11 +4280,13 @@
     "next/navigation",
     "lucide-react",
     "@/components/badges",
+    "@/components/projects/project-toolbar-layout",
     "@/components/projects/project-card",
     "@/components/projects/print-funding-badge",
     "@/components/ui/button",
     "@/components/ui/card",
-    "@/components/ui/input",
+    "@/components/ui/field",
+    "@/components/ui/search-input",
     "@/components/ui/select",
     "@/components/ui/sheet",
     "@/components/motion/reveal",
@@ -4111,8 +4296,7 @@
     "@/lib/projects/kinds",
     "@/lib/projects/visibility",
     "@/lib/projects/print-funding",
-    "@/lib/projects/book-format",
-    "@/lib/utils"
+    "@/lib/projects/book-format"
   ],
   "components/projects/projects-route-loading.tsx": [
     "next/navigation",
@@ -4369,6 +4553,14 @@
     "@/components/settings/charts/usage-model-donut",
     "@/components/ui/user-avatar"
   ],
+  "components/settings/assistant-chat-toggle.tsx": [
+    "./save-status",
+    "react",
+    "lucide-react",
+    "@/components/ui/checkbox",
+    "@/hooks/use-optimistic-action",
+    "@/lib/ai/usage-actions"
+  ],
   "components/settings/assistant-learning-manager.tsx": [
     "react",
     "lucide-react",
@@ -4382,6 +4574,7 @@
     "@/hooks/use-prop-state"
   ],
   "components/settings/auto-timer-toggle.tsx": [
+    "./save-status",
     "react",
     "next/navigation",
     "sonner",
@@ -4481,6 +4674,7 @@
     "@/lib/workspace/document-colors"
   ],
   "components/settings/document-learning-manager.tsx": [
+    "./save-status",
     "react",
     "next/link",
     "sonner",
@@ -4505,6 +4699,7 @@
     "@/hooks/use-prop-state"
   ],
   "components/settings/email-task-preferences.tsx": [
+    "./save-status",
     "react",
     "lucide-react",
     "sonner",
@@ -4516,6 +4711,7 @@
     "react"
   ],
   "components/settings/guidance-toggle.tsx": [
+    "./save-status",
     "react",
     "next/navigation",
     "sonner",
@@ -4552,7 +4748,15 @@
     "./workspace-modules-provider",
     "@/lib/workspace/modules"
   ],
+  "components/settings/morning-summary-settings.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "@/lib/assistant/actions",
+    "./morning-summary-settings"
+  ],
   "components/settings/morning-summary-settings.tsx": [
+    "./save-status",
     "react",
     "lucide-react",
     "@/lib/assistant/actions",
@@ -4566,6 +4770,8 @@
     "@/components/ui/time-input"
   ],
   "components/settings/notification-prefs.tsx": [
+    "./save-status",
+    "sonner",
     "lucide-react",
     "react",
     "@/lib/notifications/actions",
@@ -4598,17 +4804,20 @@
     "@/hooks/use-optimistic-action",
     "@/hooks/use-prop-state"
   ],
-  "components/settings/profile-form.tsx": [
+  "components/settings/profile-form.test.tsx": [
     "react",
-    "next/navigation",
-    "sonner",
+    "react-dom/client",
+    "vitest",
     "@/lib/team/actions",
-    "@/lib/actions/result",
-    "@/components/ui/button",
+    "./profile-form"
+  ],
+  "components/settings/profile-form.tsx": [
+    "@/lib/team/actions",
+    "@/lib/timezone",
     "@/components/ui/input",
-    "./field-errors",
+    "@/components/ui/label",
     "./timezone-control",
-    "@/components/ui/label"
+    "./save-status"
   ],
   "components/settings/publishers-manager.tsx": [
     "react",
@@ -4636,9 +4845,8 @@
     "@/components/ui/dialog"
   ],
   "components/settings/push-settings.tsx": [
-    "react",
-    "next/navigation",
-    "sonner",
+    "./save-status",
+    "@/components/ui/select",
     "lucide-react",
     "@/lib/notifications/actions",
     "@/components/pwa/enable-push-flow",
@@ -4648,17 +4856,14 @@
     "@/components/ui/card",
     "@/components/ui/input",
     "@/components/ui/label",
-    "@/components/ui/button",
     "@/components/ui/help-tip"
   ],
   "components/settings/role-capacity-matrix.tsx": [
     "react",
-    "sonner",
     "lucide-react",
     "@/lib/capacity/actions",
     "@/components/ui/card",
-    "@/lib/utils",
-    "@/hooks/use-prop-state"
+    "./team-number-input"
   ],
   "components/settings/roles-manager.tsx": [
     "react",
@@ -4670,8 +4875,14 @@
     "@/components/ui/badge",
     "@/components/ui/button",
     "@/components/ui/card",
+    "./team-number-input",
     "@/components/ui/input",
     "@/hooks/use-prop-state"
+  ],
+  "components/settings/save-status.tsx": [
+    "lucide-react",
+    "react",
+    "@/components/ui/button"
   ],
   "components/settings/security-manager.tsx": [
     "@/lib/dialog-requests",
@@ -4700,7 +4911,7 @@
     "react",
     "next/link",
     "lucide-react",
-    "@/components/ui/input",
+    "@/components/ui/search-input",
     "@/components/ui/button",
     "@/lib/navigation"
   ],
@@ -4777,12 +4988,27 @@
     "@/components/ui/input",
     "@/components/ui/user-avatar",
     "@/lib/format",
-    "@/hooks/use-optimistic-action",
+    "@/components/ui/search-input",
+    "./team-number-input",
     "@/hooks/use-prop-state",
     "@/lib/utils",
     "@/lib/auth/policy",
     "@/lib/hosted/credits",
     "@/lib/ai/amount-format"
+  ],
+  "components/settings/team-number-input.test.tsx": [
+    "react",
+    "react-dom/client",
+    "vitest",
+    "./team-number-input"
+  ],
+  "components/settings/team-number-input.tsx": [
+    "react",
+    "lucide-react",
+    "sonner",
+    "@/components/ui/input",
+    "@/hooks/use-optimistic-action",
+    "@/lib/utils"
   ],
   "components/settings/templates-manager.tsx": [
     "react",
@@ -4814,6 +5040,7 @@
     "@/lib/timezone"
   ],
   "components/settings/typesafe-toggle.tsx": [
+    "./save-status",
     "react",
     "next/navigation",
     "lucide-react",
@@ -4988,7 +5215,7 @@
     "next/link",
     "lucide-react",
     "@/components/cockpit",
-    "@/components/ui/input",
+    "@/components/ui/search-input",
     "@/components/ui/badge",
     "@/components/ui/button",
     "@/lib/sponsorships/queries",
@@ -5110,7 +5337,7 @@
     "@/hooks/use-prop-state",
     "@/hooks/use-task-assignment-planning",
     "./task-assignment-planning",
-    "@/components/tasks/task-detail-dialog",
+    "@/components/tasks/task-detail",
     "@/components/tasks/task-attachment-shortcut",
     "@/lib/tasks/attention",
     "@/lib/tasks/task-source",
@@ -5147,7 +5374,7 @@
     "@/components/ui/segmented-control",
     "@/components/ui/tabs",
     "@/components/tasks/task-complete-button",
-    "@/components/tasks/task-detail-dialog",
+    "@/components/tasks/task-detail",
     "@/components/tasks/task-attachment-shortcut",
     "@/components/ui/button",
     "@/components/ui/select",
@@ -5274,7 +5501,7 @@
     "@/components/ui/dialog",
     "@/components/ui/dropdown-menu",
     "@/components/tasks/create-task-dialog",
-    "@/components/tasks/task-detail-dialog",
+    "@/components/tasks/task-detail",
     "@/components/tasks/task-attachment-shortcut",
     "@/components/tasks/learn-terms",
     "@/components/ui/help-tip",
@@ -5330,6 +5557,12 @@
     "@/lib/tasks/task-source",
     "@/hooks/use-prop-state"
   ],
+  "components/tasks/task-detail.tsx": [
+    "next/dynamic",
+    "react",
+    "@/components/ui/dialog",
+    "./task-detail-dialog"
+  ],
   "components/tasks/task-search.tsx": [
     "react",
     "next/link",
@@ -5340,8 +5573,9 @@
     "@/components/badges",
     "@/components/tasks/pinned-tasks-provider",
     "@/components/ui/button",
+    "@/components/ui/highlight",
     "@/components/ui/segmented-control",
-    "@/components/ui/input",
+    "@/components/ui/search-input",
     "@/lib/format",
     "@/lib/utils"
   ],
@@ -5367,7 +5601,7 @@
     "lucide-react",
     "@/lib/tasks/queries",
     "@/components/tasks/my-tasks-list",
-    "@/components/tasks/task-detail-dialog",
+    "@/components/tasks/task-detail",
     "@/components/tasks/create-task-dialog",
     "@/components/ui/button",
     "@/components/ui/collapsible",
@@ -5384,7 +5618,6 @@
     "next-themes"
   ],
   "components/theme-toggle.tsx": [
-    "react",
     "lucide-react",
     "next-themes",
     "@/components/ui/button"
@@ -5508,7 +5741,14 @@
     "lucide-react",
     "@/lib/utils"
   ],
+  "components/ui/command.tsx": [
+    "react",
+    "@ui-sdk/react/command",
+    "lucide-react",
+    "@/lib/utils"
+  ],
   "components/ui/controls.test.tsx": [
+    "@ui-sdk/react/agent",
     "@ui-sdk/react/dialog",
     "react",
     "react-dom/client",
@@ -5518,6 +5758,7 @@
     "./field",
     "./input",
     "./label",
+    "./search-input",
     "./switch"
   ],
   "components/ui/dialog.tsx": [
@@ -5577,6 +5818,7 @@
     "@/components/ui/popover",
     "@/lib/utils"
   ],
+  "components/ui/highlight.tsx": [],
   "components/ui/input.tsx": [
     "@ui-sdk/react/input",
     "@/lib/utils"
@@ -5631,6 +5873,9 @@
     "@ui-sdk/react/popover",
     "@/lib/utils"
   ],
+  "components/ui/progress.tsx": [
+    "@ui-sdk/react/progress"
+  ],
   "components/ui/radio-group.test.tsx": [
     "@ui-sdk/react/agent",
     "react",
@@ -5646,6 +5891,12 @@
   "components/ui/scroll-area.tsx": [
     "@ui-sdk/react/scroll-area",
     "react",
+    "@/lib/utils"
+  ],
+  "components/ui/search-input.tsx": [
+    "@ui-sdk/react/input",
+    "lucide-react",
+    "@/components/ui/input",
     "@/lib/utils"
   ],
   "components/ui/searchable-picker.tsx": [
@@ -5867,7 +6118,7 @@
   "components/workload/workload-view.tsx": [
     "react",
     "@/lib/tasks/queries",
-    "@/components/tasks/task-detail-dialog",
+    "@/components/tasks/task-detail",
     "@/components/workload/workload-board"
   ],
   "hooks/use-conversation-scroll.ts": [
@@ -6047,7 +6298,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "./readiness-engine"
@@ -6176,6 +6427,8 @@
     "@/lib/workspace/queries"
   ],
   "lib/ai/prompts.ts": [
+    "@/lib/chat/follow-through-policy",
+    "@/lib/projects/update-review-schema",
     "@/lib/ai/plan-schema",
     "@/lib/imports/schema",
     "@/lib/print/extract-schema",
@@ -6242,6 +6495,8 @@
     "next/cache",
     "drizzle-orm",
     "zod",
+    "@/lib/connector/config",
+    "./attachment",
     "@/lib/auth/guards",
     "@/lib/db",
     "@/lib/db/schema",
@@ -6281,6 +6536,7 @@
     "@/lib/hosted/mode",
     "./context",
     "./memory",
+    "./morning-summary",
     "./pending",
     "./reflection",
     "./prompt",
@@ -6288,6 +6544,14 @@
     "./routing-jev",
     "./trace",
     "./learning-signals"
+  ],
+  "lib/assistant/attachment.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/r2",
+    "@/lib/connector/operations"
   ],
   "lib/assistant/budget-math.test.ts": [
     "vitest",
@@ -6350,26 +6614,115 @@
   ],
   "lib/assistant/morning-summary-compose.test.ts": [
     "vitest",
-    "./morning-summary-compose"
+    "./morning-summary-compose",
+    "./types"
   ],
   "lib/assistant/morning-summary-compose.ts": [
+    "@/lib/format",
     "./types"
+  ],
+  "lib/assistant/morning-summary-review.test.ts": [
+    "vitest",
+    "@/lib/tasks/queries",
+    "./morning-summary-compose",
+    "./morning-summary-review"
+  ],
+  "lib/assistant/morning-summary-review.ts": [
+    "date-fns-tz",
+    "@/lib/tasks/assignment",
+    "@/lib/tasks/attention",
+    "@/lib/tasks/queries",
+    "./morning-summary-compose",
+    "./types"
+  ],
+  "lib/assistant/morning-summary.test.ts": [
+    "vitest",
+    "drizzle-orm/pg-proxy",
+    "@/lib/workspace/queries",
+    "./morning-summary",
+    "user"
   ],
   "lib/assistant/morning-summary.ts": [
     "drizzle-orm",
     "uuidv7",
+    "@/lib/chat/follow-through",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/email/reply-tracking",
     "@/lib/email/reply-tracking-policy",
     "@/lib/notifications",
+    "@/lib/tasks/queries",
     "@/lib/workspace/queries",
-    "./morning-summary-compose"
+    "./morning-summary-compose",
+    "./morning-summary-review",
+    "./types"
   ],
   "lib/assistant/pending.ts": [
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema"
+  ],
+  "lib/assistant/personal-reminder-evidence.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema/agreements",
+    "@/lib/db/schema/budget",
+    "@/lib/db/schema/personal-reminders",
+    "@/lib/db/schema/projects",
+    "@/lib/db/schema/rights",
+    "@/lib/db/schema/tasks",
+    "@/lib/auth/policy",
+    "@/lib/tasks/access",
+    "./personal-reminder-state"
+  ],
+  "lib/assistant/personal-reminder-state.test.ts": [
+    "vitest",
+    "./personal-reminder-state"
+  ],
+  "lib/assistant/personal-reminder-state.ts": [
+    "date-fns-tz",
+    "zod",
+    "@/lib/timezone"
+  ],
+  "lib/assistant/personal-reminders.integration.test.ts": [
+    "node:crypto",
+    "vitest",
+    "postgres",
+    "./personal-reminders",
+    "./tools",
+    "@/lib/db",
+    "postgres",
+    "drizzle-orm/postgres-js"
+  ],
+  "lib/assistant/personal-reminders.ts": [
+    "drizzle-orm",
+    "date-fns-tz",
+    "uuidv7",
+    "zod",
+    "@/lib/auth/policy",
+    "@/lib/db",
+    "@/lib/hosted/tick-request",
+    "@/lib/db/schema/assistant",
+    "@/lib/db/schema/auth",
+    "@/lib/db/schema/personal-reminders",
+    "@/lib/timezone",
+    "./agent-util",
+    "./personal-reminder-evidence",
+    "./personal-reminder-state",
+    "./tools"
+  ],
+  "lib/assistant/planning-tools.ts": [
+    "zod",
+    "@/lib/agenda/queries",
+    "@/lib/tasks/actions",
+    "@/lib/tasks/assignment",
+    "@/lib/tasks/queries",
+    "@/lib/workspace/queries",
+    "./agent-util",
+    "./morning-summary",
+    "./morning-summary-compose",
+    "./tools",
+    "./work-plan"
   ],
   "lib/assistant/project-queries.test.ts": [
     "vitest",
@@ -6382,6 +6735,22 @@
     "@/lib/db/schema",
     "@/lib/projects/print-funding"
   ],
+  "lib/assistant/project-review.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "./agent-util",
+    "zod",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/budget/compute",
+    "@/lib/budget/shipping-estimate-queries",
+    "@/lib/budget/shipping-estimate",
+    "@/lib/print/queries",
+    "@/lib/print/quote-economics",
+    "@/lib/print/quote-shipping",
+    "@/lib/projects/print-funding",
+    "@/lib/workspace/queries"
+  ],
   "lib/assistant/prompt.ts": [
     "./types"
   ],
@@ -6392,7 +6761,27 @@
     "./budget-math",
     "./tools",
     "./usage-math",
+    "./morning-summary",
     "./types"
+  ],
+  "lib/assistant/read-actions.test.ts": [
+    "vitest",
+    "drizzle-orm/pg-proxy",
+    "./read-actions"
+  ],
+  "lib/assistant/read-actions.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/assistant/morning-summary-compose",
+    "@/lib/auth/guards",
+    "@/lib/db",
+    "@/lib/db/schema"
+  ],
+  "lib/assistant/read-client.ts": [
+    "react",
+    "@/lib/assistant/read-actions",
+    "@/lib/chat/read-client",
+    "@/lib/notifications/client-events"
   ],
   "lib/assistant/reflection.ts": [
     "node:crypto",
@@ -6425,7 +6814,12 @@
   "lib/assistant/tools-budget.test.ts": [
     "vitest",
     "./agent-util",
-    "./tools"
+    "./tools",
+    "./project-review",
+    "@/lib/print/estimate-review-actions",
+    "./tools",
+    "./project-review",
+    "@/lib/budget/actions"
   ],
   "lib/assistant/tools.test.ts": [
     "vitest",
@@ -6445,6 +6839,8 @@
     "@/lib/email/follow-ups",
     "@/lib/email/reply-items",
     "@/lib/email/reply-tracking",
+    "./personal-reminders",
+    "./planning-tools",
     "./morning-summary",
     "@/lib/print/history-queries",
     "@/lib/help/content",
@@ -6459,10 +6855,15 @@
     "@/lib/projects/member-actions",
     "@/lib/chat/actions",
     "@/lib/chat/access",
+    "@/lib/chat/assistant-read",
+    "@/lib/chat/follow-through",
     "@/lib/chat/pin-actions",
     "@/lib/chat/pin-state",
     "@/lib/chat/pins",
     "@/lib/budget/queries",
+    "@/lib/guidance/project-queries",
+    "./project-review",
+    "@/lib/print/estimate-review-actions",
     "@/lib/budget/actions",
     "@/lib/budget/line-invoice-actions",
     "@/lib/budget/line-invoice",
@@ -6478,9 +6879,12 @@
     "./pending",
     "./types",
     "@/lib/ai/types",
+    "./workspace-tools",
     "./agent-util",
     "@/lib/workspace/queries",
     "@/lib/email/operational-drafts",
+    "@/lib/email/task-source",
+    "@/lib/email/task-suggestions-evidence",
     "@/lib/email/body-segments",
     "@/lib/budget/compute",
     "@/lib/planning/actions",
@@ -6500,6 +6904,42 @@
   ],
   "lib/assistant/usage-math.ts": [
     "./budget-math"
+  ],
+  "lib/assistant/work-plan.test.ts": [
+    "vitest",
+    "@/lib/tasks/queries",
+    "./work-plan"
+  ],
+  "lib/assistant/work-plan.ts": [
+    "@/lib/tasks/attention",
+    "@/lib/tasks/queries"
+  ],
+  "lib/assistant/workspace-tools.test.ts": [
+    "vitest",
+    "@/lib/connector/operations",
+    "./agent-util",
+    "./tools",
+    "./workspace-tools"
+  ],
+  "lib/assistant/workspace-tools.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/auth/operation-actor",
+    "@/lib/connector/config",
+    "@/lib/connector/decision",
+    "@/lib/connector/documents",
+    "@/lib/connector/operations",
+    "@/lib/connector/project-lookups",
+    "@/lib/connector/targets",
+    "@/lib/connector/upload-input",
+    "@/lib/connector/uploads",
+    "@/lib/connector/workspace-reads",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/workspace/queries",
+    "./agent-util",
+    "./attachment",
+    "./tools"
   ],
   "lib/auth/assurance-actions.ts": [
     "node:crypto",
@@ -6591,6 +7031,27 @@
     "better-auth/adapters/memory",
     "vitest",
     "./auth"
+  ],
+  "lib/auth/operation-actor.test.ts": [
+    "vitest",
+    "./operation-actor"
+  ],
+  "lib/auth/operation-actor.ts": [
+    "node:async_hooks",
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./guards",
+    "./policy"
+  ],
+  "lib/auth/operation-project.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./operation-actor",
+    "./project-access",
+    "./policy",
+    "./project-access"
   ],
   "lib/auth/password-reset.test.ts": [
     "vitest",
@@ -6762,6 +7223,7 @@
     "zod",
     "@/lib/agenda/queries",
     "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/budget/reconcile-math",
     "@/lib/db",
     "@/lib/db/schema",
@@ -6808,12 +7270,14 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "./custom-line",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/notifications",
     "@/lib/tasks/create",
     "@/lib/tasks/assignment",
     "@/lib/db/schema",
+    "./royalty-reminder",
     "@/lib/budget/royalty-recurring",
     "@/lib/budget/compute",
     "@/lib/budget/queries",
@@ -6927,6 +7391,16 @@
   ],
   "lib/budget/compute.ts": [
     "@/lib/print/expansion-default"
+  ],
+  "lib/budget/custom-line.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/activity/log",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./compute",
+    "./queries",
+    "./revalidate"
   ],
   "lib/budget/export.test.ts": [
     "vitest",
@@ -7043,7 +7517,7 @@
   "lib/budget/line-invoice-actions.ts": [
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "./queries",
@@ -7214,6 +7688,31 @@
     "./partner-line-state",
     "./presentation-input"
   ],
+  "lib/budget/project-guidance-queries.ts": [
+    "drizzle-orm",
+    "@/lib/auth/guards",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/projects/funding-overview",
+    "./queries",
+    "./partner-quotation-queries",
+    "./project-guidance"
+  ],
+  "lib/budget/project-guidance.test.ts": [
+    "vitest",
+    "@/lib/projects/funding-overview",
+    "./project-guidance",
+    "./partner-quotations"
+  ],
+  "lib/budget/project-guidance.ts": [
+    "./compute",
+    "./partner-quotations",
+    "./partner-line-state",
+    "./presentation-input",
+    "./print-options",
+    "@/lib/proposals/print-choice",
+    "@/lib/projects/funding-overview"
+  ],
   "lib/budget/proposal-actions.test.ts": [
     "drizzle-orm",
     "vitest",
@@ -7291,6 +7790,14 @@
     "@/lib/db/schema",
     "@/lib/tasks/create",
     "@/lib/recurring/schedule"
+  ],
+  "lib/budget/royalty-reminder.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/format",
+    "@/lib/notifications",
+    "./queries"
   ],
   "lib/budget/setup-actions.test.ts": [
     "vitest",
@@ -7407,6 +7914,12 @@
     "./direct-channel",
     "./post"
   ],
+  "lib/chat/assistant-read.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./access-sql"
+  ],
   "lib/chat/channel-draft.test.ts": [
     "vitest",
     "./channel-draft"
@@ -7484,6 +7997,36 @@
     "drizzle-orm/pg-proxy",
     "./access"
   ],
+  "lib/chat/follow-through-actions.ts": [
+    "zod",
+    "@/lib/actions/result",
+    "@/lib/auth/guards",
+    "@/lib/tasks/actions",
+    "./follow-through"
+  ],
+  "lib/chat/follow-through-jev.ts": [
+    "@typesafe-ai/sdk",
+    "./follow-through-policy"
+  ],
+  "lib/chat/follow-through-policy.test.ts": [
+    "vitest",
+    "./follow-through-jev",
+    "./follow-through-policy"
+  ],
+  "lib/chat/follow-through-policy.ts": [],
+  "lib/chat/follow-through.ts": [
+    "drizzle-orm",
+    "drizzle-orm/pg-core",
+    "@/lib/ai/keys",
+    "@/lib/ai/openrouter",
+    "@/lib/ai/usage",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/ai/typesafe",
+    "./access-sql",
+    "./follow-through-jev",
+    "./follow-through-policy"
+  ],
   "lib/chat/frequent-reactions-cache.ts": [],
   "lib/chat/frequent-reactions-route.test.ts": [
     "vitest",
@@ -7553,7 +8096,7 @@
     "drizzle-orm",
     "zod",
     "@/lib/actions/result",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/chat/access",
     "@/lib/chat/pin-state",
     "@/lib/chat/pins",
@@ -7655,6 +8198,7 @@
     "./read-client"
   ],
   "lib/chat/read-client.ts": [
+    "react",
     "@/lib/chat/actions",
     "@/lib/notifications/client-events"
   ],
@@ -7729,6 +8273,7 @@
     "./voice-metadata"
   ],
   "lib/connector/access.ts": [
+    "./permissions",
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema",
@@ -7738,16 +8283,19 @@
     "@modelcontextprotocol/server",
     "zod",
     "@/lib/logger",
+    "./documents",
     "./uploads",
+    "./setup-input",
     "./upload-input",
     "./decision",
     "./review-proof",
+    "./review-dialog",
     "./review-widget",
     "./operations",
     "./permissions",
     "./requests",
     "./server",
-    "./targets"
+    "./workspace-reads"
   ],
   "lib/connector/actions.ts": [
     "next/cache",
@@ -7760,6 +8308,16 @@
     "@/lib/workspace/module-guard",
     "./config",
     "./connections"
+  ],
+  "lib/connector/change-input.ts": [
+    "zod",
+    "./setup-input"
+  ],
+  "lib/connector/change-review.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./operations"
   ],
   "lib/connector/config.test.ts": [
     "vitest",
@@ -7778,6 +8336,32 @@
     "@better-auth/oauth-provider",
     "@/lib/auth/auth"
   ],
+  "lib/connector/correspondence.integration.test.ts": [
+    "drizzle-orm/postgres-js",
+    "postgres",
+    "vitest",
+    "@/lib/db",
+    "@/lib/email/task-source",
+    "./correspondence"
+  ],
+  "lib/connector/correspondence.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/chat/access-sql",
+    "@/lib/chat/pin-actions",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/email/actions",
+    "@/lib/email/body-segments",
+    "@/lib/email/message-preview",
+    "@/lib/email/search-embeddings",
+    "@/lib/email/task-source",
+    "@/lib/tasks/search",
+    "./change-input",
+    "./change-review",
+    "./config",
+    "./operations"
+  ],
   "lib/connector/decision.ts": [
     "./uploads",
     "./review-proof",
@@ -7787,20 +8371,83 @@
     "zod",
     "@/lib/activity/log",
     "@/lib/auth/policy",
+    "@/lib/budget/custom-line",
+    "@/lib/email/manual",
+    "@/lib/gmail",
+    "@/lib/tasks/changes",
     "@/lib/chat/post",
     "@/lib/db",
     "@/lib/db/schema",
+    "@/lib/projects/create",
+    "@/lib/slug",
+    "@/lib/tasks/create",
+    "@/lib/workspace/queries",
     "./access",
+    "@/lib/auth/operation-actor",
+    "./change-review",
     "./operations",
     "./permissions",
     "./settings",
-    "./targets",
-    "@/lib/assistant/tools"
+    "./project-setup",
+    "./targets"
   ],
   "lib/connector/discovery.ts": [
     "@better-auth/oauth-provider",
     "@/lib/auth/auth",
     "./settings"
+  ],
+  "lib/connector/documents.ts": [
+    "drizzle-orm",
+    "@/lib/chat/access",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/r2",
+    "./operations",
+    "./uploads",
+    "./server",
+    "pdfjs-dist/legacy/build/pdf.mjs",
+    "mammoth"
+  ],
+  "lib/connector/finance.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/budget/actions",
+    "@/lib/budget/compute",
+    "@/lib/budget/invoice-details",
+    "@/lib/budget/queries",
+    "@/lib/budget/line-invoice-actions",
+    "@/lib/budget/line-invoice",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/tasks/search",
+    "@/lib/book-series/actions",
+    "@/lib/agreements/actions",
+    "@/lib/workspace/queries",
+    "@/lib/db/schema",
+    "@/lib/sponsorships/actions",
+    "@/lib/sponsorships/compute",
+    "@/lib/workspace/module-guard",
+    "@/lib/gmail/config",
+    "@/lib/obligations/actions",
+    "@/lib/partners/actions",
+    "@/lib/print/actions",
+    "@/lib/projects/actions",
+    "@/lib/rights/actions",
+    "./setup-state",
+    "./operations",
+    "./change-input",
+    "./change-review"
+  ],
+  "lib/connector/knowledge.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/db",
+    "@/lib/dictionary/actions",
+    "@/lib/db/schema",
+    "@/lib/wiki/actions",
+    "./change-input",
+    "./change-review",
+    "./operations"
   ],
   "lib/connector/operations.test.ts": [
     "vitest",
@@ -7808,12 +8455,48 @@
     "./operations"
   ],
   "lib/connector/operations.ts": [
+    "@/lib/projects/project-blueprint",
+    "./change-input",
+    "./setup-input",
     "zod",
     "@/lib/mentions/parse",
     "./config",
     "./permissions"
   ],
+  "lib/connector/permissions.test.ts": [
+    "vitest",
+    "./operations",
+    "./permissions"
+  ],
   "lib/connector/permissions.ts": [],
+  "lib/connector/project-lookups.ts": [
+    "zod",
+    "./queries",
+    "./read-db",
+    "./results"
+  ],
+  "lib/connector/project-setup.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "next/cache",
+    "@/lib/agreements/readiness-engine",
+    "@/lib/auth/policy",
+    "@/lib/budget/revalidate",
+    "@/lib/budget/royalty-recurring",
+    "@/lib/budget/royalty-reminder",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/rights/license-fee-recurring",
+    "@/lib/tasks/create",
+    "@/lib/tasks/recurring",
+    "@/lib/logger",
+    "./operations",
+    "./setup-budget",
+    "./setup-shared-mou",
+    "./setup-rights",
+    "./setup-state",
+    "./uploads"
+  ],
   "lib/connector/queries.ts": [
     "drizzle-orm",
     "drizzle-orm/pg-core",
@@ -7839,6 +8522,7 @@
     "@/lib/activity/log",
     "./config",
     "./operations",
+    "./review-proof",
     "./permissions",
     "./server",
     "./uploads",
@@ -7866,18 +8550,26 @@
     "./permissions",
     "./settings"
   ],
+  "lib/connector/review-dialog.ts": [
+    "@/lib/slug",
+    "./operations",
+    "./review-widget"
+  ],
   "lib/connector/review-proof.ts": [
     "node:crypto",
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema",
     "./operations",
+    "./permissions",
     "./server"
   ],
   "lib/connector/review-widget.ts": [
-    "@modelcontextprotocol/server"
+    "@modelcontextprotocol/server",
+    "./review-proof"
   ],
   "lib/connector/reviews.ts": [
+    "./permissions",
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema",
@@ -7890,15 +8582,47 @@
     "zod",
     "./action-tools",
     "@/lib/logger",
-    "./queries",
-    "./read-db",
-    "./results"
+    "./project-lookups"
   ],
   "lib/connector/settings.ts": [
     "drizzle-orm",
     "@/lib/db",
     "@/lib/db/schema",
     "./config"
+  ],
+  "lib/connector/setup-budget.ts": [
+    "drizzle-orm",
+    "@/lib/budget/compute",
+    "@/lib/db/schema",
+    "@/lib/partners/find-or-create",
+    "./operations",
+    "./setup-state"
+  ],
+  "lib/connector/setup-input.ts": [
+    "zod"
+  ],
+  "lib/connector/setup-rights.ts": [
+    "drizzle-orm",
+    "@/lib/db/schema",
+    "@/lib/rights/derive",
+    "./operations",
+    "./setup-state",
+    "./uploads"
+  ],
+  "lib/connector/setup-shared-mou.ts": [
+    "drizzle-orm",
+    "@/lib/agreements/funding-review",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./operations",
+    "./setup-state"
+  ],
+  "lib/connector/setup-state.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./read-db",
+    "./operations"
   ],
   "lib/connector/sign-in.test.ts": [
     "vitest",
@@ -7917,6 +8641,19 @@
     "@/lib/projects/people",
     "@/lib/tasks/search",
     "./config",
+    "@/lib/auth/operation-actor",
+    "@/lib/projects/create-from-project",
+    "@/lib/email/queries",
+    "@/lib/db/schema",
+    "@/lib/workspace/queries",
+    "@/lib/projects/create-from-blueprint",
+    "@/lib/projects/project-blueprint",
+    "./knowledge",
+    "./work",
+    "./finance",
+    "./correspondence",
+    "./change-review",
+    "./project-setup",
     "./uploads",
     "./operations"
   ],
@@ -7946,6 +8683,38 @@
     "./operations",
     "./upload-input"
   ],
+  "lib/connector/work.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/db",
+    "@/lib/schedule/actions",
+    "@/lib/db/schema",
+    "@/lib/episodes/actions",
+    "@/lib/projects/actions",
+    "@/lib/projects/member-actions",
+    "@/lib/projects/phase-actions",
+    "@/lib/projects/status-actions",
+    "@/lib/tasks/comment-actions",
+    "@/lib/tasks/actions",
+    "@/lib/tasks/time-actions",
+    "@/lib/tasks/recurring-actions",
+    "./change-input",
+    "./change-review",
+    "./operations"
+  ],
+  "lib/connector/workspace-reads.ts": [
+    "zod",
+    "./documents",
+    "./operations",
+    "./permissions",
+    "@/lib/wiki/search-index",
+    "./correspondence",
+    "./knowledge",
+    "./work",
+    "./finance",
+    "./setup-state",
+    "./targets"
+  ],
   "lib/cron/auth.ts": [
     "node:crypto"
   ],
@@ -7961,6 +8730,7 @@
     "@/lib/agreement-chat/indexing",
     "@/lib/backup/service",
     "@/lib/agreements/readiness-engine",
+    "@/lib/assistant/personal-reminders",
     "@/lib/assistant/reflection",
     "@/lib/assistant/morning-summary",
     "@/lib/after-response",
@@ -7973,6 +8743,8 @@
     "@/lib/agenda/queries",
     "@/lib/agenda/bucket",
     "@/lib/email/follow-ups",
+    "@/lib/email/search-index",
+    "@/lib/email/search-embeddings",
     "@/lib/email/signal-reflection",
     "@/lib/email/reply-tracking",
     "@/lib/email/task-reflection",
@@ -8153,6 +8925,7 @@
     "drizzle-orm/pg-core",
     "./auth",
     "./projects",
+    "./tasks",
     "./enums"
   ],
   "lib/db/schema/connector.ts": [
@@ -8189,6 +8962,7 @@
     "./projects"
   ],
   "lib/db/schema/email.ts": [
+    "drizzle-orm",
     "drizzle-orm/pg-core",
     "@/lib/email/reply-tracking-policy",
     "./auth",
@@ -8247,6 +9021,7 @@
     "./standup",
     "./presence",
     "./assistant",
+    "./personal-reminders",
     "./recurring",
     "./obligations",
     "./dictionary",
@@ -8298,6 +9073,13 @@
   ],
   "lib/db/schema/partners.ts": [
     "drizzle-orm/pg-core",
+    "./auth"
+  ],
+  "lib/db/schema/personal-reminders.ts": [
+    "drizzle-orm",
+    "drizzle-orm/pg-core",
+    "@/lib/assistant/personal-reminder-state",
+    "./assistant",
     "./auth"
   ],
   "lib/db/schema/presence.ts": [
@@ -8405,7 +9187,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema"
   ],
@@ -8466,6 +9248,7 @@
   "lib/donations/actions-allocation.test.ts": [
     "vitest",
     "drizzle-orm",
+    "@/lib/after-response",
     "./actions"
   ],
   "lib/donations/actions-duplicates.test.ts": [
@@ -8476,7 +9259,8 @@
     "vitest",
     "drizzle-orm",
     "./actions",
-    "next/cache"
+    "next/cache",
+    "@/lib/after-response"
   ],
   "lib/donations/actions.ts": [
     "node:crypto",
@@ -8490,6 +9274,7 @@
     "@/lib/book-series/ledger",
     "@/lib/db",
     "@/lib/db/schema",
+    "@/lib/projects/update-review",
     "./csv",
     "./import-ledger",
     "./invoice-posting",
@@ -8626,6 +9411,9 @@
     "@/lib/db/schema",
     "@/lib/workspace/queries",
     "@/lib/book-series/model",
+    "@/lib/budget/funding-path",
+    "@/lib/episodes/queries",
+    "@/lib/format",
     "./match",
     "./invoice-match",
     "./types"
@@ -8643,13 +9431,13 @@
     "./security-code"
   ],
   "lib/email/actions.ts": [
-    "node:crypto",
+    "./manual",
     "next/cache",
     "next/server",
     "drizzle-orm",
     "zod",
     "@/lib/projects/people",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/chat/project-channels",
@@ -8684,6 +9472,13 @@
     "@/lib/email/follow-ups",
     "@/lib/email/project-update-suggestions",
     "@/lib/projects/status-actions"
+  ],
+  "lib/email/automatic-review.test.ts": [
+    "vitest",
+    "./automatic-review"
+  ],
+  "lib/email/automatic-review.ts": [
+    "./reply-tracking-policy"
   ],
   "lib/email/baseLayout.ts": [
     "./transport"
@@ -8751,6 +9546,7 @@
   "lib/email/follow-ups.ts": [
     "@/lib/auth/policy",
     "drizzle-orm",
+    "./automatic-review",
     "@/lib/ai/openrouter",
     "@/lib/auth/guards",
     "@/lib/db",
@@ -8786,6 +9582,7 @@
   ],
   "lib/email/known-project-match.ts": [
     "@typesafe-ai/sdk",
+    "./automatic-review",
     "@/lib/ai/openrouter",
     "@/lib/ai/typesafe",
     "@/lib/email/follow-up-policy",
@@ -8815,6 +9612,14 @@
     "./mailbox-input"
   ],
   "lib/email/mailbox-input.ts": [],
+  "lib/email/manual.ts": [
+    "node:crypto",
+    "next/cache",
+    "zod",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/gmail"
+  ],
   "lib/email/message-preview.test.ts": [
     "vitest",
     "./message-preview"
@@ -8878,6 +9683,7 @@
     "@/lib/imports/match",
     "@/lib/imports/queries",
     "@/lib/email/signal-lessons-queries",
+    "./automatic-review",
     "@/lib/email/follow-up-policy",
     "@/lib/email/counterparty-match",
     "@/lib/notifications",
@@ -8910,10 +9716,11 @@
   "lib/email/queries.ts": [
     "drizzle-orm",
     "@/lib/db",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db/schema",
     "@/lib/gmail/message-id",
     "@/lib/email/message-preview",
+    "@/lib/tasks/search",
     "./review-queue"
   ],
   "lib/email/renderTemplate.ts": [
@@ -8951,6 +9758,8 @@
   "lib/email/reply-tracking.ts": [
     "drizzle-orm",
     "date-fns-tz",
+    "./automatic-review",
+    "@/lib/ai/usage",
     "@/lib/ai/openrouter",
     "@/lib/ai/typesafe",
     "@/lib/db",
@@ -9028,6 +9837,7 @@
     "./rights-review"
   ],
   "lib/email/rights-review.ts": [
+    "./body-segments",
     "@/lib/agreements/funding-intake",
     "drizzle-orm",
     "@typesafe-ai/sdk",
@@ -9042,6 +9852,37 @@
     "@/lib/document-learning/source",
     "@/lib/document-learning/service",
     "@/lib/auth/guards"
+  ],
+  "lib/email/search-embeddings.test.ts": [
+    "vitest",
+    "@/lib/ai/usage",
+    "./search-embeddings"
+  ],
+  "lib/email/search-embeddings.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "@/lib/ai/keys",
+    "@/lib/ai/openrouter",
+    "@/lib/ai/usage",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./automatic-review"
+  ],
+  "lib/email/search-index.test.ts": [
+    "vitest",
+    "./search-index",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "drizzle-orm",
+    "./search-index"
+  ],
+  "lib/email/search-index.ts": [
+    "node:crypto",
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./automatic-review",
+    "./body-segments"
   ],
   "lib/email/security-alert.ts": [
     "./baseLayout",
@@ -9113,6 +9954,14 @@
   "lib/email/task-signal-policy.ts": [
     "node:crypto"
   ],
+  "lib/email/task-source.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/auth/operation-actor",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/tasks/queue-service"
+  ],
   "lib/email/task-suggestion-actions.ts": [
     "next/cache",
     "drizzle-orm",
@@ -9127,8 +9976,24 @@
     "./task-suggestions",
     "./task-signal-policy"
   ],
+  "lib/email/task-suggestions-evidence.test.ts": [
+    "vitest",
+    "./task-suggestions-evidence",
+    "./task-signal-policy"
+  ],
+  "lib/email/task-suggestions-evidence.ts": [
+    "@/lib/gmail/forwarded",
+    "./body-segments",
+    "./reply-tracking-policy",
+    "./task-signal-policy"
+  ],
   "lib/email/task-suggestions-jev.ts": [
     "@typesafe-ai/sdk"
+  ],
+  "lib/email/task-suggestions.test.ts": [
+    "vitest",
+    "@/lib/db/schema",
+    "./task-suggestions"
   ],
   "lib/email/task-suggestions.ts": [
     "drizzle-orm",
@@ -9141,9 +10006,9 @@
     "@/lib/notifications",
     "@/lib/tasks/create",
     "@/lib/workspace/queries",
-    "@/lib/email/follow-up-policy",
+    "@/lib/gmail/config",
     "@/lib/email/project-update-suggestion-policy",
-    "@/lib/gmail/forwarded",
+    "./task-suggestions-evidence",
     "./task-signal-policy"
   ],
   "lib/email/thread-link.test.ts": [
@@ -9172,7 +10037,7 @@
     "drizzle-orm",
     "zod",
     "@/lib/blockers/engine",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/auth/policy",
     "@/lib/projects/kinds",
     "@/lib/budget/actions",
@@ -9314,11 +10179,26 @@
     "@/lib/db/schema",
     "@/lib/crypto/secret-box"
   ],
+  "lib/gmail/cost.integration.test.ts": [
+    "vitest",
+    "drizzle-orm/postgres-js",
+    "postgres",
+    "@/lib/ai/openrouter",
+    "@/lib/ai/usage-queries",
+    "@/lib/ai/usage",
+    "@/lib/email/queries",
+    "@/lib/email/reply-tracking",
+    "./sync"
+  ],
   "lib/gmail/forwarded.test.ts": [
     "vitest",
     "./forwarded"
   ],
   "lib/gmail/forwarded.ts": [],
+  "lib/gmail/imap.test.ts": [
+    "vitest",
+    "./imap"
+  ],
   "lib/gmail/imap.ts": [
     "imapflow",
     "./config"
@@ -9386,6 +10266,7 @@
     "node:crypto",
     "next/server",
     "drizzle-orm",
+    "@/lib/hosted/tick-request",
     "@/lib/after-response",
     "@/lib/db",
     "@/lib/db/schema",
@@ -9429,7 +10310,29 @@
     "@/lib/actions/result",
     "@/lib/auth/guards",
     "@/lib/db",
-    "@/lib/db/schema"
+    "@/lib/db/schema",
+    "./project-queries"
+  ],
+  "lib/guidance/project-guide.test.ts": [
+    "vitest",
+    "./project-guide"
+  ],
+  "lib/guidance/project-guide.ts": [
+    "@/lib/projects/kinds",
+    "@/lib/projects/print-funding",
+    "./steps"
+  ],
+  "lib/guidance/project-queries.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/auth/policy",
+    "@/lib/auth/project-access",
+    "@/lib/budget/project-guidance",
+    "@/lib/budget/shipping-estimate-queries",
+    "@/lib/print/queries",
+    "@/lib/print/quote-shipping",
+    "./project-guide"
   ],
   "lib/guidance/queries.ts": [
     "drizzle-orm",
@@ -9688,6 +10591,7 @@
     "./mapping",
     "./lifecycle",
     "./protocol/profile",
+    "./project-profiles",
     "./profile",
     "./protocol/signing",
     "./create-project",
@@ -9762,7 +10666,8 @@
     "./client",
     "./projection",
     "./guard",
-    "./profile"
+    "./profile",
+    "./project-profiles"
   ],
   "lib/lectio/disconnect-ack.test.ts": [
     "vitest",
@@ -9806,14 +10711,20 @@
   "lib/lectio/identity.ts": [
     "drizzle-orm",
     "@/lib/db/schema",
-    "./endpoint",
-    "./protocol/contract"
+    "./endpoint"
   ],
   "lib/lectio/lifecycle.ts": [
     "drizzle-orm",
     "@/lib/db/schema",
     "./endpoint",
     "./protocol/signing"
+  ],
+  "lib/lectio/management-commands.test.ts": [
+    "vitest",
+    "@/lib/db/schema",
+    "./assignment-actions",
+    "./source-actions",
+    "./sync"
   ],
   "lib/lectio/mapping.test.ts": [
     "vitest",
@@ -9835,7 +10746,9 @@
     "@/lib/hosted/tick-request",
     "./protocol/contract",
     "./protocol/project-matches",
-    "./protocol/profile"
+    "./project-profiles",
+    "./mapping",
+    "./endpoint"
   ],
   "lib/lectio/ownership-actions.ts": [
     "drizzle-orm",
@@ -9914,6 +10827,16 @@
     "./protocol/profile",
     "./mapping"
   ],
+  "lib/lectio/project-connection-details.ts": [
+    "drizzle-orm",
+    "@/lib/db",
+    "@/lib/db/schema"
+  ],
+  "lib/lectio/project-matches.test.ts": [
+    "vitest",
+    "@/lib/db/schema",
+    "./project-matches"
+  ],
   "lib/lectio/project-matches.ts": [
     "drizzle-orm",
     "@/lib/db/schema",
@@ -9923,7 +10846,17 @@
     "./protocol/contract",
     "./protocol/project-matches"
   ],
+  "lib/lectio/project-profiles.test.ts": [
+    "vitest",
+    "./project-profiles",
+    "./protocol/profile"
+  ],
+  "lib/lectio/project-profiles.ts": [
+    "./protocol/contract",
+    "./protocol/profile"
+  ],
   "lib/lectio/projection.ts": [
+    "./identity",
     "./handoff",
     "./mapping",
     "drizzle-orm",
@@ -10024,6 +10957,10 @@
   "lib/lectio/sso-oidc.test.ts": [
     "node:crypto",
     "vitest",
+    "better-auth",
+    "better-auth/adapters/memory",
+    "@/lib/auth/lectio-sso",
+    "./sso-service",
     "openid-client",
     "@/lib/crypto/secret-box",
     "./sso-oidc"
@@ -10132,7 +11069,8 @@
     "drizzle-orm",
     "drizzle-orm/pg-core",
     "./badge-queries",
-    "project_people"
+    "project_people",
+    "assistant_reads"
   ],
   "lib/navigation/badge-queries.ts": [
     "drizzle-orm",
@@ -10266,7 +11204,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/blockers/engine",
@@ -10355,7 +11293,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "./find-or-create",
@@ -10429,7 +11367,7 @@
     "drizzle-orm",
     "zod",
     "@/lib/ai/openrouter",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/imports/file-access",
     "@/lib/blockers/engine",
     "@/lib/budget/compute",
@@ -10448,6 +11386,7 @@
     "@/lib/print/run-status",
     "@/lib/print/email-text-extract",
     "@/lib/print/quote-reconciliation",
+    "./suggested-quote-values",
     "@/lib/print/quote-run-specs",
     "@/lib/print/payment-tasks",
     "@/lib/print/extract",
@@ -10505,6 +11444,8 @@
   ],
   "lib/print/email-text-extract.test.ts": [
     "vitest",
+    "@/lib/db/schema",
+    "./extraction-jobs",
     "./email-text-extract"
   ],
   "lib/print/email-text-extract.ts": [
@@ -10516,6 +11457,8 @@
     "@/lib/print/cross-check",
     "@/lib/print/email-text-quote",
     "@/lib/print/extract",
+    "./relink-text-quotes",
+    "@/lib/print/suggested-quote-values",
     "@/lib/print/text-quote-reconcile",
     "@/lib/print/extraction-jobs",
     "@/lib/print/extract-schema",
@@ -10599,8 +11542,10 @@
     "@/lib/auth/guards",
     "@/lib/db",
     "@/lib/db/schema",
+    "@/lib/budget/approval-service",
     "./budget-sync",
     "./estimate-policy",
+    "./suggested-quote-values",
     "./quote-economics",
     "@/lib/activity/log",
     "@/lib/budget/actions",
@@ -10642,6 +11587,7 @@
     "@/lib/db/schema",
     "@/lib/r2",
     "@/lib/imports/file-access",
+    "@/lib/ai/typesafe",
     "@/lib/document-learning/source",
     "@/lib/document-learning/service",
     "@/lib/print/extract-schema",
@@ -10649,6 +11595,7 @@
     "@/lib/print/budget-sync",
     "@/lib/print/extraction-jobs",
     "@/lib/print/parser",
+    "@/lib/print/quote-prescreen",
     "@/lib/print/quote-reconciliation",
     "./suggested-quote-values",
     "./suggested-quote-values",
@@ -10723,6 +11670,13 @@
     "@/lib/print/quote-economics"
   ],
   "lib/print/quote-economics.ts": [],
+  "lib/print/quote-prescreen.test.ts": [
+    "vitest",
+    "./extract"
+  ],
+  "lib/print/quote-prescreen.ts": [
+    "@typesafe-ai/sdk"
+  ],
   "lib/print/quote-reconciliation.test.ts": [
     "vitest",
     "@/lib/print/parser",
@@ -10741,6 +11695,13 @@
   "lib/print/quote-shipping.ts": [
     "zod",
     "@/lib/budget/shipping-estimate"
+  ],
+  "lib/print/relink-text-quotes.ts": [
+    "drizzle-orm",
+    "drizzle-orm/pg-core",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "./extraction-jobs"
   ],
   "lib/print/review-flags.ts": [],
   "lib/print/run-status.test.ts": [
@@ -10774,6 +11735,7 @@
     "@/lib/guidance/steps"
   ],
   "lib/print/suggested-quote-values.ts": [
+    "drizzle-orm",
     "@/lib/db/schema",
     "./parser",
     "./review-flags"
@@ -10796,12 +11758,40 @@
     "./wire-payment-review"
   ],
   "lib/print/wire-payment-review.ts": [],
+  "lib/project-search/queries.integration.test.ts": [
+    "node:crypto",
+    "drizzle-orm/postgres-js",
+    "postgres",
+    "vitest",
+    "@/lib/db/schema",
+    "./queries"
+  ],
+  "lib/project-search/queries.ts": [
+    "drizzle-orm",
+    "@/lib/auth/policy",
+    "@/lib/chat/access-sql",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/format",
+    "@/lib/tasks/search",
+    "./search",
+    "voice",
+    "voice"
+  ],
+  "lib/project-search/search.test.ts": [
+    "vitest",
+    "./search"
+  ],
+  "lib/project-search/search.ts": [
+    "@/lib/navigation",
+    "@/lib/projects/kinds"
+  ],
   "lib/projects/actions.ts": [
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-actor",
+    "@/lib/auth/operation-project",
     "@/lib/activity/log",
     "@/lib/logger",
     "@/lib/blockers/engine",
@@ -10814,7 +11804,8 @@
     "@/lib/db/schema",
     "@/lib/db/schema/book-series",
     "@/lib/workspace/modules",
-    "@/lib/lectio/protocol/profile",
+    "@/lib/lectio/project-profiles",
+    "@/lib/lectio/protocol/contract",
     "@/lib/lectio/create-project",
     "@/lib/lectio/match-actions",
     "@/lib/agreements/readiness-engine",
@@ -10844,7 +11835,7 @@
     "./people",
     "next/cache",
     "drizzle-orm",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/budget/compute",
     "@/lib/chat/project-channels",
     "@/lib/db",
@@ -10869,7 +11860,7 @@
     "node:crypto",
     "drizzle-orm",
     "next/cache",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/budget/compute",
     "@/lib/chat/project-channels",
     "@/lib/db",
@@ -11005,8 +11996,8 @@
   "lib/projects/member-actions.ts": [
     "next/cache",
     "drizzle-orm",
-    "@/lib/auth/guards",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-actor",
+    "@/lib/auth/operation-project",
     "@/lib/db",
     "@/lib/db/schema"
   ],
@@ -11045,7 +12036,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-project",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/activity/log",
@@ -11093,6 +12084,7 @@
     "./print-funding",
     "./funding-queries",
     "./book-format",
+    "./visibility",
     "./activity-time",
     "@/lib/db/schema"
   ],
@@ -11100,8 +12092,8 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-actor",
+    "@/lib/auth/operation-project",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/activity/log",
@@ -11179,10 +12171,15 @@
   ],
   "lib/projects/update-review.ts": [
     "drizzle-orm",
+    "date-fns-tz",
+    "next/cache",
+    "@/lib/after-response",
+    "@/lib/ai/keys",
     "@/lib/ai/openrouter",
     "@/lib/ai/usage",
     "@/lib/db",
     "@/lib/db/schema",
+    "@/lib/workspace/queries",
     "./update-review-schema"
   ],
   "lib/projects/visibility.test.ts": [
@@ -11240,6 +12237,7 @@
     "@/lib/db/schema",
     "@/lib/activity/log",
     "@/lib/projects/automatic-updates",
+    "@/lib/projects/update-review",
     "./project-update-copy",
     "@/lib/budget/queries",
     "@/lib/budget/revalidate",
@@ -11366,7 +12364,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/blockers/engine",
     "@/lib/db",
     "@/lib/db/schema",
@@ -11417,7 +12415,7 @@
     "drizzle-orm",
     "zod",
     "@/lib/auth/guards",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-project",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/activity/log",
@@ -11517,7 +12515,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/workspace/module-guard",
     "@/lib/db",
     "@/lib/db/schema",
@@ -11662,23 +12660,18 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-actor",
+    "@/lib/auth/operation-project",
     "@/lib/db",
     "@/lib/db/schema",
     "./access",
     "./assignment",
     "./queue",
     "./queue-service",
-    "@/lib/projects/pipeline",
-    "@/lib/notifications",
     "@/lib/activity/log",
-    "@/lib/format",
-    "@/lib/episodes/workflow-service",
     "./create",
-    "./time-service",
     "./due-date-notifications",
-    "${row.title}"
+    "./changes"
   ],
   "lib/tasks/assignment.ts": [],
   "lib/tasks/attention.test.ts": [
@@ -11695,10 +12688,31 @@
     "./board-order"
   ],
   "lib/tasks/board-order.ts": [],
+  "lib/tasks/changes.ts": [
+    "drizzle-orm",
+    "zod",
+    "@/lib/activity/log",
+    "@/lib/auth/guards",
+    "@/lib/auth/policy",
+    "@/lib/auth/project-access",
+    "@/lib/db",
+    "@/lib/db/schema",
+    "@/lib/episodes/workflow-service",
+    "@/lib/format",
+    "@/lib/notifications",
+    "@/lib/projects/pipeline",
+    "./access",
+    "./assignment",
+    "./create",
+    "./due-date-notifications",
+    "./queue-service",
+    "./time-service",
+    "${row.title}"
+  ],
   "lib/tasks/comment-actions.ts": [
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/auth/project-access",
     "@/lib/db",
     "@/lib/db/schema",
@@ -11725,6 +12739,7 @@
     "next/cache",
     "drizzle-orm",
     "@/lib/db",
+    "@/lib/email/task-source",
     "@/lib/db/schema",
     "@/lib/blockers/engine",
     "@/lib/notifications",
@@ -11814,8 +12829,7 @@
     "@/lib/format",
     "./time-queries",
     "./search",
-    "./assignment",
-    "user"
+    "./assignment"
   ],
   "lib/tasks/queue-actions.test.ts": [
     "vitest",
@@ -11841,8 +12855,8 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
-    "@/lib/auth/project-access",
+    "@/lib/auth/operation-actor",
+    "@/lib/auth/operation-project",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/recurring/schedule",
@@ -11896,7 +12910,7 @@
     "next/cache",
     "drizzle-orm",
     "zod",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "./access",
@@ -11993,7 +13007,7 @@
     "zod",
     "@/lib/actions/result",
     "@/lib/activity/log",
-    "@/lib/auth/guards",
+    "@/lib/auth/operation-actor",
     "@/lib/db",
     "@/lib/db/schema",
     "@/lib/slug",
@@ -12172,6 +13186,14 @@
     "../lib/assistant/prompt",
     "./eval/assistant-cases"
   ],
+  "scripts/eval-models.ts": [
+    "node:fs",
+    "../lib/assistant/prompt",
+    "../lib/chat/follow-through-policy",
+    "../lib/projects/update-review-schema",
+    "./eval/chat-follow-through-cases",
+    "./eval/project-summary-cases"
+  ],
   "scripts/eval-print-extraction.ts": [
     "node:fs",
     "node:path",
@@ -12193,7 +13215,11 @@
     "user"
   ],
   "scripts/eval/assistant-cases.ts": [],
+  "scripts/eval/chat-follow-through-cases.ts": [
+    "../../lib/chat/follow-through-policy"
+  ],
   "scripts/eval/email-text-cases.ts": [],
+  "scripts/eval/project-summary-cases.ts": [],
   "scripts/gen-icons.mjs": [
     "sharp",
     "png-to-ico",
@@ -12227,11 +13253,14 @@
     "node:crypto",
     "node:fs",
     "node:http",
+    "node:net",
+    "node:readline",
     "node:module",
     "postgres",
     "./browser-tests-lib.mjs",
     "@playwright/test",
     "@playwright/test",
+    "pdfkit",
     "sharp",
     "user"
   ],

@@ -2,34 +2,17 @@ import Link from "next/link";
 import { ArrowLeft, CalendarPlus } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
-import { listProjects } from "@/lib/projects/queries";
+import { listProjectsMissingDueDates } from "@/lib/projects/queries";
 import { Reveal } from "@/components/motion/reveal";
-import {
-  MissingDueDates,
-  type MissingDueDateProject,
-} from "@/components/portfolio/missing-due-dates";
+import { MissingDueDates } from "@/components/portfolio/missing-due-dates";
 import { ContentColumn, PageShell } from "@/components/cockpit";
 
 export const metadata = { title: "Projects without a due date" };
 export const dynamic = "force-dynamic";
 
-// Only live work needs a target completion date; finished/parked projects don't.
-const NEEDS_DUE_DATE = new Set(["planning", "active", "on_hold"]);
-
 export default async function MissingDueDatesPage() {
   await requireRole("manager");
-  const projects = await listProjects();
-
-  const missing: MissingDueDateProject[] = projects
-    .filter((p) => !p.dueDate && NEEDS_DUE_DATE.has(p.status))
-    .sort((a, b) => a.title.localeCompare(b.title))
-    .map((p) => ({
-      id: p.id,
-      slug: p.slug,
-      title: p.title,
-      status: p.status,
-      healthStatus: p.healthStatus,
-    }));
+  const missing = await listProjectsMissingDueDates();
 
   return (
     <PageShell>

@@ -11,7 +11,6 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { lectioConnections } from "@/lib/db/schema";
 import { LECTIO_CLOUD_REQUIREMENT, moduleEnabled } from "@/lib/workspace/modules";
-import { parseProfile } from "@/lib/lectio/protocol/profile";
 import { assertLectioCloudEligibility } from "@/lib/lectio/cloud-eligibility";
 
 export const metadata = { title: "New project" };
@@ -26,12 +25,8 @@ export default async function NewProjectPage() {
   ]);
   const lectioEnabled = moduleEnabled(workspace.enabledModules, "lectio");
   const lectioEligible = lectioEnabled && await assertLectioCloudEligibility().then(() => true, () => false);
-  const connections = lectioEligible
-    ? await db.select({ id: lectioConnections.id, teamName: lectioConnections.teamName, profile: lectioConnections.profile, automatic: lectioConnections.autoCreate }).from(lectioConnections).where(and(eq(lectioConnections.state, "active"))) : [];
-  const lectioOptions = connections.map(c => {
-    try { return { id: c.id, teamName: c.teamName, automatic: c.automatic, templateId: parseProfile(c.profile).planTemplateId }; } catch { return { id: c.id, teamName: c.teamName, automatic: c.automatic, templateId: null }; }
-  });
-
+  const lectioOptions = lectioEligible
+    ? await db.select({ id: lectioConnections.id, teamName: lectioConnections.teamName, automatic: lectioConnections.autoCreate }).from(lectioConnections).where(and(eq(lectioConnections.state, "active"))) : [];
   return (
     <PageShell>
       <div>

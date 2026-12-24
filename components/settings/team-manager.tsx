@@ -3,7 +3,7 @@
 import { confirmDialog } from "@/lib/dialog-requests";
 import { thrownMutationMessage } from "@/lib/actions/result";
 
-import { startTransition, useActionState, useEffect, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -25,7 +25,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatDate } from "@/lib/format";
-import { useOptimisticAction } from "@/hooks/use-optimistic-action";
+import { SearchInput } from "@/components/ui/search-input";
+import { TeamNumberInput } from "./team-number-input";
 import { usePropState } from "@/hooks/use-prop-state";
 import { cn } from "@/lib/utils";
 import {
@@ -87,6 +88,11 @@ export function TeamManager({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [visibleMembers, setVisibleMembers] = usePropState(members);
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLowerCase();
+  const filtered = visibleMembers.filter(member =>
+    member.name.toLowerCase().includes(search) || member.email.toLowerCase().includes(search)
+  );
   const [visibleInvitations, setVisibleInvitations] = usePropState(invitations);
   const [state, action, inviting] = useActionState(
     async (previous: TeamState, data: FormData): Promise<TeamState> => {
@@ -176,9 +182,13 @@ export function TeamManager({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    navigator.clipboard.writeText(state.inviteUrl ?? "");
-                    toast.success("Link copied");
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(state.inviteUrl!);
+                      toast.success("Link copied");
+                    } catch {
+                      toast.error("Couldn’t copy the link. Select it and copy it manually.");
+                    }
                   }}
                 >
                   Copy
@@ -191,14 +201,27 @@ export function TeamManager({
 
       {/* Members */}
       <div className="space-y-2">
-        <p className="text-sm font-medium">Members ({visibleMembers.length})</p>
-        <div aria-busy={pending}>
-          {visibleMembers.map((m) => {
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium" aria-live="polite">
+            Members ({search ? `${filtered.length} of ` : ""}{visibleMembers.length})
+          </h2>
+          {visibleMembers.length > 1 || query ? (
+            <div className="w-full sm:max-w-xs">
+              <SearchInput aria-label="Search members" placeholder="Search by name or email" value={query} onValueChange={setQuery} />
+            </div>
+          ) : null}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Role and access changes apply immediately. Numbers save when you leave the field.
+        </p>
+        <div aria-busy={pending} className="@container/members divide-y rounded-xl border bg-card">
+          {!filtered.length && <p className="p-4 text-sm text-muted-foreground">No members match. Try a different name or email.</p>}
+          {filtered.map((m) => {
             const isSelf = m.id === currentUserId;
             return (
               <div
                 key={m.id}
-                className="flex flex-col gap-3 rounded-xl border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-2"
+                className="flex flex-col gap-3 px-3 py-3 @[52rem]/members:flex-row @[52rem]/members:items-center @[52rem]/members:justify-between"
               >
                 <div className="flex min-w-0 w-full items-center gap-2.5 sm:w-auto">
                   <UserAvatar
@@ -222,33 +245,20 @@ export function TeamManager({
                       </Badge>
                     ) : null}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="wrap-anywhere text-xs text-muted-foreground">
                     {m.email}
                   </p>
                   </div>
                 </div>
-                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-                  <label className="grid min-w-0 gap-1 text-xs text-muted-foreground sm:flex sm:items-center">
+                <div className="grid w-full grid-cols-2 gap-2 @[40rem]/members:flex @[40rem]/members:w-auto @[40rem]/members:items-center">
+                  <label className="grid min-w-0 gap-1 text-xs text-muted-foreground @[40rem]/members:flex @[40rem]/members:items-center">
                     <span>Hrs/wk</span>
                     <span className="flex items-center gap-1">
-                    <Input
-                      type="number"
-                      min="0"
-                      max="168"
-                      defaultValue={m.weeklyHours}
-                      aria-label={`Weekly hours for ${m.name}`}
-                      className="h-9 min-w-0 flex-1 tabular-nums sm:h-8 sm:w-16 sm:flex-none"
-                      onBlur={(e) => {
-                        const v = Number(e.target.value);
-                        if (v !== m.weeklyHours) {
-                          const previous = m.weeklyHours;
-                          updateMember(m.id, { weeklyHours: v });
-                          run(
-                            () => updateUserWeeklyHours(m.id, v),
-                            () => updateMember(m.id, { weeklyHours: previous })
-                          );
-                        }
-                      }}
+                    <TeamNumberInput
+                      label={`Weekly hours for ${m.name}`}
+                      value={m.weeklyHours}
+                      max={168}
+                      onSave={hours => updateUserWeeklyHours(m.id, hours)}
                     />
                     <HelpTip iconClassName="size-3" label="About weekly hours">
                       Each person&apos;s weekly capacity. Combined with task hour
@@ -257,7 +267,7 @@ export function TeamManager({
                     </span>
                   </label>
                   {isAdmin ? (
-                    <label className="grid min-w-0 gap-1 text-xs text-muted-foreground sm:flex sm:items-center">
+                    <label className="grid min-w-0 gap-1 text-xs text-muted-foreground @[40rem]/members:flex @[40rem]/members:items-center">
                       <span>{aiUnit === "credits" ? "AI credits/month" : "AI $/month"}</span>
                       <span className="flex min-w-0 items-center gap-1">
                       <AssistantBudgetInput userId={m.id} name={m.name} budgetUsd={assistantBudgets[m.id]?.budgetUsd ?? 5} unit={aiUnit} />
@@ -273,6 +283,7 @@ export function TeamManager({
                   {canManageRole(m.role) && !isSelf ? (
                     <select
                       className={cn(selectClass, "w-full sm:w-auto")}
+                      aria-label={`Workspace role for ${m.name}`}
                       value={m.role}
                       onChange={(e) => {
                         const previous = m.role;
@@ -368,15 +379,13 @@ export function TeamManager({
 }
 
 function AssistantBudgetInput({ userId, name, budgetUsd, unit }: { userId: string; name: string; budgetUsd: number; unit: AiAmountUnit }) {
-  const router = useRouter();
-  const budget = useOptimisticAction<number, number>({ state: budgetUsd, update: (_current, next) => next });
-  const value = unit === "credits" ? usdToCredits(budget.state) : budget.state;
-  return <Input key={value} type="number" min="0" max={unit === "credits" ? usdToCredits(1000) : 1000} step="1"
-    defaultValue={value} disabled={budget.pending} aria-label={`Monthly AI budget for ${name}`}
-    className="h-9 min-w-0 flex-1 tabular-nums sm:h-8 sm:w-16 sm:flex-none"
-    onBlur={event => {
-      if (!event.currentTarget.checkValidity() || event.currentTarget.value === "") { event.currentTarget.value = String(value); return; }
-      const next = unit === "credits" ? creditsToUsd(Number(event.currentTarget.value)) : Number(event.currentTarget.value);
-      if (next !== budget.state) budget.run(next, () => setAssistantBudget(userId, next), { onSuccess: () => { toast.success("AI budget saved"); router.refresh(); } });
-    }} />;
+  const credits = unit === "credits";
+  return (
+    <TeamNumberInput
+      label={`Monthly AI budget for ${name}`}
+      value={credits ? usdToCredits(budgetUsd) : budgetUsd}
+      max={credits ? usdToCredits(1000) : 1000}
+      onSave={amount => setAssistantBudget(userId, credits ? creditsToUsd(amount) : amount)}
+    />
+  );
 }

@@ -31,6 +31,9 @@ import {
 } from "@/lib/db/schema";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
 import { campaignKey } from "@/lib/book-series/model";
+import { expectedPaymentTriggerLabel } from "@/lib/budget/funding-path";
+import { PAYMENT_EPISODE_MILESTONE } from "@/lib/episodes/queries";
+import { formatDate } from "@/lib/format";
 import { buildDonationSuggestion, buildSeriesDonationSuggestion } from "./match";
 import { donationInvoiceCandidates } from "./invoice-match";
 import type {
@@ -193,6 +196,7 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
         amount: mouPayments.amount,
         currency: mouPayments.currency,
         trigger: mouPayments.trigger,
+        fundingBasis: mouPayments.fundingBasis,
         dueDate: mouPayments.dueDate,
         notes: mouPayments.notes,
         counterparty: sql<string | null>`coalesce(nullif(trim(${mouPayments.partnerName}), ''), ${projectBudgetSettings.partnerName})`,
@@ -504,7 +508,8 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
       campaignMatch: mapping && seriesMatch && seriesMatch.status !== "archived" && seriesMatch.currency === row.currency
         ? { id: seriesMatch.id, name: seriesMatch.name, label: row.campaign ?? mapping.label } : undefined,
       projectTitles: matchProjects.map(project => project.title),
-      hasPaymentMatch: suggestion.allocations.some(allocation => Boolean(allocation.invoiceId || allocation.mouPaymentId)),
+      hasPaymentMatch: Boolean(suggestion.expectedPaymentIds?.length) ||
+        suggestion.allocations.some(allocation => Boolean(allocation.invoiceId || allocation.mouPaymentId)),
     }) : undefined;
     return {
       id: row.id,
@@ -571,15 +576,14 @@ export async function getDonationWorkspace(): Promise<DonationWorkspaceDTO> {
       projectId: payment.projectId,
       amount: payment.amount,
       currency: payment.currency,
-      label:
-        payment.notes?.trim() ||
-        ({
-          on_signing: "On signing",
-          on_completion: "On completion",
-          on_52_episodes: "Episode milestone",
-          custom: "Scheduled payment",
-        }[payment.trigger] ?? "Scheduled payment") +
-          (payment.dueDate ? ` · due ${payment.dueDate}` : ""),
+      label: [
+        payment.trigger === "on_52_episodes"
+          ? `After ${PAYMENT_EPISODE_MILESTONE} episodes are published`
+          : expectedPaymentTriggerLabel(payment.trigger, payment.fundingBasis),
+        payment.dueDate && `Expected ${formatDate(payment.dueDate)}`,
+        payment.invoiceNumber && `Invoice ${payment.invoiceNumber}`,
+        payment.notes?.trim(),
+      ].filter(Boolean).join(" · "),
     })),
     summary: {
       needsReviewCount,

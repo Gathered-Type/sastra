@@ -139,6 +139,7 @@
 - `GET` `/api/projects/[slug]/budget/export` -> `app/api/projects/[slug]/budget/export/route.ts`
 - `GET` `/api/projects/[slug]/budget/partner-pdf` -> `app/api/projects/[slug]/budget/partner-pdf/route.ts`
 - `PUT` `/api/projects/[slug]/budget/partner-quote` -> `app/api/projects/[slug]/budget/partner-quote/route.ts`
+- `GET` `/api/projects/[slug]/search` -> `app/api/projects/[slug]/search/route.ts`
 - `GET` `/api/push/public-key` -> `app/api/push/public-key/route.ts`
 - `POST` `/api/push/subscribe` -> `app/api/push/subscribe/route.ts`
 - `POST` `/api/push/unsubscribe` -> `app/api/push/unsubscribe/route.ts`

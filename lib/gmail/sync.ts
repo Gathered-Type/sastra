@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { and, desc, eq, ilike, inArray, isNull } from "drizzle-orm";
 
+import { requestScheduledTick } from "@/lib/hosted/tick-request";
 import { runAfterResponse } from "@/lib/after-response";
 import { db } from "@/lib/db";
 import {
@@ -90,7 +91,7 @@ export type IngestEvent = {
   attributedUserId: string | null;
 };
 
-type CaptureAccount = { id: string; mailbox: string; cursor: ImapCursor };
+type CaptureAccount = { id: string; mailbox: string; historyId: string | null; cursor: ImapCursor };
 
 /** Cursor is stored as "uidValidity:lastUid" in gmail_accounts.historyId. */
 function parseCursor(raw: string | null): ImapCursor {
@@ -116,11 +117,11 @@ async function ensureCaptureAccount(): Promise<CaptureAccount | null> {
     .where(eq(gmailAccounts.mailbox, mailbox))
     .limit(1);
   return row
-    ? { id: row.id, mailbox: row.mailbox, cursor: parseCursor(row.historyId) }
+    ? { ...row, cursor: parseCursor(row.historyId) }
     : null;
 }
 
-async function upsertThread(
+async function findCapturedThread(
   mailbox: string,
   msg: Pick<
     NormalizedMessage,
@@ -132,10 +133,7 @@ async function upsertThread(
     | "subject"
     | "date"
   >,
-  link: ThreadLink,
-  direction: "inbound" | "outbound",
-  attributedUserId: string | null
-): Promise<{ id: string; projectId: string | null }> {
+) {
   const providerMatch = msg.providerThreadId
     ? await db
         .select()
@@ -178,8 +176,17 @@ async function upsertThread(
             .limit(1)
             .then((threads) => threads[0] ?? null);
         });
-  const existing = providerMatch ?? legacyMatch ?? parentMatch;
+  return providerMatch ?? legacyMatch ?? parentMatch;
+}
 
+async function upsertThread(
+  mailbox: string,
+  msg: NormalizedMessage,
+  existing: Awaited<ReturnType<typeof findCapturedThread>>,
+  link: ThreadLink,
+  direction: "inbound" | "outbound",
+  attributedUserId: string | null
+): Promise<{ id: string; projectId: string | null }> {
   if (existing) {
     const patch: Partial<typeof emailThreads.$inferInsert> = {
       updatedAt: new Date(),
@@ -411,6 +418,7 @@ async function ingestNormalized(
   mailbox: string,
   msg: NormalizedMessage,
   opts?: {
+    deferReplyQueue?: boolean;
     direction?: "inbound" | "outbound";
     attributedUserId?: string | null;
     /** Storage key of the retained original `.eml`, when one was stored. */
@@ -447,7 +455,11 @@ async function ingestNormalized(
     ...forwarded.emails,
   ].filter((e): e is string => !!e);
   const includeQuotedHistory = forwarded.isForwarded;
+  const normalized = { ...msg, messageId, threadKey };
+  const existing = await findCapturedThread(mailbox, normalized);
   const link = await resolveThreadLink(participants, {
+    // A tie-breaker can never replace an existing project or manual decision.
+    skipProjectMatch: !!existing?.projectId || !!existing?.linkedManually,
     subject: msg.subject,
     bodyText: msg.text,
     includeQuotedHistory,
@@ -455,7 +467,8 @@ async function ingestNormalized(
 
   const thread = await upsertThread(
     mailbox,
-    { ...msg, messageId, threadKey },
+    normalized,
+    existing,
     link,
     direction,
     attributedUserId
@@ -488,6 +501,7 @@ async function ingestNormalized(
     .returning({ id: emailMessages.id });
 
   if (!inserted) return null; // already ingested
+  if (!opts?.deferReplyQueue) requestScheduledTick(); // Also index webhook and app-sent mail.
 
   // A deliberate internal forward can contain a concrete next action even when
   // specialized print, rights, or project extraction also applies. The
@@ -657,6 +671,7 @@ async function ingestNormalized(
       subject: msg.subject,
       bodyText: msg.text,
       includeQuotedHistory: forwarded.isForwarded,
+      hasAttachments: msg.attachments.length > 0,
     };
     try {
       after(() =>
@@ -674,9 +689,13 @@ async function ingestNormalized(
   const finalProjectId =
     thread.projectId ?? printLink?.projectId ?? printProjectId ?? null;
   if (finalProjectId) {
-    const rightsReviewIds = await enqueueEmailRightsReviewsForThread(thread.id, [
-      finalProjectId,
-    ]);
+    // Discover older documents on first link. An ordinary reply should
+    // never cause previously linked PDFs to be downloaded and hashed again.
+    const rightsReviewIds = await enqueueEmailRightsReviewsForThread(
+      thread.id,
+      [finalProjectId],
+      { automatic: true, messageIds: existing?.projectId === finalProjectId ? [inserted.id] : undefined }
+    );
     if (rightsReviewIds.length) {
       const rightsJob = () =>
         processEmailRightsReviews(rightsReviewIds).catch((err) =>
@@ -715,7 +734,7 @@ async function ingestNormalized(
   }
   // Replies owed: read new mail in arrival order after the response, so a
   // teammate's reply is settled against the questions that came before it.
-  runAfterResponse("reply tracking", () => runReplyTrackingQueue());
+  if (!opts?.deferReplyQueue) runAfterResponse("reply tracking", () => runReplyTrackingQueue());
 
   return {
     threadRowId: thread.id,
@@ -890,6 +909,7 @@ export async function ingestRawMessage(
   raw: Buffer | string,
   opts: {
     source: IngestSource;
+    deferReplyQueue?: boolean;
     providerThreadId?: string | null;
     /** Mailbox the message was captured for; defaults to the correspondence address. */
     mailbox?: string | null;
@@ -920,7 +940,7 @@ export async function ingestRawMessage(
   const event = await ingestNormalized(
     mailbox,
     { ...msg, messageId },
-    { rawObjectKey }
+    { rawObjectKey, deferReplyQueue: opts.deferReplyQueue }
   );
   if (!event) return { status: "duplicate", messageId }; // lost a concurrent race
   return { status: "ingested", messageId, event };
@@ -931,22 +951,32 @@ export async function runCaptureSync(): Promise<IngestEvent[]> {
   const account = await ensureCaptureAccount();
   if (!account) return [];
 
-  const { messages, uidValidity, lastUid } = await fetchNewMessages(account.cursor);
+  const { messages, uidValidity } = await fetchNewMessages(account.cursor);
 
+  let lastUid = uidValidity === account.cursor.uidValidity ? account.cursor.lastUid : 0;
   const events: IngestEvent[] = [];
+  let failure: Error | undefined;
   for (const msg of messages) {
     try {
       const result = await ingestRawMessage(msg.source, {
         source: "imap",
+        deferReplyQueue: true,
         providerThreadId: msg.providerThreadId,
         mailbox: account.mailbox,
       });
       if (result.status === "ingested") events.push(result.event);
+      lastUid = msg.uid;
     } catch (err) {
-      console.error("gmail ingest failed for uid", msg.uid, err);
+      // A later successful message must never advance the cursor past a
+      // failed one. Already captured Message-IDs are safe to replay.
+      failure = new Error("Gmail capture paused at UID " + msg.uid + ". The next poll will retry.", { cause: err });
+      break;
     }
   }
 
+  if (events.length) {
+    runAfterResponse("reply tracking", () => runReplyTrackingQueue(Math.max(20, events.length)));
+  }
   await db
     .update(gmailAccounts)
     .set({
@@ -954,7 +984,10 @@ export async function runCaptureSync(): Promise<IngestEvent[]> {
       lastSyncedAt: new Date(),
       updatedAt: new Date(),
     })
-    .where(eq(gmailAccounts.id, account.id));
+    .where(and(eq(gmailAccounts.id, account.id), account.historyId === null
+      ? isNull(gmailAccounts.historyId)
+      : eq(gmailAccounts.historyId, account.historyId)));
 
+  if (failure) throw failure;
   return events;
 }

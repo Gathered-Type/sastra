@@ -2,13 +2,13 @@
 title: "The Sastra Assistant"
 category: "AI & assistant"
 roles: [member, manager, admin]
-keywords: [morning summary time zone, remote, my time zone, summary time, morning summary, daily summary, what do i owe, what did i forget, who is waiting on me, replies owed, reply owed, draft the reply, snooze that, mark it done, turn off morning summary, stop morning summary, follow through, keep me on track, remind me, proactive, task refresh, new task missing, My Work update, scrolling, short window, copy project, duplicate project, new volume, assistant, ai, chat, ask, help, ask the assistant, first time, new user, introduction, launcher, sparkle button, assistant tip, hide tip, find the assistant, wiki, tutorial, knowledge, search, projects, current project, acting on project, move task, create project, project blueprint, units, project workflow, project budget, partner quote, completion date, schedule advice, portfolio capacity, portfolio, project status, deadlines, progress, team, health, blockers, rights, licenses, approve, pending action, draft email, default cc, cc recipients, email sign-off, reviewed email, external email, memory, learning, reflection, feedback, regression, eval, budget, voice, dictation, mobile, full screen, agreement chat, ask about agreements, mou, license, citations, source selection, indexing, what can you do, walk me through, guide me, step by step, help me do this, conversation details, keyboard, newline, voice preview, latest messages, message dates, chat timestamps]
+keywords: [older teammate requests, prepare next step, weekly review, what should I work on next, personal reminders, review funding, email recipients, assistant badge, unread assistant messages, menu number, from chat, read chat, read direct messages, unanswered chat question, forgotten request, add task from chat, attach file, private message, direct message, printer quote, send invoice, project payments, wiki draft, agreement setup, chat attachment, MCP, guide me here, next step, help me do it, project guide, budget rate, shipping estimate, morning summary time zone, remote, my time zone, summary time, morning summary, daily summary, still open, repeated summary, too many reminders, summary did not come, no summary today, remaining tasks, completed items, what do i owe, what did i forget, who is waiting on me, replies owed, reply owed, draft the reply, snooze that, mark it done, turn off morning summary, stop morning summary, follow through, keep me on track, remind me, proactive, task refresh, new task missing, My Work update, scrolling, short window, copy project, duplicate project, new volume, assistant, ai, chat, ask, help, ask the assistant, first time, new user, introduction, launcher, sparkle button, assistant tip, hide tip, find the assistant, wiki, tutorial, knowledge, search, projects, current project, acting on project, move task, create project, project blueprint, units, project workflow, project budget, partner quote, completion date, schedule advice, portfolio capacity, portfolio, project status, deadlines, progress, team, health, blockers, rights, licenses, approve, pending action, draft email, default cc, cc recipients, email sign-off, reviewed email, external email, memory, learning, reflection, feedback, regression, eval, budget, voice, dictation, mobile, full screen, agreement chat, ask about agreements, mou, license, citations, source selection, indexing, what can you do, walk me through, guide me, step by step, help me do this, conversation details, keyboard, newline, voice preview, latest messages, message dates, chat timestamps]
 order: 110
-summary: "Ask the in-app assistant to look things up, take actions, and answer how-to questions."
+summary: "Plan your day, review older requests, set personal reminders, check project records and approve changes or messages."
 ---
 
-The **Sastra Assistant** is an in-app helper you can chat with. Open it from the
-**Assistant** page or the sparkle button. On phones the button is in the top bar. On desktop it floats in the bottom corner. It
+The **Sastra Assistant** is an in-app helper you can chat with. Open it from
+**Assistant** under **Daily work** in the menu, or with the sparkle button. On phones the button is in the top bar. On desktop it floats in the bottom corner. It
 can look things up, take actions on your behalf, and explain how Sastra works.
 The floating panel loads when you open it. The first opening may briefly show
 **Loading assistant…**; later openings reuse the loaded panel.
@@ -28,6 +28,12 @@ what you type. Reading older messages keeps your place; **Latest messages**
 returns to the end. Touch **Return** adds a line. Select **Send** to send;
 on desktop, **Enter** sends and **Shift+Enter** adds a line.
 
+A number beside **Assistant** in the menu counts the assistant's messages you
+have not seen yet. These include a reply that finished after you left, your
+morning summary, and changes waiting for your approval. Your own messages do
+not count. The number clears when you open the conversation, on the Assistant
+page or in the floating panel.
+
 Feedback, declined previews, and memory review changes also update immediately
 and restore their prior state when saving fails.
 
@@ -36,6 +42,32 @@ appears above the sparkle button until you open the assistant for the first time
 the assistant** to open it, or **Hide tip** to close the tip. People who have
 used the assistant before do not see the tip. If you hid the tip and want it
 back, use **Settings → Profile → Show hidden tips again**.
+
+## Work with files and project records
+
+Managers and admins can use these tools in the Assistant without connecting
+an outside AI app. Try asking it to do any of the following.
+
+- “Show what each partner promised and what we received.”
+- “Check this printer quote against the current print run.”
+- “Find the latest agreement in our email and show me the terms to save.”
+- “Send a private copy of the cover to the project designer.”
+- “Add this note to the Wiki draft.” Publishing takes a separate approval.
+
+The Assistant can also look up contacts, update project schedules and roles,
+log time, manage task dependencies, organize email threads and prepare invoices.
+Check the recipient, amount and message before choosing **Send invoice**.
+Each of these changes needs your approval. If a record changes while you
+review it, ask for a fresh preview.
+
+Choose **Attach file** beside your message to send one file up to 50 MB.
+Type what you want help with and choose **Send**. For a summary, use a text
+file, a Word document (.docx) or a PDF with selectable text up to 12 MB.
+Text the Assistant reads can be shared with your workspace’s AI provider.
+The temporary upload expires after 24 hours. To keep a copy in Sastra, ask
+the Assistant to add it to **Files** or file it under **Rights & MOUs**.
+For a private message, check the name and choose **Send privately**.
+Sending a private copy leaves the project files unchanged.
 
 ## Morning summary
 
@@ -46,12 +78,50 @@ At the start of each work day, the assistant can write to you first. Its
   are waiting for your answer, oldest first, including ones a teammate left for
   you (managers and admins only);
 - **Follow-ups due**: email where you are waiting on someone outside the team;
+- **From chat**: questions you haven't answered, and work you were asked to do
+  or said you would do, that nobody added as a task (only when an admin has
+  turned this on);
 - **Tasks** that are due today or overdue.
 
-Each line links to the email or task, and lines that are new since your last
-summary show **New**. You get one notification that points to it. The summary
-only comes when something needs you. If nothing changed since yesterday's
-summary, it waits a day before repeating the same list.
+Each line links to the work it describes. The assistant sends one alert for
+these items. Optional reviews can appear on their own without an alert.
+
+The summary tries not to repeat itself:
+
+- **Something new**: new lines come first and show **New**. Lines you were
+  already told about are folded under **Still open**. Select it to see them.
+  About once a week they are shown in full again.
+- **Nothing new**: no summary that day. If things are still open, you get a
+  reminder after three work days, then after a week, then every two weeks.
+- **New again**: a line counts as new when a snooze ends, someone asks again,
+  or its due date arrives.
+
+If more is new than fits, the rest comes the next work day. Anything that
+arrives after your morning starts waits for the next work day too. To see
+everything at any time, ask "what do I still owe?".
+
+Your latest summary updates as you work. Finished tasks, answered replies and
+resolved follow-ups disappear. Snoozed items stay hidden until they are due
+again. The count shows how many of the original items are left. New work
+doesn’t fill the gaps. Older summaries stay as they were when posted.
+
+### From chat
+
+Choose **Add task** to turn a line into a task assigned to you. Sastra fills in
+the title, the project and any date that was mentioned. **Open task** in the
+message that appears takes you there to change it. Choose **Done** if there is
+nothing left to do. Sastra never adds a task from chat without you.
+
+You only see lines from conversations you can open. Lines from a direct message
+are shown only to the person they are for. A line disappears when its
+message is deleted, when you leave the conversation, or after 14 days.
+
+The assistant can be wrong about what someone meant. Open the conversation to
+check the message itself.
+
+An admin turns this on in **Settings ▸ AI ▸ Chat and direct messages**. It is
+off until then. It reads people's messages in project chats, team channels and
+direct messages, not standup conversations.
 
 Answer the summary in the same conversation, for example "draft the reply to
 Mara", "snooze that for 3 days", or "mark it done". The assistant reads the
@@ -66,6 +136,58 @@ and the time you want it. These settings save as soon as you change them; there
 is no Save button. The section shows **Saved** and when your next summary comes. To stop or restart the morning summary, use the same setting,
 or ask the assistant "stop my morning summary".
 
+### Older teammate requests and weekly review
+
+In **Settings ▸ Profile ▸ Morning summary**, choose **One per workday** or
+**Two per workday** under **Older teammate requests**. You can also turn on
+**Weekly review**. Both options start off. You can also ask “Show me one
+older teammate request each morning and turn on the weekly review.” Check the
+proposed settings and approve the change. The main morning summary switch
+must be on for either section to appear.
+
+**From teammates** rotates through direct requests with no due date, starting
+with the oldest assignments you haven't seen here. A request must be at least
+seven days old. After it appears, it waits at least seven days for another turn.
+Blocked tasks, **Next up**, **Later** and work you started stay out of the rotation.
+**Move to Later** sets a request aside until you bring it back in My Work.
+An optional suggestion leaves your deadlines and the team's order unchanged.
+
+Open **Related tasks** for requests with the same title across books. **Prepare
+next step**, **Review funding** and **Ask for another suggestion** put a question
+in the message box. Read or edit it and choose **Send**. Managers can compare
+commitments with receipts for each book. Each task remains separate.
+
+The weekly review shows the past week's completions, older requests cleared,
+waiting or blocked work and items in Later. It comes on Friday morning or the
+last workday of the Monday through Sunday week if Friday is off. It records
+the week as of that morning. An empty review is skipped.
+
+## Choose your next task
+
+Select **What should I work on next?** or ask “I have 30 minutes. What fits?”
+The assistant checks shared Next up order, deadlines, unfinished dependencies
+and estimates. It can explain a conflict or tell you when estimates are missing.
+Ask for another option or ask “What did I put in Later?”
+
+## Personal reminders
+
+Ask “Remind me next Tuesday to review the cover” or “Tell me when the
+translation stage is complete.” You can watch one task or all tasks in a named
+translation stage. Managers can also watch for a signed license, signed MoU or
+new funding receipt recorded in Sastra. Name the project and the record.
+For example, “Next Friday, remind me if the signed MoU is still missing.”
+
+Check the time and condition in the preview and approve it. A date without a
+time uses 9 a.m. in your Profile timezone. A dated condition stays quiet if
+the record is present at the check. Other watches check about every 15 minutes.
+A matching reminder appears once in your Assistant conversation. A document
+in an inbox alone does not establish a signature or payment.
+
+Select **Review personal reminders** and send the question to see your watches.
+Ask to pause, resume or cancel one and approve the change. A reminder needs
+an enabled Assistant and access to the record. Turning off the morning summary
+leaves personal reminders in place.
+
 ## What you can ask
 
 - **Look things up** — "what are my open tasks?", "which projects are at risk?",
@@ -74,6 +196,10 @@ or ask the assistant "stop my morning summary".
   did I forget?". The assistant lists your replies owed, follow-ups due, and
   tasks due, and can help you draft each reply. A **Ask the assistant** button
   on each reply owed opens the assistant with that question filled in.
+- **Ask about chat** — "what did Jonah ask me this week?", "what did we decide
+  about the cover paper in chat?", or "add a task for that". The assistant reads
+  only conversations you can open, and links to the one it used. An admin must
+  turn on **Chat and direct messages** in **Settings ▸ AI** first.
 - **Ask about projects across the portfolio** — filter by project name, status,
   type, priority, source or target language, deadline, team member, rights holder,
   or rights/license state.
@@ -130,6 +256,29 @@ with a question about that screen already written for you, so you only have to
 press send (or add to it, or speak). The assistant then replies in short, plain
 steps. It never sends or changes anything without your approval.
 
+## Get help with the next step
+
+Open the assistant in a project and choose **Guide me here** or ask “What should
+I do next?” It can check saved work, explain one step and link you to the relevant
+section. Try “Walk me through preparing a quotation” or “Which tasks still need
+owners?” Use **Plan my day** outside a project to start with your own work.
+
+From **Project guide**, **Guide me** asks for instructions. **Help me do it**
+starts a request for help with the step. Both fill in an editable message.
+Send it when ready. You can ask for a specific change after reading the advice.
+
+Managers and admins can ask “Change the editing rate to USD 0.04 per word” on
+an open project. The preview shows the old and new rates and totals for one main
+budget line, including whether the partner price will change. Check the unit
+and currency. Printing, shipping and reprint rates have their own controls.
+
+For a book with a selected main printing estimate, ask “Show me shipping and
+add it if missing.” Check freight, office handling and the combined estimate.
+The assistant can add calculated shipping only when both the estimate and
+the main budget have no saved shipping. Use **Shipping details** to change an
+existing amount. Each rate or shipping change needs its own approval. If the
+underlying figures change, ask for a fresh preview.
+
 ## Approvals
 
 Anything that **changes data** (creating a task, sending an email, updating
@@ -175,12 +324,11 @@ If the source changes before approval, request a fresh preview. After success,
 the assistant returns a link to the new project.
 
 The assistant answers how-to questions from the help documentation, published
-Wiki pages, and your live data. Draft and trashed Wiki pages are never included.
+Wiki pages, and your live data. Published pages guide answers about team practices. Managers and admins can also open drafts for editing.
 Project questions use bounded, filtered live reads rather than loading every
 project into the AI conversation. Results default to a compact summary and have
 hard row and response-size limits; the assistant tells you when a broad result
-is partial so you can narrow it. These reads do not expose correspondence,
-private notes, financial details, or credentials. Project health and blocker
+is partial so you can narrow it. General project lists omit email and financial details. Managers and admins can request those separately. Project health and blocker
 details remain manager/admin-only. Email threads and replies owed are also
 manager/admin-only.
 If it cannot find a Sastra feature or an internal process, it says so rather than

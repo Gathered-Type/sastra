@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, like, lt } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, lt, or } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { canAccessFile } from "@/lib/chat/access";
 import { resolveDirectChannel } from "@/lib/chat/direct-channel";
@@ -29,24 +29,33 @@ export async function discardUpload(id: string) {
 }
 
 export async function cleanupUploads(now: Date) {
-  const rows = await db.select({ id: files.id }).from(files)
-    .where(and(like(files.r2Key, "connector-uploads/%"), isNull(files.uploadedBy),
+  const rows = await db.select({ id: files.id, key: files.r2Key }).from(files)
+    .where(and(or(like(files.r2Key, "connector-uploads/%"), like(files.r2Key, "assistant-inputs/%")), isNull(files.uploadedBy),
       inArray(files.status, ["pending", "failed"]), lt(files.createdAt, new Date(now.getTime() - 86400000))))
     .orderBy(files.createdAt).limit(200);
   let failed = 0;
   for (const row of rows) {
-    try { await discardUpload(row.id); } catch { failed++; }
+    try {
+      if (row.key.startsWith("assistant-inputs/")) {
+        await deleteObject(row.key);
+        await db.delete(files).where(and(eq(files.id, row.id), eq(files.r2Key, row.key), isNull(files.uploadedBy)));
+      } else await discardUpload(row.id);
+    } catch { failed++; }
   }
   return { removed: rows.length - failed, failed };
 }
 
+export async function stageBytes(id: string, bytes: Buffer, metadata: Record<string, unknown>) {
+  const space = await assertStorageAvailable(bytes.length);
+  if (!space.ok) throw new RequestError(space.error);
+  await db.insert(files).values({ id, r2Key: key(id), originalName: String(metadata.name),
+    mimeType: String(metadata.mime), sizeBytes: bytes.length, status: "pending" });
+  await putObject(key(id), bytes, String(metadata.mime));
+}
+
 export async function stageUpload(id: string, bytes: Buffer, metadata: Record<string, unknown>) {
   try {
-    const space = await assertStorageAvailable(bytes.length);
-    if (!space.ok) throw new RequestError(space.error);
-    await db.insert(files).values({ id, r2Key: key(id), originalName: String(metadata.name),
-      mimeType: String(metadata.mime), sizeBytes: bytes.length, status: "pending" });
-    await putObject(key(id), bytes, String(metadata.mime));
+    await stageBytes(id, bytes, metadata);
     const [pending] = await db.update(actions).set({ status: "pending" })
       .where(and(eq(actions.id, id), eq(actions.status, "uploading"))).returning();
     if (!pending) throw new RequestError("Access changed during upload.");
@@ -70,17 +79,17 @@ export async function readStagedFile(id: string, metadata: Record<string, unknow
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function verifyUpload(id: string, metadata: Record<string, unknown>) {
+export async function verifyUpload(id: string, metadata: Record<string, unknown>) {
   const { file } = await readStagedFile(id, metadata);
   const space = await assertStorageAvailable(file.sizeBytes, { excludeFileId: id });
   if (!space.ok) throw new Error("Storage full");
 }
 
-async function publishUpload(tx: Transaction, id: string, actorId: string, targetType: "project" | "message", targetId: string) {
+export async function publishUpload(tx: Transaction, id: string, actorId: string, targetType: "project" | "message" | "rights_item", targetId: string, label?: "license" | "mou") {
   const [ready] = await tx.update(files).set({ status: "ready", uploadedBy: actorId })
     .where(and(staged(id), eq(files.status, "pending"))).returning({ id: files.id });
   if (!ready) throw new Error("File unavailable");
-  await tx.insert(fileAttachments).values({ fileId: id, targetType, targetId });
+  await tx.insert(fileAttachments).values({ fileId: id, targetType, targetId, label });
 }
 
 export async function attachUpload(id: string, args: Record<string, unknown>, actor: { id: string; role?: string | null }) {
@@ -110,6 +119,10 @@ export async function projectSource(userId: string, fileId: string) {
 
 export async function copyProjectFile(userId: string, fileId: string) {
   const { file } = await projectSource(userId, fileId);
+  return copyAttachment(file);
+}
+
+export async function copyAttachment(file: typeof files.$inferSelect) {
   const mime = file.mimeType.split(";")[0].trim().toLowerCase();
   if (mime === "image/svg+xml" || validateUpload(mime, file.sizeBytes)) throw new RequestError("Unsupported attachment.");
   const bytes = await getObjectBuffer(file.r2Key, { maxBytes: MAX_FILE_BYTES });

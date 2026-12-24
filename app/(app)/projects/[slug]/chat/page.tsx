@@ -5,11 +5,13 @@ import { db } from "@/lib/db";
 import { projects } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 
 import { requireUser } from "@/lib/auth/guards";
 import { getProjectHeader } from "@/lib/projects/queries";
 import { listProjectMentionTargets } from "@/lib/mentions/roster";
 import {
+  getOlderMessage,
   getProjectChannel,
   getRecentMessages,
   listProjectChannels,
@@ -25,10 +27,10 @@ export default async function ProjectChatPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ channel?: string }>;
+  searchParams: Promise<{ channel?: string; message?: string }>;
 }) {
   const { slug } = await params;
-  const { channel: selectedChannelId } = await searchParams;
+  const { channel: selectedChannelId, message: messageId } = await searchParams;
   const { user } = await requireUser();
   const [project, workspace] = await Promise.all([getProjectHeader(slug), getWorkspaceSettings()]);
   if (!project) notFound();
@@ -58,6 +60,16 @@ export default async function ProjectChatPage({
     listChannelPins(channel.id, user.id),
   ]);
 
+  // Search opens a message by its link. Newer ones are already in the thread.
+  const linkedMessage = messageId && z.uuid().safeParse(messageId).success
+    ? {
+        id: messageId,
+        older: messages.some((message) => message.id === messageId)
+          ? null
+          : await getOlderMessage(channel.id, user.id, messageId),
+      }
+    : null;
+
   return (
     <ProjectChatView
       key={channel.id}
@@ -74,6 +86,7 @@ export default async function ProjectChatPage({
       messages={messages}
       members={members}
       pins={pins}
+      linkedMessage={linkedMessage}
     />
   );
 }

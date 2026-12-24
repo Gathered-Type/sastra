@@ -195,6 +195,7 @@ export default async function ChatChannelPage({
             slug={projectSlug}
             channels={projectChannels}
             activeId={channelId}
+            currentUserId={user.id}
             mode="chat"
           />
         ) : null}

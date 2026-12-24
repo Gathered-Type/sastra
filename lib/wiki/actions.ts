@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/actions/result";
 import { logActivity } from "@/lib/activity/log";
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { db } from "@/lib/db";
 import {
   wikiMedia,
@@ -347,7 +347,7 @@ export async function updateWikiPageDraft(input: {
   return { ok: true, data: { version: updated.version, updatedAt: updatedAt.toISOString() } };
 }
 
-export async function publishWikiPage(pageId: string): Promise<ActionResult<{ revisionId: string }>> {
+export async function publishWikiPage(pageId: string, expectedVersion?: number): Promise<ActionResult<{ revisionId: string }>> {
   const { user } = await requireRole("manager");
   const id = uuidSchema.safeParse(pageId);
   if (!id.success) return error("Page identifier is invalid.");
@@ -357,8 +357,9 @@ export async function publishWikiPage(pageId: string): Promise<ActionResult<{ re
       .select()
       .from(wikiPages)
       .where(and(eq(wikiPages.id, id.data), isNull(wikiPages.deletedAt)))
-      .limit(1);
+      .limit(1).for("update");
     if (!page) return error("That wiki page no longer exists.");
+    if (expectedVersion !== undefined && page.draftVersion !== expectedVersion) return error("Review the updated draft before publishing.");
     const content = validateWikiDocument(page.draftContent);
     if (!content.ok) return error(content.error);
 

@@ -5,6 +5,8 @@ import { formatInTimeZone } from "date-fns-tz";
 
 import { db } from "@/lib/db";
 import {
+  assistantMessages,
+  assistantReads,
   channelReads,
   chatChannelMembers,
   chatChannels,
@@ -56,6 +58,30 @@ async function unreadChatCount(userId: string) {
   return row.count;
 }
 
+/**
+ * The assistant's messages the person has not seen yet: replies that finished
+ * while they were away, morning summaries, and changes waiting for approval.
+ * Their own messages and hidden tool steps never count.
+ */
+async function unreadAssistantCount(userId: string) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(assistantMessages)
+    .where(and(
+      eq(assistantMessages.userId, userId),
+      eq(assistantMessages.role, "assistant"),
+      // Only what the conversation shows: text, or an approval request.
+      or(sql`${assistantMessages.content} ~ '\\S'`, eq(assistantMessages.status, "awaiting_approval")),
+      // A subquery, not a join, so the (user, id) index reads only the unread
+      // rows instead of every message in a long conversation.
+      sql`${assistantMessages.id} > coalesce(
+        (select ${assistantReads.lastReadMessageId} from ${assistantReads} where ${assistantReads.userId} = ${userId}),
+        '00000000-0000-0000-0000-000000000000'::uuid
+      )`
+    ));
+  return row.count;
+}
+
 async function openStandupCount(userId: string, now: Date) {
   const [row] = await db.select({ count: sql<number>`count(*)::int` })
     .from(standupRuns)
@@ -76,7 +102,7 @@ export async function getNavigationBadgeCounts(
   timeZone: string,
   now = new Date()
 ): Promise<NavigationBadgeCounts> {
-  const [work, suggestions, followUps, chat, standupCount, correspondence, repliesOwed] = await Promise.all([
+  const [work, suggestions, followUps, chat, standupCount, correspondence, repliesOwed, assistant] = await Promise.all([
     db.select({
       status: tasks.status,
       assignedTo: tasks.assignedTo,
@@ -96,6 +122,7 @@ export async function getNavigationBadgeCounts(
     openStandupCount(viewer.id, now),
     canManage(viewer.role) ? countThreadsNeedingReview(now) : Promise.resolve(0),
     canManage(viewer.role) ? countReplyItemsNeedingOwner(viewer.id, now) : Promise.resolve(0),
+    unreadAssistantCount(viewer.id),
   ]);
   return {
     dueTasks: countDueWorkTasks(work, viewer.id, formatInTimeZone(now, timeZone, "yyyy-MM-dd"), timeZone),
@@ -107,5 +134,6 @@ export async function getNavigationBadgeCounts(
     chat,
     standups: standupCount,
     correspondence,
+    assistant,
   };
 }

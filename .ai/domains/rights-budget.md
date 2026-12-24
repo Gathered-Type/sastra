@@ -17,6 +17,8 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/budget/budget-section.test.tsx`
 - `components/budget/budget-section.tsx`
 - `components/budget/budget-setup-guide.tsx`
+- `components/budget/budget-update-guide.test.tsx`
+- `components/budget/budget-update-guide.tsx`
 - `components/budget/cashflow-card.tsx`
 - `components/budget/completion-date-planner.tsx`
 - `components/budget/donation-mou-link.test.tsx`
@@ -43,6 +45,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/budget/royalties-card.tsx`
 - `components/budget/royalty-payments.tsx`
 - `components/budget/shipping-estimate-editor.tsx`
+- `components/budget/use-budget-guide.ts`
 - `components/rights/agreement-chat-sheet.tsx`
 - `components/rights/compliance-card.tsx`
 - `components/rights/license-fee-payments.tsx`
@@ -69,6 +72,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/budget/attention.ts`
 - `lib/budget/compute.test.ts`
 - `lib/budget/compute.ts`
+- `lib/budget/custom-line.ts`
 - `lib/budget/export.test.ts`
 - `lib/budget/export.ts`
 - `lib/budget/funding-partner-actions.test.ts`
@@ -92,8 +96,4 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `lib/budget/invoice-review-event.ts`
 - `lib/budget/line-invoice-actions.test.ts`
 - `lib/budget/line-invoice-actions.ts`
-- `lib/budget/line-invoice.test.ts`
-- `lib/budget/line-invoice.ts`
-- `lib/budget/mou-payments.test.ts`
-- `lib/budget/mou-payments.ts`
-... 57 more
+... 65 more

@@ -1,6 +1,6 @@
 {
   "name": "sastra",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {
@@ -12,7 +12,8 @@
     "dev": "node scripts/database-preflight.mjs --next-env=development && next dev -p 3243",
     "build": "node scripts/build.mjs",
     "start": "node scripts/database-preflight.mjs --next-env=production && next start",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
+    "lint:ci": "eslint",
     "typecheck": "tsrs --noEmit --checkers 2 --tsBuildInfoFile tsconfig.tsrs.tsbuildinfo",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -21,6 +22,7 @@
     "test:browser:guards": "node --test scripts/browser-tests-lib.test.mjs",
     "eval": "tsx scripts/eval-print-extraction.ts",
     "eval:assistant": "tsx scripts/eval-assistant.ts",
+    "eval:models": "tsx scripts/eval-models.ts",
     "eval:reply-tracking": "tsx scripts/eval-reply-tracking.ts",
     "ai:map": "node scripts/generate-repo-map.mjs",
     "agent-browser": "node scripts/agent-browser-dev.mjs",

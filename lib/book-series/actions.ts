@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { agendaToday } from "@/lib/agenda/queries";
-import { requireDonationAdmin, requireRole } from "@/lib/auth/guards";
+import { requireDonationAdmin } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { toCents } from "@/lib/budget/reconcile-math";
 import { db } from "@/lib/db";
 import {

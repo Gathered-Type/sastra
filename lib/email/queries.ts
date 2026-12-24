@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import {
   emailMessages,
   emailProjectSuggestions,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { buildReferencesHeader } from "@/lib/gmail/message-id";
 import { emailMessagePreviewText } from "@/lib/email/message-preview";
+import { escapeLikePattern } from "@/lib/tasks/search";
 import { correspondenceNeedsReview, correspondenceReviewLabels } from "./review-queue";
 
 export type ThreadStatus = "open" | "waiting" | "done";
@@ -126,12 +127,18 @@ export async function listThreads(
   if (opts.needsReview) conds.push(correspondenceNeedsReview(now));
 
   if (opts.search?.trim()) {
-    const term = `%${opts.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
-    conds.push(sql`(${emailThreads.subject} ilike ${term} or exists (
-      select 1 from ${emailThreadProjects} link
+    // Match words in any order, even across the subject and linked titles.
+    // Keep a punctuation-only search literal instead of matching every thread.
+    const search = opts.search.trim();
+    const words = search.split(/[\s\u200b\p{Pd}:,;|/()[\]]+/u).filter(Boolean);
+    const terms = new Set(words.length ? words : [search]);
+    const patterns = [...terms].map((term) => `%${escapeLikePattern(term)}%`);
+    conds.push(sql`concat_ws(' ', ${emailThreads.subject}, ${projects.title}, (
+      select string_agg(linked_project.title, ' ')
+      from ${emailThreadProjects} link
       join ${projects} linked_project on linked_project.id = link.project_id
-      where link.thread_id = ${emailThreads.id} and linked_project.title ilike ${term}
-    ) or ${projects.title} ilike ${term})`);
+      where link.thread_id = ${emailThreads.id}
+    )) ilike all (array[${sql.join(patterns, sql`, `)}]::text[])`);
   }
 
   let q = db
@@ -282,8 +289,9 @@ export async function listPendingProjectSuggestions(
 }
 
 export async function getThread(
-  threadId: string
-): Promise<{ thread: ThreadSummary; messages: ThreadMessage[] } | null> {
+  threadId: string,
+  page?: { offset: number; limit: number; messageId?: string }
+): Promise<{ thread: ThreadSummary; messages: ThreadMessage[]; hasOlder: boolean } | null> {
   await requireRole("manager");
   const [thread] = await db
     .select({ ...summaryColumns, reviewLabels: correspondenceReviewLabels() })
@@ -295,7 +303,7 @@ export async function getThread(
     .limit(1);
   if (!thread) return null;
 
-  const messages = await db
+  const query = db
     .select({
       id: emailMessages.id,
       direction: emailMessages.direction,
@@ -313,10 +321,17 @@ export async function getThread(
       sentAt: emailMessages.sentAt,
     })
     .from(emailMessages)
-    .where(eq(emailMessages.threadId, threadId))
-    .orderBy(emailMessages.sentAt);
+    .where(and(eq(emailMessages.threadId, threadId),
+      page?.messageId ? eq(emailMessages.id, page.messageId) : undefined));
+  // Assistant reads need bounded context, not every message and attachment
+  // in a long thread. Full correspondence pages retain their original order.
+  const rows = page
+    ? await query.orderBy(sql`${emailMessages.sentAt} desc nulls last`, desc(emailMessages.createdAt), emailMessages.id)
+        .limit(page.limit + 1).offset(page.messageId ? 0 : page.offset)
+    : await query.orderBy(emailMessages.sentAt);
+  const messages = page ? rows.slice(0, page.limit).reverse() : rows;
 
-  const attachments = messages.length
+  const attachments = !page && messages.length
     ? await db
         .select({
           id: fileAttachments.id,
@@ -341,6 +356,7 @@ export async function getThread(
 
   return {
     thread,
+    hasOlder: !!page && rows.length > page.limit,
     messages: messages.map((message) => ({
       ...message,
       attachments: attachments

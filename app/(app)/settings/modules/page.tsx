@@ -16,7 +16,7 @@ export default async function ModulesPage() {
   return <div className="space-y-6">
     <div className="space-y-1">
       <h2 className="text-2xl font-semibold">Modules</h2>
-      <p className="max-w-2xl text-sm text-muted-foreground">Choose which optional tools your team uses. Disabling a module keeps its records.</p>
+      <p className="max-w-2xl text-sm text-muted-foreground">Changes apply immediately for your team. Disabling a module keeps its records.</p>
     </div>
     <ModulesSettings lectioAvailable={lectioAvailable} />
   </div>;

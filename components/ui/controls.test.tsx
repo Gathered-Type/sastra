@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import "@/test/ui-sdk-dom";
+import { createAgent } from "@ui-sdk/react/agent";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
 import { act, createRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,6 +12,7 @@ import { Checkbox } from "./checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "./field";
 import { Input } from "./input";
 import { Label } from "./label";
+import { SearchInput } from "./search-input";
 import { Switch } from "./switch";
 
 let container: HTMLDivElement;
@@ -213,4 +215,28 @@ it("connects a field's label, description and visible error to its input", async
   expect(label.htmlFor).toBe(input.id);
   expect(input.getAttribute("aria-invalid")).toBe("true");
   expect(input.getAttribute("aria-describedby")?.split(" ")).toEqual([description.id, error.id]);
+});
+
+it("clears a controlled search and keeps focus ready for the next query", async () => {
+  const agent = createAgent();
+  function Search() {
+    const [query, setQuery] = useState("");
+    return <SearchInput aria-label="Search projects" value={query} onValueChange={setQuery} />;
+  }
+  await act(() => root.render(<Search />));
+  const input = container.querySelector("input")!;
+  expect(agent.snapshot().some(entry => entry.label === "Search projects")).toBe(true);
+  let change!: ReturnType<typeof agent.act>;
+  await act(() => {
+    change = agent.act({
+      steps: [{ ref: "Search projects", action: "setValue", args: ["Atlas"] }],
+    });
+  });
+  const result = await change;
+  expect(result.ok, result.error?.message).toBe(true);
+  expect(input.value).toBe("Atlas");
+  const clear = container.querySelector<HTMLButtonElement>('[aria-label="Clear search"]')!;
+  await act(() => clear.click());
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
 });

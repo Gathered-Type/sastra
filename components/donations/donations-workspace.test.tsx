@@ -133,7 +133,7 @@ describe("donation search", () => {
           input.dispatchEvent(new Event("input", { bubbles: true }));
         });
       };
-      const donors = () => [...container.querySelectorAll("tbody td button:not([aria-label])")]
+      const donors = () => [...container.querySelectorAll('tbody button[aria-controls]')]
         .map((button) => button.textContent);
       const tab = (label: string) =>
         [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
@@ -142,6 +142,12 @@ describe("donation search", () => {
       expect(tab("All").getAttribute("aria-selected")).toBe("true");
       await search("3,275");
       expect(donors()).toEqual(["Whole gift", "Already posted"]);
+      const posted = container.querySelector('[aria-label="Review donation from Already posted"]')!.closest("tr")!;
+      await act(() => posted.cells[2].click());
+      const current = container.querySelector('tbody button[aria-current="true"]')!;
+      const panel = document.getElementById(current.getAttribute("aria-controls")!);
+      expect(current.textContent).toBe("Already posted");
+      expect(panel?.querySelector("h2")?.textContent).toBe("Already posted");
       await search("3275");
       expect(donors()).toEqual(["Whole gift", "Already posted"]);
       await search(" $3,275.68 ");
@@ -159,6 +165,10 @@ describe("donation search", () => {
       const url = window.location.href;
       await act(() => tab("Needs review").click());
       expect(donors()).toEqual(["Whole gift", "Gift with cents", "Larger gift", "Refund"]);
+      const checkbox = container.querySelector<HTMLElement>('tbody [aria-label="Select donation from Gift with cents"]')!;
+      await act(() => checkbox.click());
+      expect(checkbox.getAttribute("aria-checked")).toBe("true");
+      expect(panel?.querySelector("h2")?.textContent).toBe("Whole gift");
 
       await act(() => tab("Posted").click());
       expect(tab("Posted").getAttribute("aria-selected")).toBe("true");
@@ -187,6 +197,73 @@ describe("manual donation allocations", () => {
     expect(html).toMatch(/role="combobox"[^>]*aria-label="Destination for allocation 1"|aria-label="Destination for allocation 1"[^>]*role="combobox"/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Confirm allocation<\/button>/);
     expect(confirmDonationAllocations).not.toHaveBeenCalled();
+  });
+
+  it("requires an installment decision and keeps the chosen payment available after a failed post", async () => {
+    const signing = { ...data.mouPayments[0], id: "signing", label: "On signing · Expected Apr 6, 2035" };
+    const completion = { ...data.mouPayments[0], id: "completion", label: "On completion · Expected Aug 11, 2035" };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const confirm = vi.mocked(confirmDonationAllocations);
+    const postButton = () => Array.from(container.querySelectorAll("button"))
+      .find((button) => ["Confirm allocation", "Posting funding…"].includes(button.textContent ?? ""))!;
+    const option = (label: string) => Array.from(container.querySelectorAll("label"))
+      .find((item) => item.textContent?.endsWith(label))!;
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+    try {
+      await act(() => root.render(<DonationsWorkspace data={{
+        ...data,
+        mouPayments: [signing, completion],
+        donations: [{
+          ...row,
+          reviewStatus: "needs_review",
+          allocations: [],
+          allocatedAmount: "0.00",
+          unallocatedAmount: row.amount,
+          suggestion: {
+            ...row.suggestion,
+            summary: "Sample Bridge Atlas · 2 matching expected payments",
+            evidence: [],
+            allocations: [{ ...row.allocations[0], key: "project-suggestion" }],
+            candidateProjectIds: [signing.projectId],
+            expectedPaymentIds: [signing.id, completion.id],
+          },
+        }],
+      }} />));
+
+      expect(postButton().disabled).toBe(true);
+      expect(option(signing.label).textContent).toContain("$900.00");
+      expect(option(completion.label).textContent).toContain("$900.00");
+      await act(() => option("Post to project only").click());
+      expect(postButton().disabled).toBe(false);
+      await act(() => option(signing.label).click());
+      expect(confirm).not.toHaveBeenCalled();
+
+      let finishPost!: (result: Awaited<ReturnType<typeof confirmDonationAllocations>>) => void;
+      confirm.mockImplementationOnce(() => new Promise((resolve) => { finishPost = resolve; }));
+      await act(() => postButton().click());
+      expect(postButton().textContent).toBe("Posting funding…");
+      expect(postButton().disabled).toBe(true);
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+        allocations: [expect.objectContaining({ projectId: signing.projectId, amount: 900, mouPaymentId: signing.id })],
+      }));
+
+      await act(() => finishPost({ error: "Refresh and review the payment again." }));
+      expect(option(signing.label).querySelector('[role="radio"]')?.getAttribute("aria-checked")).toBe("true");
+      expect(postButton().disabled).toBe(false);
+      confirm.mockResolvedValueOnce({});
+      await act(() => postButton().click());
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(confirm.mock.calls[1]).toEqual(confirm.mock.calls[0]);
+      expect(postButton().textContent).toBe("Confirm allocation");
+    } finally {
+      await act(() => root.unmount());
+      container.remove();
+      confirm.mockReset();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps a partial invoice share locked without offering to fill its remainder", () => {

@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { reuseChatSnapshot } from "./snapshot";
+import { reuseChatSnapshot, reuseMessageSnapshot } from "./snapshot";
 
 describe("recent chat snapshots", () => {
   it("keeps unchanged polling data from triggering another transcript render", () => {
     const current = [{ id: "message", content: "Hello", reactions: [], attachments: [] }];
     expect(reuseChatSnapshot(current, structuredClone(current))).toBe(current);
+    expect(reuseMessageSnapshot(current, structuredClone(current))).toBe(current);
+  });
+
+  it("drops expired messages and reuses only unchanged rows as the window moves", () => {
+    const current = ["old", "kept", "read"].map(id => ({ id, seenBy: [] as string[] }));
+    const incoming = [
+      structuredClone(current[1]),
+      { id: "read", seenBy: ["reader"] },
+      { id: "new", seenBy: [] },
+    ];
+    const next = reuseMessageSnapshot(current, incoming);
+    expect(next).toEqual(incoming);
+    expect(next[0]).toBe(current[1]);
+    expect(next[1]).toBe(incoming[1]);
   });
 
   it("accepts changes within an existing message rather than using its ID as freshness", () => {
@@ -21,8 +35,8 @@ describe("recent chat snapshots", () => {
       { replyTo: { messageId: "original", preview: "After" } },
     ]) {
       const incoming = [{ ...current[0], ...patch }];
-      expect(reuseChatSnapshot(current, incoming)).toBe(incoming);
+      expect(reuseMessageSnapshot(current, incoming)[0]).toBe(incoming[0]);
     }
-    expect(reuseChatSnapshot(current, [])).toEqual([]);
+    expect(reuseMessageSnapshot(current, [])).toEqual([]);
   });
 });

@@ -8,10 +8,13 @@ export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
   const { user } = await requireUser();
-  const items = await listNotifications(user.id, 50);
+  const limit = 50;
+  const items = await listNotifications(user.id, limit);
   return (
     <PageShell>
       <NotificationsList
+        currentUserId={user.id}
+        limit={limit}
         initial={items.map((n) => ({
           id: n.id,
           title: n.title,

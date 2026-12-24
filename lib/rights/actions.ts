@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, ilike, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { recomputeProjectBlockers } from "@/lib/blockers/engine";
 import { db } from "@/lib/db";
 import {
@@ -23,7 +23,7 @@ import { assignTask } from "@/lib/tasks/actions";
 import { logActivity } from "@/lib/activity/log";
 import { formatDate } from "@/lib/format";
 import { ensureLicenseFeePaymentsForProject } from "./license-fee-recurring";
-import { deriveOverall } from "./derive";
+import { addMonthsYmd, deriveOverall } from "./derive";
 import { findHolderMatch } from "./holder-match";
 
 async function revalidate(projectId: string) {
@@ -89,17 +89,6 @@ const updateSchema = z.object({
 export type RightsState = { error?: string; ok?: boolean };
 
 const nz = (v: string | null | undefined) => (v && v !== "none" ? v : null);
-
-/** Add `months` to a YYYY-MM-DD date (day clamped to month length). */
-function addMonthsYmd(ymd: string, months: number): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const total = m - 1 + months;
-  const ny = y + Math.floor(total / 12);
-  const nm = ((total % 12) + 12) % 12 + 1;
-  const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
-  const nd = Math.min(d, lastDay);
-  return `${ny}-${String(nm).padStart(2, "0")}-${String(nd).padStart(2, "0")}`;
-}
 
 export async function updateRights(
   projectId: string,

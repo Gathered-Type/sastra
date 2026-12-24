@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { projects, tasks } from "@/lib/db/schema";
+import { checkTaskSource } from "@/lib/email/task-source";
+import { projects, tasks, taskEmailSources } from "@/lib/db/schema";
 import { recomputeProjectBlockers } from "@/lib/blockers/engine";
 import { notify } from "@/lib/notifications";
 import { logActivity } from "@/lib/activity/log";
@@ -104,10 +105,16 @@ export async function insertTaskRow(
     activitySummary?: string;
     revalidate?: boolean;
     notifyAssignment?: boolean;
+    sourceMessageId?: string;
   }
 ): Promise<string> {
   const created = await db.transaction(async (tx) => {
-    return insertTaskInTransaction(tx, values, opts.actorId, opts.assignmentSource);
+    if (opts.sourceMessageId) await checkTaskSource(tx, opts.sourceMessageId, values.title, values.projectId ?? null);
+    const row = await insertTaskInTransaction(tx, values, opts.actorId, opts.assignmentSource);
+    if (opts.sourceMessageId) {
+      await tx.insert(taskEmailSources).values({ taskId: row.id, messageId: opts.sourceMessageId });
+    }
+    return row;
   });
 
   const id = created.id;

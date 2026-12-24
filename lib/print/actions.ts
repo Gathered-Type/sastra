@@ -9,7 +9,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { aiStructured } from "@/lib/ai/openrouter";
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { getAccessibleExtractionFile } from "@/lib/imports/file-access";
 import { scheduleHealthRecompute } from "@/lib/blockers/engine";
 import { lineAmount, lineQuantity } from "@/lib/budget/compute";
@@ -60,6 +60,7 @@ import {
   acceptedQuotePaymentPlan,
   invoiceFilePaymentKinds,
 } from "@/lib/print/quote-reconciliation";
+import { quoteThreadCondition } from "./suggested-quote-values";
 import { quoteRunSpecPatch } from "@/lib/print/quote-run-specs";
 import {
   ensurePrintPaymentTask,
@@ -1249,8 +1250,8 @@ async function reconcileReprintBudgetLine(
 /**
  * Pick a review status to return an un-accepted quote to. "suggested" is the
  * natural home, but a partial unique index allows only one suggested quote per
- * run + normalized kind + quantity. If a newer suggestion already occupies that
- * slot, fall back to "active" so the reopen never trips the constraint.
+ * run + thread + normalized kind + quantity. If a newer suggestion occupies
+ * that slot, fall back to "active" so the reopen never trips the constraint.
  */
 async function reopenTargetStatus(
   quote: typeof printQuotes.$inferSelect
@@ -1266,6 +1267,7 @@ async function reopenTargetStatus(
       and(
         eq(printQuotes.runId, quote.runId),
         eq(printQuotes.reviewStatus, "suggested"),
+        quoteThreadCondition(quote.sourceThreadId),
         eq(printQuotes.quantityCps, quote.quantityCps)
       )
     );

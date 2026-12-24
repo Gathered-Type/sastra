@@ -8,6 +8,7 @@ import { addProjectManager, removeProjectManager } from "@/lib/projects/manager-
 import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
 type Manager = { userId: string; name: string; image: string | null };
@@ -28,20 +29,29 @@ export function ProjectManagers({ projectId, canAssign, managers, members }: {
   const { state: visible, pending, isPending, run } = useOptimisticAction({ state: managers, update, getKey });
   const available = members.filter((member) => !visible.some((manager) => manager.userId === member.userId));
 
+  const options = available.map(member => ({ id: member.userId, label: member.name }));
+  const choice = options.find(option => option.id === selected) ?? null;
+
   async function grant() {
     const manager = available.find((member) => member.userId === selected);
     if (!manager || isPending(manager.userId)) return;
-    if (!(await confirmDialog(`Let ${manager.name} manage this project's details, stages, tasks, and members? Workspace settings and finance access stay the same.`))) return;
+    if (!(await confirmDialog(
+      "They can change project details, stages, tasks and members. Workspace settings and finance access stay the same.",
+      { title: `Let ${manager.name} manage this project?`, confirmLabel: "Assign project manager" },
+    ))) return;
     run({ kind: "add", manager }, () => addProjectManager(projectId, manager.userId), {
       errorMessage: "Could not grant project access. Try again.",
       reconcile: (saved, current) => current.map((item) => item.userId === saved.userId ? saved : item),
-      onSuccess: () => { setSelected(""); router.refresh(); },
+      onSuccess: () => { setSelected(current => current === manager.userId ? "" : current); router.refresh(); },
     });
   }
 
   async function revoke(manager: Manager) {
     if (isPending(manager.userId)) return;
-    if (!(await confirmDialog(`Remove ${manager.name}'s management access to this project? Their project roles stay the same.`))) return;
+    if (!(await confirmDialog(
+      "Their project roles stay the same.",
+      { title: `Remove ${manager.name}’s management access?`, confirmLabel: "Remove access", destructive: true },
+    ))) return;
     run({ kind: "remove", manager }, () => removeProjectManager(projectId, manager.userId), {
       errorMessage: "Could not remove project access. Try again.",
       onSuccess: () => router.refresh(),
@@ -63,14 +73,17 @@ export function ProjectManagers({ projectId, canAssign, managers, members }: {
       {canAssign ? <Button variant="ghost" size="icon-sm" className="size-11 shrink-0 sm:size-9" aria-label={`Remove management access for ${manager.name}`}
         disabled={isPending(manager.userId)} onClick={() => revoke(manager)}><X className="size-4" /></Button> : null}
     </li>)}</ul> : <p className="text-sm text-muted-foreground">No members have project management access.</p>}
-    {canAssign ? <div className="flex flex-col gap-2 sm:flex-row">
-      <select aria-label="Project manager" value={available.some((member) => member.userId === selected) ? selected : ""}
-        onChange={(event) => setSelected(event.target.value)}
-        className="h-11 min-w-0 flex-none rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:flex-1">
-        <option value="">Select member…</option>
-        {available.map((member) => <option key={member.userId} value={member.userId}>{member.name}</option>)}
-      </select>
-      <Button className="min-h-11 sm:min-h-9" onClick={grant} disabled={!available.some((member) => member.userId === selected) || isPending(selected)}>Assign project manager</Button>
-    </div> : <p className="text-xs text-muted-foreground">Only workspace managers can grant or remove management access.</p>}
+    {canAssign ? available.length > 0 ? (
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="min-w-0 flex-1">
+          <SearchablePicker
+            label="Project manager" placeholder="Find a member by name" empty="No available members match."
+            value={choice} options={options} onChange={option => setSelected(option?.id ?? "")}
+          />
+        </div>
+        <Button className="h-11" onClick={grant} disabled={!choice || isPending(selected)}>Assign project manager</Button>
+      </div>
+    ) : <p className="text-xs text-muted-foreground">No other members are available to manage this project.</p>
+      : <p className="text-xs text-muted-foreground">Only workspace managers can grant or remove management access.</p>}
   </CardContent></Card>;
 }

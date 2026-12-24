@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveStatus } from "./save-status";
+
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Zap } from "lucide-react";
@@ -18,6 +20,7 @@ export function TypesafeToggle({
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(defaultEnabled);
+  const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
 
   const toggle = () => {
@@ -27,7 +30,9 @@ export function TypesafeToggle({
       try {
         await updateTypesafeEnabled({ enabled: next });
         router.refresh();
+        setSaved(true);
       } catch {
+        setSaved(false);
         setEnabled(!next);
         toast.error("Couldn't update setting");
       }
@@ -54,9 +59,11 @@ export function TypesafeToggle({
             <Badge variant="outline">Super admin</Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            A small, fast AI model checks emails and assistant questions before
-            the main AI runs. This skips AI calls that are not needed and lowers
-            costs. Turn it off to go back to the standard behavior.
+            A small, fast AI model checks emails, printer files, and assistant
+            questions before the main AI runs. This skips AI calls that are not
+            needed and lowers costs. It also checks what the assistant finds in
+            chat, so fewer wrong items reach the morning summary. Turn it off to
+            go back to the standard behavior.
           </p>
           {configured ? (
             <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
@@ -72,6 +79,7 @@ export function TypesafeToggle({
               The TypeSafe API key is not set up on this server.
             </p>
           )}
+          {configured && <SaveStatus pending={pending} saved={saved} />}
         </div>
       </div>
     </section>

@@ -8,7 +8,7 @@ import {
 
 import { runAfterResponse } from "@/lib/after-response";
 
-import { getAiUsageSettings, recordAiUsage, type AiMetering } from "./usage";
+import { assertWorkspaceAiBudget, getAiUsageSettings, recordAiUsage, type AiMetering } from "./usage";
 
 /**
  * TypeSafe "Jev" judgments: small typed decisions (yes/no, pick-one, graded)
@@ -18,6 +18,16 @@ import { getAiUsageSettings, recordAiUsage, type AiMetering } from "./usage";
  * before when {@link jevJudge} returns `null` — which happens when the key is
  * missing, the super-admin switch is off, or anything at all goes wrong.
  */
+
+/**
+ * Versions are pinned, never `jev-latest`: every threshold was measured against
+ * one version, and a newer one scores the same email differently. On real mail,
+ * 1.16 would skip a wanted task at the threshold that skips none on 1.14
+ * (`pnpm eval:jev`, December 2026). Measure again before moving a check.
+ */
+export const JEV_VERSION = "jev-1.14.0";
+/** For checks whose thresholds were measured on it. */
+export const JEV_VERSION_1_16 = "jev-1.16.0";
 
 /** Flat input-token price for Jev; output tokens are not billed. */
 const JEV_INPUT_USD_PER_MTOK = 0.042;
@@ -113,6 +123,8 @@ export type JevMetering = Omit<AiMetering, "scope"> & {
 export type JevJudgeInput<Q extends Questions> = {
   state: unknown;
   questions: Q;
+  /** The version this check's threshold was measured on. */
+  model?: string;
   timeoutMs?: number;
   metering: JevMetering;
   /**
@@ -137,8 +149,17 @@ export async function jevJudge<const Q extends Questions>(
     if (!shouldUseJev({ configured: true, enabled: settings.typesafeEnabled })) {
       return null;
     }
+    // Do not pay for an email prescreen if its downstream review is paused.
+    if (input.metering.feature === "correspondence") {
+      try {
+        await assertWorkspaceAiBudget();
+      } catch {
+        return null;
+      }
+    }
     const result = await withDeadline(
       client().systemOne({
+        model: input.model ?? JEV_VERSION,
         state: input.state as never,
         questions: input.questions,
       }),

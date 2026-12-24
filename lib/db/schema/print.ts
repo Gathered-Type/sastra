@@ -206,6 +206,9 @@ export const printQuotes = pgTable(
     uniqueIndex("print_quotes_suggested_tier_uq")
       .on(
         t.runId,
+        // Separate correspondence threads can quote different books on one run.
+        // All manual entries share the empty scope.
+        sql`(coalesce(${t.sourceThreadId}::text, ''))`,
         sql`(case when ${t.kind} in ('quote', 'invoice') then 'quote_or_invoice' else ${t.kind} end)`,
         t.quantityCps
       )

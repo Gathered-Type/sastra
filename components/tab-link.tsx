@@ -47,7 +47,7 @@ export function TabLink({
         onNavigate?.();
       }}
       className={cn(
-        "relative inline-flex min-h-10 snap-start items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.96]",
+        "relative inline-flex min-h-10 snap-start items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none transition-[background-color,color,scale] duration-(--motion-press) ease-settle pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-ring/50 motion-safe:active:not-focus-visible:scale-[0.98]",
         active
           ? "text-primary-foreground"
           : "text-muted-foreground hover:bg-muted hover:text-foreground",

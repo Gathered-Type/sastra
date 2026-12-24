@@ -65,6 +65,7 @@ export function Stepper({
                 <button
                   type="button"
                   disabled={!reachable}
+                  aria-label={`Step ${index + 1}, ${step.label}`}
                   aria-current={isCurrent ? "step" : undefined}
                   onClick={reachable ? () => onStepClick?.(index) : undefined}
                   className={cn(

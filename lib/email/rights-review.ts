@@ -1,4 +1,5 @@
 import "server-only";
+import { emailAnalysisText } from "./body-segments";
 import { enqueueFundingReview } from "@/lib/agreements/funding-intake";
 
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
@@ -44,6 +45,19 @@ export function looksLikeEmailRightsDocument(input: {
   const filename = input.fileName ?? "";
   if (EXCLUDE.test(filename) && !SIGNAL.test(filename)) return false;
   return SIGNAL.test([input.subject, input.bodyText, filename].filter(Boolean).join("\n"));
+}
+
+/** Standalone payment evidence still gets the rights/payment review. Only
+ * avoid the separate funding agreement extraction when the label is clear. */
+export function isStandalonePaymentDocument(input: {
+  fileName: string;
+  subject: string | null;
+  bodyText: string | null;
+}) {
+  const label = [input.fileName, input.subject].join(" ").replaceAll("_", " ");
+  if (!/\b(receipts?|invoices?|payment confirmation|remittance advice)\b/i.test(label)) return false;
+  const current = emailAnalysisText({ subject: input.subject, text: input.bodyText });
+  return !/\b(signed|signature|signing|executed|agreements?|licen[cs]e|mou|memorandum|funding|grant|instalments?|installments?|tranche|schedule|contract)\b/i.test(label + " " + current);
 }
 
 const EXTRACTION_SCHEMA = {
@@ -140,7 +154,7 @@ type Extracted = {
 export async function enqueueEmailRightsReviewsForThread(
   threadId: string,
   projectIds?: string[],
-  options: { messageIds?: string[] } = {}
+  options: { messageIds?: string[]; automatic?: boolean } = {}
 ) {
   const linkedProjects = projectIds?.length
     ? projectIds
@@ -192,10 +206,14 @@ export async function enqueueEmailRightsReviewsForThread(
     ) {
       continue;
     }
-    await enqueueFundingReview({ fileId: candidate.fileId, r2Key: candidate.r2Key,
-      threadId, messageId: candidate.messageId, projectIds: linkedProjects }).catch(() => {
-      console.error("Funding intake failed; rights review can continue.", { messageId: candidate.messageId });
-    });
+    if (!options.automatic || !isStandalonePaymentDocument(candidate)) {
+      await enqueueFundingReview({
+        fileId: candidate.fileId, r2Key: candidate.r2Key,
+        threadId, messageId: candidate.messageId, projectIds: linkedProjects,
+      }).catch(() => {
+        console.error("Funding intake failed; rights review can continue.", { messageId: candidate.messageId });
+      });
+    }
     const [approvedAgreement] = await db
       .select({
         proposal: emailRightsReviews.proposal,
@@ -575,7 +593,7 @@ export async function processEmailRightsReviews(ids: string[]) {
 export async function reconcileEmailRightsReviewsForThread(
   threadId: string,
   projectIds?: string[],
-  options: { messageIds?: string[] } = {}
+  options: { messageIds?: string[]; automatic?: boolean } = {}
 ) {
   const ids = await enqueueEmailRightsReviewsForThread(
     threadId,

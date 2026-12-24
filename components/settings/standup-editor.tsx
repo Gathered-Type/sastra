@@ -163,6 +163,9 @@ export function StandupEditor({
           <Card>
             <CardContent className="py-4">
               <form onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); run(() => updateStandup(standup.id, form), "Check-in schedule saved"); }} className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Choose <strong>Save schedule</strong> to apply these changes to the team.
+                </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="grid gap-1">
                     <Label htmlFor="scheduleTime">Time</Label>

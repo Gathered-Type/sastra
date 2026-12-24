@@ -21,7 +21,7 @@ services:
   # Runs before the app so the app container can start without MIGRATE_ON_START.
   # No env_file: backup credentials in .env must not reach this container.
   migrate:
-    image: ghcr.io/gathered-type/sastra:${SASTRA_TAG:-0.9.3}
+    image: ghcr.io/gathered-type/sastra:${SASTRA_TAG:-0.9.4}
     command: ["sh", "-c", "node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs"]
     environment:
       DATABASE_URL: postgres://sastra:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/sastra
@@ -33,7 +33,7 @@ services:
     restart: "no"
 
   app:
-    image: ghcr.io/gathered-type/sastra:${SASTRA_TAG:-0.9.3}
+    image: ghcr.io/gathered-type/sastra:${SASTRA_TAG:-0.9.4}
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://sastra:${POSTGRES_PASSWORD}@postgres:5432/sastra

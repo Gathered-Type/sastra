@@ -165,6 +165,9 @@ export function BackupManager({
 
       <section className="space-y-4" aria-labelledby="backup-settings-heading">
         <h2 id="backup-settings-heading" className="text-sm font-medium">Schedule</h2>
+        <p className="text-sm text-muted-foreground">
+          Review how many copies to keep, then choose <strong>Save backup settings</strong>.
+        </p>
         <Field>
           <FieldLabel>How often</FieldLabel>
           <Select

@@ -22,7 +22,9 @@ import { segmentEmailBody } from "@/lib/email/body-segments";
 export function ThreadMessageList({
   messages,
   threadId,
+  selectedMessageId,
 }: {
+  selectedMessageId?: string;
   messages: ThreadMessage[];
   threadId: string;
 }) {
@@ -58,8 +60,9 @@ export function ThreadMessageList({
         return (
           <details
             key={m.id}
-            open={isNewest}
-            className="group/message overflow-hidden rounded-xl border bg-card"
+            id={`message-${m.id}`}
+            open={isNewest || selectedMessageId === m.id}
+            className="group/message scroll-mt-20 overflow-hidden rounded-xl border bg-card target:ring-2 target:ring-primary"
           >
             <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 select-none marker:hidden [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">

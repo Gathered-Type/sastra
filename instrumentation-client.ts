@@ -12,4 +12,6 @@ installUsefulWorkTracking();
 
 export function onRouterTransitionStart(url: string) {
   noteClientNavigation(url);
+  // Dispatch synchronously so the shell joins the router's React transition.
+  window.dispatchEvent(new Event("sastra:navigation-start"));
 }

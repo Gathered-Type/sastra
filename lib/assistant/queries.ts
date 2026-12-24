@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import {
@@ -10,6 +10,7 @@ import {
   assistantPendingActions,
   assistantSettings,
   assistantUsage,
+  tasks,
   user,
 } from "@/lib/db/schema";
 import { DEFAULT_MONTHLY_BUDGET_USD, monthStartUtc } from "./budget-math";
@@ -20,6 +21,7 @@ import {
   type EditableField,
 } from "./tools";
 import { resolveRange, type UsageRange } from "./usage-math";
+import { loadLatestMorningSummary } from "./morning-summary";
 import type { AssistantMorningSummaryItem } from "./types";
 
 export type AssistantThreadMessage = {
@@ -29,7 +31,7 @@ export type AssistantThreadMessage = {
   createdAt: string;
   feedback: { rating: 1 | -1; comment: string | null } | null;
   /** Set on the assistant's automatic morning summaries. */
-  morningSummary: { items: AssistantMorningSummaryItem[] } | null;
+  morningSummary: { items: AssistantMorningSummaryItem[]; live: boolean } | null;
 };
 
 /** Has this person ever sent the assistant a message? Drives the first-run intro. */
@@ -46,27 +48,39 @@ export async function hasAskedAssistant(userId: string): Promise<boolean> {
 
 /** The visible transcript: user + assistant text turns (tool plumbing hidden). */
 export async function getThread(userId: string): Promise<AssistantThreadMessage[]> {
-  const rows = await db
-    .select({
-      id: assistantMessages.id,
-      role: assistantMessages.role,
-      content: assistantMessages.content,
-      createdAt: assistantMessages.createdAt,
-      feedbackRating: assistantFeedback.rating,
-      feedbackComment: assistantFeedback.comment,
-      morningSummaryItems: assistantMorningSummaries.items,
-    })
-    .from(assistantMessages)
-    .leftJoin(assistantMorningSummaries, eq(assistantMorningSummaries.messageId, assistantMessages.id))
-    .leftJoin(
-      assistantFeedback,
-      and(
-        eq(assistantFeedback.messageId, assistantMessages.id),
-        eq(assistantFeedback.userId, userId)
+  const [rows, latest] = await Promise.all([
+    db
+      .select({
+        id: assistantMessages.id,
+        role: assistantMessages.role,
+        content: assistantMessages.content,
+        createdAt: assistantMessages.createdAt,
+        feedbackRating: assistantFeedback.rating,
+        feedbackComment: assistantFeedback.comment,
+        morningSummaryItems: assistantMorningSummaries.items,
+      })
+      .from(assistantMessages)
+      .leftJoin(assistantMorningSummaries, eq(assistantMorningSummaries.messageId, assistantMessages.id))
+      .leftJoin(
+        assistantFeedback,
+        and(
+          eq(assistantFeedback.messageId, assistantMessages.id),
+          eq(assistantFeedback.userId, userId)
+        )
       )
-    )
-    .where(eq(assistantMessages.userId, userId))
-    .orderBy(asc(assistantMessages.id));
+      .where(eq(assistantMessages.userId, userId))
+      .orderBy(asc(assistantMessages.id)),
+    loadLatestMorningSummary(userId),
+  ]);
+  // Preserve what the person saw, but drop related links to tasks no longer
+  // assigned to them. Check all historical cards in one query.
+  const relatedIds = [...new Set(rows.flatMap(row => row.id === latest?.messageId ? [] :
+    row.morningSummaryItems?.flatMap(item => item.related?.map(link => link.taskId) ?? []) ?? []))];
+  const visible = new Set(relatedIds.length ? (await db.select({ id: tasks.id }).from(tasks)
+    .where(and(eq(tasks.assignedTo, userId), inArray(tasks.id, relatedIds)))).map(row => row.id) : []);
+  function historicalItem(item: AssistantMorningSummaryItem) {
+    return item.related ? { ...item, related: item.related.filter(link => visible.has(link.taskId)) } : item;
+  }
   return rows
     .filter(
       (r) =>
@@ -77,7 +91,9 @@ export async function getThread(userId: string): Promise<AssistantThreadMessage[
     .map((r) => ({
       id: r.id,
       role: r.role as "user" | "assistant",
-      content: r.content as string,
+      content: r.role === "user"
+        ? (r.content ?? "").replace(/(\n\n📎 [^\n]+)\n\[Attachment inputId [a-f0-9-]{36}\]$/, "$1")
+        : latest?.messageId === r.id ? latest.content : r.content as string,
       createdAt: r.createdAt.toISOString(),
       feedback:
         r.feedbackRating === 1 || r.feedbackRating === -1
@@ -86,7 +102,9 @@ export async function getThread(userId: string): Promise<AssistantThreadMessage[
               comment: r.feedbackComment,
             }
           : null,
-      morningSummary: r.morningSummaryItems ? { items: r.morningSummaryItems } : null,
+      morningSummary: latest?.messageId === r.id
+        ? { items: latest.items, live: true }
+        : r.morningSummaryItems ? { items: r.morningSummaryItems.map(historicalItem), live: false } : null,
     }));
 }
 

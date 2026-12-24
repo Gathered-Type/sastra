@@ -151,6 +151,33 @@ describe("donation matching", () => {
     expect(result.allocations[0].projectId).toBe("project-a");
   });
 
+  it("leaves the destination open when the note names a different book with overlapping title words", () => {
+    const project = { ...projects[0], title: "Quinn and the Silver Fox Storybook" };
+    const input = {
+      donation: {
+        id: "donation",
+        donor: "Example Donor",
+        amountCents: 123_400,
+        notes: "For 40 Quinn Storybook Guides. We will arrange pickup.",
+      },
+      projects: [project],
+      receivables: [],
+      sharedReceivables: [],
+    };
+    for (const notes of [input.donation.notes, "For the Quinn and the Silver Fox Storybooklet."]) {
+      const result = buildDonationSuggestion({ ...input, donation: { ...input.donation, notes } });
+      expect(result.confidence).toBe("none");
+      expect(result.candidateProjectIds).toEqual([]);
+      expect(result.allocations).toEqual([]);
+    }
+
+    const named = buildDonationSuggestion({
+      ...input,
+      donation: { ...input.donation, notes: "For ‘QUINN AND THE SILVER FOX — Storybook’." },
+    });
+    expect(named.allocations).toMatchObject([{ projectId: project.id }]);
+  });
+
   it("does not invent a split between several related projects", () => {
     const result = buildDonationSuggestion({
       donation: {
@@ -218,6 +245,19 @@ describe("donation matching", () => {
     }
   });
 
+  it("offers both expected payments on one project without choosing which to settle", () => {
+    const first = { ...exactInput.receivables[0], counterparty: exactInput.donation.donor };
+    const result = buildDonationSuggestion({
+      ...exactInput,
+      receivables: [first, { ...first, id: "payment-b" }],
+    });
+    expect(result.candidateProjectIds).toEqual([first.projectId]);
+    expect(result.expectedPaymentIds).toEqual([first.id, "payment-b"]);
+    expect(result.allocations).toMatchObject([
+      { projectId: first.projectId, amount: "500.00", mouPaymentId: null },
+    ]);
+  });
+
   it("uses donor or note evidence to resolve equal amounts", () => {
     const first = { ...exactInput.receivables[0], counterparty: "Example Pinhole Foundation" };
     const second = { ...first, id: "payment-b", projectId: projects[1].id, projectTitle: projects[1].title, counterparty: null };
@@ -232,6 +272,14 @@ describe("donation matching", () => {
     });
     expect(withNote.confidence).toBe("strong");
     expect(withNote.allocations[0].mouPaymentId).toBe("payment-b");
+
+    const withOverlap = buildDonationSuggestion({
+      ...exactInput,
+      donation: { ...exactInput.donation, notes: "For the paper lanterns and planet maps." },
+      receivables: [first, { ...second, counterparty: "Example Pinhole Foundation" }],
+    });
+    expect(withOverlap.allocations).toEqual([]);
+    expect(withOverlap.candidateProjectIds).toEqual(["project-a", "project-b"]);
   });
 
   it("does not link another currency or nonpositive payments", () => {

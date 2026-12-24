@@ -87,6 +87,7 @@ Set these on the application (Coolify → Environment Variables). They mirror
 | `TYPESAFEAI_API_KEY` | ➖ | optional — fast typed pre-checks (TypeSafe Jev) that skip unnecessary AI calls in email intake and assistant routing. Also needs a super admin to enable **Fast AI pre-checks** in Settings → AI; unset or disabled = previous behavior |
 | `CRON_SECRET` | ✅ | `openssl rand -base64 32` — shared bearer for `/api/cron/*` |
 | `MIGRATE_ON_START` | ➖ | default `true`: the container migrates and bootstraps before serving. Set `false` when a pre-deploy command runs `node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs` instead |
+| `SHUTDOWN_DRAIN_SECONDS` | ➖ | default `0`. Seconds a stopped container keeps serving while `/api/health` answers 503, so a proxy that checks health can switch to the new version first. See [Coolify](docs/self-hosting/coolify.md#releases-without-downtime) |
 | `DATABASE_MIGRATION_URL` | ➖ | direct (unpooled) connection for migrations; defaults to `DATABASE_URL`. Needed only when `DATABASE_URL` goes through a transaction-mode pooler |
 | `DB_MAX_CONNECTIONS` | ➖ | pool size, default `10` |
 | `DB_IDLE_TIMEOUT` | ➖ | seconds before an idle connection closes, default `120`; `0` keeps connections open |
@@ -149,6 +150,8 @@ are skipped, and a job already running in another call is left alone.
 | Job | Runs | Purpose |
 |---|---|---|
 | `notification-emails` | when a queued email is due | Send due direct mentions, bundled updates, and weekday notification digests |
+| `personal-reminders` | when a private reminder is due | Check conditions and post to the owner's Assistant chat |
+| `email-search-index` | every minute while new text waits, then every 5 min during work hours or hourly while vector candidates remain | Index authored email and review eligible messages for semantic search |
 | `standup` | at each standup's scheduled time, every 15 min while one is open, and after local midnight | Start due standups, post the bot questions, mark missed runs, generate AI/heuristic digests |
 | `gmail-poll` | every 5 min in work hours, hourly outside them; only when the capture mailbox is configured | Poll the mailbox, ingest correspondence, reconcile external follow-ups, and auto-extract printer quotes/invoices |
 | `weekly-digest` | inside the weekday/hour configured in Workspace Settings | Send the manager deadline digest |
@@ -162,10 +165,11 @@ are skipped, and a job already running in another call is left alone.
 | `follow-through` | every 15 min in work hours, and when a teammate's morning summary is due | Read new email for replies owed, send reply reminders, and post the assistant's morning summaries |
 
 The per-job routes (`POST /api/cron/<job>`) still work as aliases that force
-that one job, so existing scheduled tasks can be replaced one at a time. An
-installation that still schedules one task per job needs a task for every job
-in the table, including `follow-through` (every 15 minutes); a job without a
-task never runs there. To run
+that one job. On installations using these routes, schedule
+`notification-emails` every minute. It also checks whether `personal-reminders`
+and `email-search-index` are due. Those two jobs share its schedule and have
+no separate legacy routes. Continue scheduling `follow-through` every 15 minutes
+and the other per-job routes until you switch to the single tick. To run
 a specific job on demand, send `{"jobs":["standup"],"force":true}` as the JSON
 body of the tick request.
 

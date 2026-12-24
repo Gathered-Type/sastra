@@ -57,8 +57,9 @@ export type BudgetSetupBasis = {
 /** A cost in the guided form: a standard cost can be left out. */
 export type SetupCostDraft = ProposalCost & { key: string; included: boolean };
 
-/** Standard costs at this project's rates. Audio and video start unchecked. */
-export function setupStandardCosts(rates: BudgetRates): SetupCostDraft[] {
+/** Keep the full list available, with a shorter starting selection for non-book projects. */
+export function setupStandardCosts(rates: BudgetRates, kind?: string | null): SetupCostDraft[] {
+  const book = kind == null || kind === "book";
   return STANDARD_LINES.map((line) => ({
     key: line.category,
     category: line.category,
@@ -69,7 +70,10 @@ export function setupStandardCosts(rates: BudgetRates): SetupCostDraft[] {
     // of 0.03 is shown as 0.029999999329447743.
     unitPrice: Number(Number(rates[line.rateKey]).toPrecision(6)),
     autoQuantity: true,
-    included: line.group === "book_publishing",
+    included: book ? line.group === "book_publishing" :
+      line.category === "project_management" ||
+      (kind === "article" && ["editing", "translation", "proofreading"].includes(line.category)) ||
+      (kind === "video_series" && line.category === "video_series"),
   }));
 }
 

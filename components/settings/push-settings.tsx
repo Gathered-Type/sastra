@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useSettingsDraft } from "./save-status";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BellRing } from "lucide-react";
 
 import { updatePushSchedule } from "@/lib/notifications/actions";
@@ -13,13 +12,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
 
 type Mode = "off" | "quiet" | "work";
 
-const selectClass =
-  "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:max-w-xs";
+const modeLabels = {
+  off: "Always (no schedule)",
+  quiet: "Quiet hours — silence a window",
+  work: "Only during work hours",
+};
 
 function minutesToHHMM(m: number) {
   const h = Math.floor(m / 60) % 24;
@@ -58,39 +59,35 @@ export function PushSettings({
   };
   devices: PushDevice[];
 }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-
-  // Schedule form state.
-  const [mode, setMode] = useState<Mode>(schedule.mode);
-  const [qhStart, setQhStart] = useState(minutesToHHMM(schedule.quietHoursStart));
-  const [qhEnd, setQhEnd] = useState(minutesToHHMM(schedule.quietHoursEnd));
-  const [whStart, setWhStart] = useState(minutesToHHMM(schedule.workHoursStart));
-  const [whEnd, setWhEnd] = useState(minutesToHHMM(schedule.workHoursEnd));
-  const [onlyActive, setOnlyActive] = useState(schedule.pushOnlyWhenActive);
-  const [reviewSuggestions, setReviewSuggestions] = useState(
-    schedule.pushReviewSuggestions
-  );
-  const [pausedUntil, setPausedUntil] = useState(
-    toLocalInput(schedule.pushPausedUntil ? new Date(schedule.pushPausedUntil) : null)
-  );
-
-  function saveSchedule() {
-    start(async () => {
+  const draft = useSettingsDraft(
+    {
+      mode: schedule.mode,
+      qhStart: minutesToHHMM(schedule.quietHoursStart),
+      qhEnd: minutesToHHMM(schedule.quietHoursEnd),
+      whStart: minutesToHHMM(schedule.workHoursStart),
+      whEnd: minutesToHHMM(schedule.workHoursEnd),
+      onlyActive: schedule.pushOnlyWhenActive,
+      reviewSuggestions: schedule.pushReviewSuggestions,
+      pausedUntil: toLocalInput(schedule.pushPausedUntil ? new Date(schedule.pushPausedUntil) : null),
+    },
+    ({ qhStart, qhEnd, whStart, whEnd, pausedUntil }) => {
+      if (!qhStart || !qhEnd || !whStart || !whEnd) return "Enter a complete time to save this schedule.";
+      if (pausedUntil && !Number.isFinite(Date.parse(pausedUntil))) return "Enter a valid pause date and time.";
+    },
+    async (value) => {
       await updatePushSchedule({
-        mode,
-        quietHoursStart: hhmmToMinutes(qhStart),
-        quietHoursEnd: hhmmToMinutes(qhEnd),
-        workHoursStart: hhmmToMinutes(whStart),
-        workHoursEnd: hhmmToMinutes(whEnd),
-        pushOnlyWhenActive: onlyActive,
-        pushReviewSuggestions: reviewSuggestions,
-        pushPausedUntil: pausedUntil ? new Date(pausedUntil).toISOString() : null,
+        mode: value.mode,
+        quietHoursStart: hhmmToMinutes(value.qhStart),
+        quietHoursEnd: hhmmToMinutes(value.qhEnd),
+        workHoursStart: hhmmToMinutes(value.whStart),
+        workHoursEnd: hhmmToMinutes(value.whEnd),
+        pushOnlyWhenActive: value.onlyActive,
+        pushReviewSuggestions: value.reviewSuggestions,
+        pushPausedUntil: value.pausedUntil ? new Date(value.pausedUntil).toISOString() : null,
       });
-      toast.success("Notification schedule saved");
-      router.refresh();
-    });
-  }
+    },
+  );
+  const { mode, qhStart, qhEnd, whStart, whEnd, onlyActive, reviewSuggestions, pausedUntil } = draft.value;
 
   return (
     <Card>
@@ -111,7 +108,7 @@ export function PushSettings({
             <Checkbox
               className="mt-0.5"
               checked={reviewSuggestions}
-              onCheckedChange={setReviewSuggestions}
+              onCheckedChange={reviewSuggestions => draft.change({ reviewSuggestions })}
             />
             <span>
               Correspondence review suggestions
@@ -125,40 +122,53 @@ export function PushSettings({
 
         <div className="space-y-3 border-t pt-4">
           <div className="grid gap-1">
-            <Label className="flex items-center gap-1.5 text-sm font-medium">
+            <Label htmlFor="push-mode" className="flex items-center gap-1.5 text-sm font-medium">
               When to send push
               <HelpTip label="About the push schedule">
                 Controls when push notifications can arrive, in your profile
                 timezone. In-app and email are unaffected.
               </HelpTip>
             </Label>
-            <select
-              className={selectClass}
-              value={mode}
-              onChange={(e) => setMode(e.target.value as Mode)}
-            >
-              <option value="off">Always (no schedule)</option>
-              <option value="quiet">Quiet hours — silence a window</option>
-              <option value="work">Only during work hours</option>
-            </select>
+            <Select<Mode> value={mode} onValueChange={next => {
+              if (next) draft.change({
+                mode: next,
+                qhStart: qhStart || minutesToHHMM(schedule.quietHoursStart),
+                qhEnd: qhEnd || minutesToHHMM(schedule.quietHoursEnd),
+                whStart: whStart || minutesToHHMM(schedule.workHoursStart),
+                whEnd: whEnd || minutesToHHMM(schedule.workHoursEnd),
+              });
+            }}>
+              <SelectTrigger id="push-mode" className="w-full sm:max-w-xs">
+                <SelectValue>{(value: Mode | null) => modeLabels[value ?? "off"]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {(["off", "quiet", "work"] as const).map(key =>
+                  <SelectItem key={key} value={key}>{modeLabels[key]}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
           </div>
 
           {mode === "quiet" ? (
             <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
               <div className="grid gap-1">
-                <Label className="text-xs text-muted-foreground">Quiet from</Label>
+                <Label htmlFor="push-qhStart" className="text-xs text-muted-foreground">Quiet from</Label>
                 <Input
                   type="time"
+                  id="push-qhStart"
                   value={qhStart}
-                  onChange={(e) => setQhStart(e.target.value)}
+                  onValueChange={qhStart => draft.change({ qhStart }, 800)}
+                  onBlur={draft.flush}
                 />
               </div>
               <div className="grid gap-1">
-                <Label className="text-xs text-muted-foreground">Quiet to</Label>
+                <Label htmlFor="push-qhEnd" className="text-xs text-muted-foreground">Quiet to</Label>
                 <Input
                   type="time"
+                  id="push-qhEnd"
                   value={qhEnd}
-                  onChange={(e) => setQhEnd(e.target.value)}
+                  onValueChange={qhEnd => draft.change({ qhEnd }, 800)}
+                  onBlur={draft.flush}
                 />
               </div>
             </div>
@@ -167,19 +177,23 @@ export function PushSettings({
           {mode === "work" ? (
             <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
               <div className="grid gap-1">
-                <Label className="text-xs text-muted-foreground">Work starts</Label>
+                <Label htmlFor="push-whStart" className="text-xs text-muted-foreground">Work starts</Label>
                 <Input
                   type="time"
+                  id="push-whStart"
                   value={whStart}
-                  onChange={(e) => setWhStart(e.target.value)}
+                  onValueChange={whStart => draft.change({ whStart }, 800)}
+                  onBlur={draft.flush}
                 />
               </div>
               <div className="grid gap-1">
-                <Label className="text-xs text-muted-foreground">Work ends</Label>
+                <Label htmlFor="push-whEnd" className="text-xs text-muted-foreground">Work ends</Label>
                 <Input
                   type="time"
+                  id="push-whEnd"
                   value={whEnd}
-                  onChange={(e) => setWhEnd(e.target.value)}
+                  onValueChange={whEnd => draft.change({ whEnd }, 800)}
+                  onBlur={draft.flush}
                 />
               </div>
             </div>
@@ -190,7 +204,7 @@ export function PushSettings({
           <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
             <Checkbox
               checked={onlyActive}
-              onCheckedChange={setOnlyActive}
+              onCheckedChange={onlyActive => draft.change({ onlyActive })}
             />
             Only send push while I&apos;m active in the app
             <HelpTip label="About active-only push">
@@ -200,7 +214,7 @@ export function PushSettings({
           </label>
 
           <div className="grid gap-1 sm:max-w-xs">
-            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Label htmlFor="pause-push" className="flex items-center gap-1.5 text-xs text-muted-foreground">
               Pause push until (out of office)
               <HelpTip label="About pausing">
                 Silences all push until this time — handy for time off. Clear it to
@@ -210,13 +224,15 @@ export function PushSettings({
             <Input
               type="datetime-local"
               value={pausedUntil}
-              onChange={(e) => setPausedUntil(e.target.value)}
+              id="pause-push"
+              onChange={event => {
+                if (!event.target.validity.badInput) draft.change({ pausedUntil: event.target.value }, 800);
+              }}
+              onBlur={draft.flush}
             />
           </div>
 
-          <Button size="sm" onClick={saveSchedule} disabled={pending}>
-            {pending ? "Saving…" : "Save schedule"}
-          </Button>
+          {draft.status}
         </div>
 
         {devices.length > 0 ? (

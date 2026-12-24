@@ -25,7 +25,9 @@ vi.mock("@/lib/workspace/module-guard", () => ({
 vi.mock("@/lib/agreements/readiness-engine", () => ({
   reevaluateSharedMouPayments: vi.fn(),
 }));
+vi.mock("@/lib/after-response", () => ({ runAfterResponse: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+import { runAfterResponse } from "@/lib/after-response";
 import { confirmDonationAllocations } from "./actions";
 
 const id = (last: number) =>
@@ -93,6 +95,7 @@ function query(rows: unknown[]) {
     orderBy: () => result,
     for: () => result,
     limit: () => result,
+    returning: async () => rows,
     then: (resolve: (value: unknown[]) => unknown) =>
       Promise.resolve(rows).then(resolve),
   };
@@ -133,8 +136,9 @@ beforeEach(() => {
   }));
   mocks.update.mockImplementation((table) => ({
     set: (value: Record<string, unknown>) => {
-      writes.push({ table: getTableName(table), value });
-      return { where: () => query([]) };
+      const name = getTableName(table);
+      writes.push({ table: name, value });
+      return { where: () => query(name === "project_updates" ? [{ projectId: p2 }] : []) };
     },
   }));
   mocks.remove.mockImplementation(() => ({ where: () => query([]) }));
@@ -164,6 +168,7 @@ describe("posting combined donation invoice matches", () => {
     ] })).toEqual({});
     expect(writes.filter(row => row.table === "sponsorship_receipts").map(row => row.value.amount)).toEqual(["200.00"]);
     expect(writes.filter(row => row.table === "funding_receipts")).toEqual([]);
+    expect(runAfterResponse).not.toHaveBeenCalled();
     expect(writes.filter(row => row.table === "invoices")).toEqual([]);
     expect(writes).toContainEqual({ table: "donations", value: expect.objectContaining({ reviewStatus: "allocated" }) });
   });
@@ -194,6 +199,7 @@ describe("posting combined donation invoice matches", () => {
     );
     expect(links.filter((row) => row.value.fundingReceiptId)).toHaveLength(1);
     expect(writes.map((row) => row.table)).not.toContain("budget_items");
+    expect(runAfterResponse).toHaveBeenCalledOnce();
     expect(writes).toContainEqual({
       table: "donations",
       value: expect.objectContaining({ reviewStatus: "allocated" }),
@@ -205,6 +211,7 @@ describe("posting combined donation invoice matches", () => {
       "Database unavailable"
     );
     expect(writes).toEqual([]);
+    expect(runAfterResponse).not.toHaveBeenCalled();
   });
   it("leaves both ledgers untouched when an invoice was voided after review", async () => {
     selections[6] = [{ ...invoice, status: "void" }, production];

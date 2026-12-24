@@ -2,7 +2,7 @@
 title: "Notifications"
 category: "Communication"
 roles: [member, manager, admin]
-keywords: [notification, bell, alert, bell not updating, read chat, read message, direct message, idle, paused, email, email branding, workspace name, project subject, view agreement, bundled email, daily digest, immediate email, digest time, project-first digest, preheader, push, web push, quiet hours, work hours, unsubscribe, stop workflow emails, stop standup emails, mention, overdue task, due date changed, reschedule, stale notification, enable notifications, install, add to home screen, test notification, devices, blocked, badge, correspondence badge, actions for you, needs review, app icon badge, unread count, number on icon, email assistant, task suggestions, proof review, task learning, forwarded email, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice]
+keywords: [personal reminders, weekly review, notification, bell, unread, mark as read, view notifications, alert, bell not updating, read chat, read message, morning summary alert, direct message, idle, paused, email, email branding, workspace name, project subject, view agreement, bundled email, daily digest, immediate email, digest time, project-first digest, preheader, push, web push, quiet hours, work hours, unsubscribe, stop workflow emails, stop standup emails, mention, overdue task, due date changed, reschedule, stale notification, enable notifications, install, add to home screen, test notification, devices, blocked, badge, correspondence badge, assistant badge, actions for you, needs review, app icon badge, unread count, number on icon, email assistant, task suggestions, proof review, task learning, forwarded email, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice]
 order: 105
 summary: "Menu badges, automatic notification read updates when reading chat, the bell, project context and branding in notification email, and web-push scheduling."
 ---
@@ -11,6 +11,12 @@ Notifications keep you posted about work that needs you. The **bell** in the top
 bar shows **task assignments**, **@mentions**, and **critical-blocker** alerts.
 Routine captured email stays in **Correspondence**, so it does not crowd out
 these work alerts or increase the bell number.
+The bell shows unread alerts first. Choose **View notifications** for the
+50 most recent alerts.
+Select **Unread** to include older alerts you haven’t opened. The list shows
+up to 50 at a time. Select the check beside an alert to mark it as read
+without leaving the list. Choose **Settings** in the bell to change delivery.
+
 Opening or marking notifications read updates the bell and list immediately. If
 the server cannot save the read state, the unread marker returns with an error.
 The bell checks for new notifications every 20 seconds while you use Sastra.
@@ -23,7 +29,8 @@ Push notifications still reach you while it is paused.
 Reading a chat conversation also marks its direct-message and chat-mention
 notifications as read after your read position saves. Newer messages and alerts
 from other conversations stay unread. The bell and app icon count refresh then;
-you do not need to open each alert separately.
+you do not need to open each alert separately. Reading your morning summary in
+the assistant conversation marks its alert as read the same way.
 
 ## Badges in the menu
 
@@ -49,11 +56,15 @@ The menu highlights destinations with something to read or act on:
   unread messages after the read position saves.
 - **Standups** counts your active check-ins waiting for an answer today, using
   each standup's timezone. Completing the check-in clears it.
+- **Assistant** counts the assistant's messages you have not seen yet: a reply
+  that finished after you left, your morning summary, or a change waiting for
+  your approval. Your own messages do not count. Opening the conversation, on
+  the Assistant page or in the floating panel, clears it.
 
 Counts appear beside the label in the expanded sidebar and mobile menu, capped
 at **99+**. The compact sidebar shows a dot; hover or focus a link to hear or see
 the full count and its meaning. A dot on the mobile menu button lets you know
-there is work or unread chat inside.
+there is work or an unread message inside.
 
 Badges check for updates every 20 seconds while you are active and catch up when
 you return. Recent counts are reused as you change pages. Saved read receipts
@@ -96,8 +107,9 @@ Notification email has three frequency choices:
 - **Bundled** (the default) collects nearby updates into one message, usually on
   the next five-minute boundary.
 - **Daily digest** sends one summary at your chosen time Monday–Friday, using
-  your profile timezone. Weekend updates wait until Monday; in-app and push
-  alerts remain available in the meantime.
+  your profile timezone. Finish entering the time, then press **Enter** or
+  leave the field to save. Weekend updates wait until Monday. In-app and
+  push alerts remain available in the meantime.
 - **Immediate** sends one email per notification through the minutely delivery
   worker.
 
@@ -142,7 +154,10 @@ A **reply owed** alert is sent once to the teammate who owes a reply when an
 outside question has no answer after the workspace's reply reminder interval.
 When a teammate leaves a reply for you in their email ("I'll let you answer
 that"), you get a **left a reply for you** alert right away. The assistant's
-**morning summary** sends one alert that opens the assistant. All three are
+**morning summary** sends one alert that opens the assistant. A summary with
+only optional older requests or a weekly review appears quietly in Assistant.
+Personal reminders also appear in the conversation. The three email and
+morning summary alerts are
 in-app/push-only. See **Correspondence → Replies owed** and **The Sastra
 Assistant → Morning summary**.
 

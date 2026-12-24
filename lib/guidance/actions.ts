@@ -57,3 +57,10 @@ export async function resetGuidanceTips(): Promise<ActionResult> {
   await db.delete(userGuidanceDismissals).where(and(eq(userGuidanceDismissals.userId, user.id), notLike(userGuidanceDismissals.guidanceKey, "onboarding:item:%")));
   return { ok: true };
 }
+
+/** Refresh the project guide only when someone asks to see it. */
+export async function loadProjectGuide(projectId: string) {
+  const { user } = await requireUser();
+  const { readProjectGuide } = await import("./project-queries");
+  return readProjectGuide(projectId, user);
+}

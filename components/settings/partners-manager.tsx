@@ -306,7 +306,7 @@ function PartnerCard({
                   );
                 }}
               >
-                Save
+                Save partner
               </Button>
               <Button
                 size="sm"
@@ -421,7 +421,7 @@ function ContactRow({
     return (
       <ContactForm
         pending={pending}
-        submitLabel="Save"
+        submitLabel="Save contact"
         initial={{
           firstName: contact.firstName ?? "",
           lastName: contact.lastName ?? "",

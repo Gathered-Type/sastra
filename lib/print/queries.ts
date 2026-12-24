@@ -471,14 +471,17 @@ export async function listRunFinanceSummaries(
   return [...summaries.values()];
 }
 
-/** The project's `print_ship` budget line (estimate/raised/spent) + MoU flag. */
+/** Main printing and shipping lines, excluding separate reprint budgets. */
 export async function getPrintBudgetSummary(projectId: string): Promise<{
   printBudget: PrintBudgetLine | null;
+  workingShipping: Pick<typeof budgetItems.$inferSelect, "amount" | "currency" | "shippingQuoteId"> | undefined;
   mouRequired: boolean;
 }> {
-  const [[printLine], [project]] = await Promise.all([
+  const [lines, [project]] = await Promise.all([
     db
       .select({
+        category: budgetItems.category,
+        shippingQuoteId: budgetItems.shippingQuoteId,
         amount: budgetItems.amount,
         amountSecured: budgetItems.amountSecured,
         amountSpent: budgetItems.amountSpent,
@@ -488,19 +491,23 @@ export async function getPrintBudgetSummary(projectId: string): Promise<{
       .where(
         and(
           eq(budgetItems.projectId, projectId),
-          eq(budgetItems.category, "print_ship"),
+          inArray(budgetItems.category, ["print_ship", "shipping_handling"]),
           isNull(budgetItems.printRunId)
         )
-      )
-      .limit(1),
+      ),
     db
       .select({ mouRequired: projects.mouRequired })
       .from(projects)
       .where(eq(projects.id, projectId))
       .limit(1),
   ]);
+  const print = lines.find(line => line.category === "print_ship");
   return {
-    printBudget: printLine ?? null,
+    printBudget: print ? {
+      amount: print.amount, amountSecured: print.amountSecured,
+      amountSpent: print.amountSpent, currency: print.currency,
+    } : null,
+    workingShipping: lines.find(line => line.category === "shipping_handling"),
     mouRequired: project?.mouRequired ?? false,
   };
 }
@@ -546,6 +553,7 @@ export async function getPrintData(projectId: string) {
     extractionIssues,
     runFinance,
     printBudget: budgetSummary.printBudget,
+    workingShipping: budgetSummary.workingShipping,
     mouRequired: budgetSummary.mouRequired,
   };
 }

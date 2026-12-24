@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   compareProjectActivity,
+  conversationShortcuts,
   dedupeAndSortTeamChannels,
   selectProjectDestination,
 } from "./sidebar-order";
@@ -60,27 +61,37 @@ describe("chat sidebar ordering", () => {
     ]);
   });
 
-  it("opens the newest unread channel before the last visited channel", () => {
+  it("keeps Resume on the exact last visit even when a project opens a different unread channel", () => {
+    const channels = [
+      {
+        id: "general",
+        name: "General",
+        unread: 0,
+        lastMessageAt: "2026-07-25T12:00:00.000Z",
+        lastVisitedAt: "2026-07-25T12:00:00.000Z",
+      },
+      {
+        id: "translation",
+        name: "Translation",
+        unread: 3,
+        lastMessageAt: "2026-07-25T13:00:00.000Z",
+        lastVisitedAt: null,
+      },
+    ];
     const destination = selectProjectDestination(
-      [
-        {
-          id: "general",
-          name: "General",
-          unread: 0,
-          lastMessageAt: "2026-07-25T12:00:00.000Z",
-          lastVisitedAt: "2026-07-25T12:00:00.000Z",
-        },
-        {
-          id: "translation",
-          name: "Translation",
-          unread: 3,
-          lastMessageAt: "2026-07-25T13:00:00.000Z",
-          lastVisitedAt: null,
-        },
-      ],
+      channels,
       (name) => (name.toLocaleLowerCase() === "general" ? 0 : 1)
     );
 
     expect(destination?.id).toBe("translation");
+    const projects = [{ projectTitle: "Handbook", channels }];
+    const shortcuts = conversationShortcuts([], [], projects);
+    expect(shortcuts.resume?.channel.id).toBe("general");
+    expect(shortcuts.unread.map(item => item.channel.id)).toEqual(["translation"]);
+
+    // A just-opened channel wins while its receipt saves. Removing access
+    // must also remove that shortcut, even before the shell is remounted.
+    expect(conversationShortcuts([], [], projects, "translation").resume?.channel.id).toBe("translation");
+    expect(conversationShortcuts([], [], [], "translation").resume).toBeUndefined();
   });
 });

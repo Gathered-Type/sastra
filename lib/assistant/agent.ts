@@ -10,6 +10,7 @@ import { aiStructuredUsage, aiToolTurn } from "@/lib/ai/openrouter";
 import { recordAiUsage } from "@/lib/ai/usage";
 import type { StoredToolCall } from "./types";
 import {
+  ToolArgumentError,
   parseToolArgs,
   partitionToolCalls,
   stripReasoning,
@@ -32,6 +33,7 @@ import {
   formatConversationSummary,
 } from "./context";
 import { appendMemory, loadMemory } from "./memory";
+import { loadLatestMorningSummary } from "./morning-summary";
 import { cancelAllPending } from "./pending";
 import { loadApprovedLessons } from "./reflection";
 import { buildAssistantSystemPrompt } from "./prompt";
@@ -211,6 +213,8 @@ function blockedMessage(spent: number, budget: number, enabled: boolean): string
 export type TurnOutcome = "complete" | "awaiting_approval" | "blocked";
 
 async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
+  const loadedForms = new Set<string>();
+  let latest: ReturnType<typeof loadLatestMorningSummary> | undefined;
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     const status = await getBudgetStatus(ctx.userId);
     if (status.blocked) {
@@ -221,12 +225,19 @@ async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
       return "blocked";
     }
 
-    const [memory, allRows, pendingRows, lessons] = await Promise.all([
+    latest ??= loadLatestMorningSummary(ctx.userId);
+    const [memory, allRows, pendingRows, lessons, summary] = await Promise.all([
       loadMemory(ctx.userId),
       threadRows(ctx.userId),
       actionRows(ctx.userId),
       loadApprovedLessons(ctx.userId),
+      latest,
     ]);
+    // Keep references like “the first one” aligned with the list for this turn.
+    if (summary) {
+      const posted = allRows.find((row) => row.id === summary.messageId);
+      if (posted) posted.content = summary.content;
+    }
     const contextWindow = await compactConversationIfNeeded(ctx.userId, allRows);
     const rows = contextWindow.rows;
     const actions = new Map(
@@ -250,7 +261,9 @@ async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
     const turn = await aiToolTurn(
       ctx.modelTaskKey ?? "assistant",
       messages,
-      availableTools(ctx.role, toolRoutingText(rows, ctx.currentUserText)),
+      availableTools(ctx.role, toolRoutingText(rows, ctx.currentUserText && ctx.currentSection
+        ? `${ctx.currentSection} ${ctx.currentUserText}`
+        : ctx.currentUserText), loadedForms),
       {
       // Member-scoped so this shows in the workspace AI usage report; it does NOT
       // gate on the workspace budget (that's scope "workspace" only). The per-user
@@ -324,6 +337,13 @@ async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
     for (const call of auto) {
       const toolStartedAt = Date.now();
       const result = await runToolSafely(ctx, call);
+      if (call.function.name === "load_workspace_action" && result.startsWith("{")) {
+        const { tool } = JSON.parse(result);
+        if (typeof tool === "string") {
+          loadedForms.add(tool);
+          if (loadedForms.size > 8) loadedForms.delete(loadedForms.values().next().value!);
+        }
+      }
       await insertToolResult(ctx.userId, call.id, call.function.name, result);
       await recordAssistantTraceEvent({
         runId: ctx.traceRunId,
@@ -356,6 +376,10 @@ async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
             status: "failed",
             metadata: { reason: "unknown_tool" },
           }).catch(() => undefined);
+          continue;
+        }
+        if (!isToolAllowed(ctx.role, tool.name)) {
+          await insertToolResult(ctx.userId, call.id, tool.name, "Permission denied for this action.");
           continue;
         }
         let args: Record<string, unknown>;
@@ -436,7 +460,15 @@ async function runLoop(ctx: AgentContext): Promise<TurnOutcome> {
         }
         let preview = `${call.function.name}`;
         if (tool?.preview) {
-          preview = await tool.preview(ctx, args).catch(() => preview);
+          try {
+            preview = await tool.preview(ctx, args);
+          } catch (error) {
+            // Never offer an unnamed approval when its live preview could not be built.
+            const reason = error instanceof ToolArgumentError
+              ? error.message : "Check the current record and try again.";
+            await insertToolResult(ctx.userId, call.id, tool.name, `No action prepared. ${reason}`);
+            continue;
+          }
         }
         await db.insert(assistantPendingActions).values({
           userId: ctx.userId,
@@ -503,7 +535,12 @@ export async function runAssistantTurn(
   // Fast-path the obvious phrasings ("nevermind", "cancel that") without a model
   // call; anything subtler the model handles itself via cancel_pending_actions.
   const cancelled = isCancellation(text) ? await cancelAllPending(ctx.userId) : 0;
-  const userMessageId = await insertUserMessage(ctx.userId, text);
+  // Keep the reference with the user turn across clarification and approval.
+  // Access is checked independently each time the original bytes are read.
+  const content = ctx.attachment
+    ? text + "\n\n📎 " + ctx.attachment.name + "\n[Attachment inputId " + ctx.attachment.id + "]"
+    : text;
+  const userMessageId = await insertUserMessage(ctx.userId, content);
   if (isDurableAssistantPreference(text)) {
     await appendMemory(ctx.userId, text, {
       category: "preference",
@@ -632,12 +669,16 @@ async function resolvePending(
     } else {
       const toolStartedAt = Date.now();
       try {
-        const args = parseToolArgs(
-          JSON.stringify(pa.args ?? {}),
-          tool.parameters
-        );
+        // The server binds a fingerprint after parsing the model's fields.
+        // It never appears in a tool schema or the editable approval fields.
+        const { __fingerprint, ...fields } = pa.args;
+        const args = parseToolArgs(JSON.stringify(fields), tool.parameters);
         result = await tool.run(
-          { ...ctx, actionIdempotencyKey: pa.id },
+          {
+            ...ctx,
+            actionIdempotencyKey: pa.id,
+            reviewedFingerprint: typeof __fingerprint === "string" ? __fingerprint : undefined,
+          },
           args
         );
         nextStatus = "executed";

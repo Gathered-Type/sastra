@@ -1,54 +1,242 @@
 "use client";
-import { useRef, useState } from "react";
+
+import { useState, type ReactElement } from "react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { confirmLectioPerson, listLectioPeople, removeLectioPerson } from "@/lib/lectio/actions";
-type Person = { id: string; name: string; email: string };
+
+type People = Exclude<Awaited<ReturnType<typeof listLectioPeople>>, { error: string }>;
+type Person = People["local"][number];
+type Row = {
+  person: Person;
+  localId?: string;
+  status: "draft" | "unconfirmed" | "matched";
+  pending?: "save" | "remove";
+  error?: string;
+};
+
+function emailKey(person: Person) {
+  return person.email.trim().toLowerCase();
+}
+
+function uniqueEmails(people: Person[]) {
+  const byEmail = new Map<string, string | null>();
+  for (const person of people) {
+    const email = emailKey(person);
+    if (/^[^@\s]+@[^@\s]+$/.test(email)) byEmail.set(email, byEmail.has(email) ? null : person.id);
+  }
+  return byEmail;
+}
+
+function initialRows({ remote, local, linked }: People): Row[] {
+  const lectio = uniqueEmails(remote);
+  const sastra = uniqueEmails(local);
+  const taken = new Set(linked.map(match => match.localId));
+  const existing = new Map(linked.map(match => [match.remoteId, match]));
+  return remote.map(person => {
+    const match = existing.get(person.id);
+    if (match) return { person, localId: match.localId, status: match.confirmed ? "matched" : "unconfirmed" };
+
+    const email = emailKey(person);
+    const suggestion = lectio.get(email) === person.id && sastra.get(email);
+    return { person, status: "draft", localId: suggestion && !taken.has(suggestion) ? suggestion : undefined };
+  });
+}
+
 export function PeopleSettings({ connectionId }: { connectionId: string }) {
-  const [data, setData] = useState<{ remote: Person[]; local: Person[]; linked: { remoteId: string; localId: string }[] } | null>(null);
-  const [selection, setSelection] = useState<Record<string, string>>({}), [pending, setPending] = useState<Set<string>>(new Set()), [error, setError] = useState<string | null>(null);
-  const [review, setReview] = useState<{ remoteId: string; localId: string; remove: boolean } | null>(null);
-  const inFlight = useRef(new Set<string>());
-  function start(key: string) { if (inFlight.current.has(key)) return false; inFlight.current.add(key); setPending(new Set(inFlight.current)); setError(null); return true; }
-  function finish(key: string) { inFlight.current.delete(key); setPending(new Set(inFlight.current)); }
+  const [data, setData] = useState<People | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   async function load() {
-    if (!start("load")) return;
-    try { const result = await listLectioPeople(connectionId); if ("error" in result) throw new Error(result.error); setData(result); }
-    catch (error) { setError(error instanceof Error ? error.message : "Could not load teammates."); } finally { finish("load"); }
-  }
-  async function confirmPerson() {
-    if (!review || !start(review.remoteId)) return;
-    const { remoteId, localId, remove } = review;
-    if (remove) setData(previous => previous ? { ...previous, linked: previous.linked.filter(match => match.remoteId !== remoteId) } : previous);
+    setLoading(true);
+    setError(null);
     try {
-      const result = remove ? await removeLectioPerson(connectionId, remoteId, localId) : await confirmLectioPerson(connectionId, remoteId, localId);
+      const result = await listLectioPeople(connectionId);
       if ("error" in result) throw new Error(result.error);
-      if (!remove) setData(previous => previous ? { ...previous, linked: [...previous.linked.filter(match => match.remoteId !== remoteId), { remoteId, localId }] } : previous);
-      setReview(null);
+      setData(result);
     } catch (error) {
-      if (remove) setData(previous => previous ? { ...previous, linked: [...previous.linked.filter(match => match.remoteId !== remoteId), { remoteId, localId }] } : previous);
-      setError(error instanceof Error ? error.message : "Could not confirm teammate.");
-    } finally { finish(remoteId); }
+      setError(error instanceof Error ? error.message : "Could not load teammates. Try again.");
+    } finally {
+      setLoading(false);
+    }
   }
-  return <div className="mt-4 border-t pt-4">
-    {!data ? <Button variant="outline" size="sm" disabled={pending.has("load")} onClick={load}>{pending.has("load") ? "Loading teammates…" : "Match teammates"}</Button> : <div className="space-y-3">
-      <h4 className="text-sm font-medium">Match the same person in both apps</h4><p className="text-sm text-muted-foreground">Emails can be different. Check both accounts before matching assignments. This does not enable sign-in. Each person links sign-in in Profile before managing work across apps.</p>
-      {data.remote.map(person => {
-        const linked = data.linked.find(p => p.remoteId === person.id);
-        return <div className="grid items-center gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto]" key={person.id}>
-          <label className="min-w-0 text-sm font-medium" htmlFor={`person-${connectionId}-${person.id}`}>{person.name}<span className="block break-all font-normal text-muted-foreground">{person.email}</span></label>
-          {linked ? <><p className="min-w-0 text-sm text-muted-foreground">Matched to {data.local.find(p => p.id === linked.localId)?.name || "a Sastra teammate"}<span className="block break-all">{data.local.find(p => p.id === linked.localId)?.email}</span></p><Button size="sm" variant="ghost" disabled={pending.has(person.id)} onClick={() => setReview({ remoteId: person.id, localId: linked.localId, remove: true })}>Remove match</Button></> : <>
-            <select id={`person-${connectionId}-${person.id}`} value={selection[person.id] || ""} disabled={pending.has(person.id)} onChange={e => setSelection(s => ({ ...s, [person.id]: e.target.value }))} className="min-h-11 min-w-0 rounded-md border bg-background px-2 text-base">
-              <option value="">Choose Sastra teammate</option>{data.local.filter(p => !data.linked.some(l => l.localId === p.id)).map(p => <option value={p.id} key={p.id}>{p.name} · {p.email}</option>)}</select>
-            <Button size="sm" variant="outline" disabled={!selection[person.id] || pending.has(person.id)} onClick={() => setReview({ remoteId: person.id, localId: selection[person.id], remove: false })}>{pending.has(person.id) ? "Updating…" : "Review match"}</Button></>}
-        </div>;
-      })}
-      {review ? <div className="space-y-3 rounded-lg border p-4" role="group" aria-label="Review teammate match">
-        <p className="text-sm font-medium">{review.remove ? "Remove this teammate match?" : "Confirm these accounts belong to the same person"}</p>
-        <p className="break-all text-sm">Lectio: {data.remote.find(person => person.id === review.remoteId)?.email}<br />Sastra: {data.local.find(person => person.id === review.localId)?.email}</p>
-        {review.remove ? <p className="text-sm text-muted-foreground">Assignments in Sastra are refreshed and pending requests using this match stop. No account or history is deleted. A verified sign-in link must first be removed by its owner in Profile.</p> : null}
-        <div className="flex flex-wrap gap-2"><Button variant={review.remove ? "destructive" : "default"} disabled={pending.has(review.remoteId)} onClick={() => void confirmPerson()}>{pending.has(review.remoteId) ? "Updating match…" : review.remove ? "Confirm remove match" : "Confirm teammate match"}</Button><Button variant="outline" disabled={pending.has(review.remoteId)} onClick={() => setReview(null)}>Cancel</Button></div>
-      </div> : null}
-    </div>}
-    {error ? <p role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
-  </div>;
+
+  return (
+    <div className="mt-4 border-t pt-4">
+      {data ? <Teammates connectionId={connectionId} data={data} /> : (
+        <Button variant="outline" size="sm" disabled={loading} onClick={load}>
+          {loading ? "Loading teammates…" : "Match teammates"}
+        </Button>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+function Teammates({ connectionId, data }: { connectionId: string; data: People }) {
+  const [rows, setRows] = useState(() => initialRows(data));
+  const local = new Map(data.local.map(person => [person.id, person]));
+  // Links to people missing from the Lectio roster still reserve their Sastra account.
+  const visible = new Set(rows.map(row => row.person.id));
+  const taken = new Set(data.linked.filter(link => !visible.has(link.remoteId)).map(link => link.localId));
+  for (const row of rows) {
+    if (row.localId && (row.status !== "draft" || row.pending)) taken.add(row.localId);
+  }
+  const options = data.local.filter(person => !taken.has(person.id)).map(option => (
+    <SelectItem key={option.id} value={option.id} label={`${option.name} · ${option.email}`} />
+  ));
+  const confirmed = rows.filter(row => row.status === "matched" && !row.pending).length;
+
+  function change(row: Row, patch: Partial<Row>) {
+    setRows(previous => previous.map(item => item.person.id === row.person.id ? { ...item, ...patch } : item));
+  }
+
+  async function save(row: Row, remove: boolean) {
+    const { person, localId } = row;
+    if (!localId || row.pending || (row.status === "draft" && taken.has(localId))) return;
+    change(row, { pending: remove ? "remove" : "save", error: undefined });
+    try {
+      const result = remove
+        ? await removeLectioPerson(connectionId, person.id, localId)
+        : await confirmLectioPerson(connectionId, person.id, localId);
+      if ("error" in result) throw new Error(result.error);
+      setRows(previous => previous.map(item => {
+        if (item.person.id === person.id) {
+          return remove ? { person, status: "draft" } : { person, localId, status: "matched" };
+        }
+        if (item.status === "draft" && item.localId === localId) return { person: item.person, status: "draft" };
+        return item;
+      }));
+    } catch (error) {
+      change(row, { pending: undefined, error: error instanceof Error ? error.message : "Could not update this match. Try again." });
+    }
+  }
+
+  if (!data.remote.length) return <p className="text-sm">No teammates found in Lectio.</p>;
+
+  return (
+    <div className="@container/matches space-y-2 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="font-medium">Match teammates</h4>
+        <span aria-live="polite" className="text-muted-foreground">{confirmed} of {data.remote.length} matched</span>
+      </div>
+      <p className="text-muted-foreground">
+        Sastra suggests accounts with the same email. Check both accounts before you confirm.
+        A match lets teammates use their existing permissions in both apps. Shared sign-in is separate.
+      </p>
+      <div aria-hidden className="hidden gap-3 border-b pt-2 pb-1 text-xs font-medium text-muted-foreground @[36rem]/matches:grid @[36rem]/matches:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_8rem]">
+        <span>Lectio</span><span>Sastra</span>
+      </div>
+      <ul className="divide-y">
+        {rows.map(row => (
+          <MatchRow
+            key={row.person.id}
+            row={row}
+            selected={row.localId ? local.get(row.localId) : undefined}
+            options={options}
+            reserved={row.status === "draft" && !!row.localId && taken.has(row.localId)}
+            onChoose={id => change(row, { localId: id || undefined, error: undefined })}
+            onSave={remove => save(row, remove)}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Account({ person }: { person: Person }) {
+  return (
+    <span className="block min-w-0 wrap-anywhere whitespace-normal">
+      <span className="block font-medium">{person.name}</span>
+      <span className="block font-normal text-muted-foreground">{person.email}</span>
+    </span>
+  );
+}
+
+function MatchRow({ row, selected, options, reserved, onChoose, onSave }: {
+  row: Row;
+  selected?: Person;
+  options: ReactElement[];
+  reserved: boolean;
+  onChoose: (id: string | null) => void;
+  onSave: (remove: boolean) => void;
+}) {
+  const { person, status, pending, error } = row;
+  const linked = status !== "draft";
+  const [reviewRemove, setReviewRemove] = useState(false);
+
+  return (
+    <li className="grid items-center gap-3 py-4 @[36rem]/matches:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_8rem]">
+      <div className="min-w-0">
+        <span className="mb-1 block text-xs text-muted-foreground @[36rem]/matches:sr-only">Lectio</span>
+        <Account person={person} />
+      </div>
+      {pending === "remove" ? (
+        <p role="status" className="col-span-full text-muted-foreground @[36rem]/matches:col-span-2">Removing match…</p>
+      ) : <>
+        {linked ? (
+          <div className="min-w-0">
+            <span className="mb-1 block text-xs text-muted-foreground @[36rem]/matches:sr-only">Sastra</span>
+            {selected ? <Account person={selected} /> : "Account unavailable"}
+          </div>
+        ) : (
+          <Field className="min-w-0 gap-1">
+            <FieldLabel className="text-xs font-normal text-muted-foreground @[36rem]/matches:sr-only">
+              Sastra<span className="sr-only"> teammate for {person.email}</span>
+            </FieldLabel>
+            <Select
+              value={selected?.id ?? null}
+              onValueChange={onChoose}
+              disabled={!!pending || (!options.length && !selected)}
+            >
+              <SelectTrigger className="h-auto min-h-11 w-full text-left whitespace-normal">
+                <SelectValue>
+                  {() => selected ? <Account person={selected} /> : options.length ? "Choose teammate" : "No available teammates"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false} keepMounted={false}>
+                <SelectItem value="">Leave unmatched</SelectItem>
+                {options}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-1 empty:hidden @[36rem]/matches:flex-col">
+          {status === "matched" ? (
+            <span className="flex items-center gap-1 font-medium"><Check aria-hidden className="size-4" />Matched</span>
+          ) : selected && !reviewRemove ? <>
+            <span className="text-xs text-muted-foreground">{emailKey(selected) === emailKey(person) ? "Same email" : "Different emails"}</span>
+            <Button size="sm" variant="outline" disabled={reserved || !!pending}
+              aria-label={`${pending ? "Saving match" : "Confirm match"} for ${person.email}`}
+              data-agent-confirm={`Match Lectio ${person.email} with Sastra ${selected.email}`}
+              onClick={() => onSave(false)}>
+              {pending === "save" ? "Saving…" : "Confirm match"}
+            </Button>
+          </> : null}
+          {linked && !reviewRemove && (
+            <Button size="sm" variant="ghost" disabled={!!pending} aria-label={`Remove match for ${person.email}`}
+              onClick={() => setReviewRemove(true)}>
+              Remove match
+            </Button>
+          )}
+        </div>
+        {reviewRemove && linked && (
+          <div className="col-span-full space-y-2 rounded-lg bg-muted p-3">
+            <p className="font-medium">Remove this match?</p>
+            <p>Sastra refreshes assignments and stops pending requests for this match. Accounts, history and shared sign-in stay unchanged.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="destructive" data-agent-confirm={`Remove the match for ${person.email}`} onClick={() => { setReviewRemove(false); onSave(true); }}>
+                Confirm removal
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setReviewRemove(false)}>Cancel</Button>
+            </div>
+          </div>
+        )}
+      </>}
+      {error && <p role="alert" className="col-span-full text-destructive">{error}</p>}
+    </li>
+  );
 }

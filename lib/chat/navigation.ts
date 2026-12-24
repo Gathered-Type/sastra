@@ -1,4 +1,5 @@
-export const CHAT_LIST_HREF = "/chat?view=list";
+export const CHAT_LIST_HREF = "/chat";
+export const CHAT_RESUME_HREF = "/chat?view=resume";
 
 export function channelIdFromPathname(pathname: string) {
   const match = /^\/chat\/([^/]+)$/.exec(pathname);

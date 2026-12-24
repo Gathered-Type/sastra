@@ -1,13 +1,16 @@
 "use client";
 
+import { uploadFile } from "@/lib/files/upload-client";
+import { uploadContentType, validateUpload } from "@/lib/files/upload-rules";
 import { confirmDialog } from "@/lib/dialog-requests";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Check,
   Loader2,
   Mic,
+  Paperclip,
   Pencil,
   Send,
   Sparkles,
@@ -49,6 +52,7 @@ import { useConversationScroll } from "@/hooks/use-conversation-scroll";
 import { sendOnConversationKey } from "@/lib/chat/composer-key";
 import { conversationDay } from "@/lib/chat/conversation";
 import { usePropState } from "@/hooks/use-prop-state";
+import { useAssistantReadReceipt } from "@/lib/assistant/read-client";
 
 // Generic prompts work for every organization.
 const EXAMPLES = [
@@ -58,8 +62,19 @@ const EXAMPLES = [
   "Show me everything blocked in my projects.",
 ];
 
+const approvalLabels: Record<string, string> = {
+  draft_email: "Send email",
+  send_invoice: "Send invoice",
+  direct_message: "Send privately",
+  channel_message: "Post message",
+  project_file: "Add file",
+  project_setup: "Save changes",
+  review_publish_page: "Publish page",
+};
+
 export function AssistantWorkspace({
   userName,
+  canAttach = false,
   timeZone,
   messages,
   pending,
@@ -75,6 +90,7 @@ export function AssistantWorkspace({
   onClose,
 }: {
   userName: string;
+  canAttach?: boolean;
   timeZone: string;
   messages: AssistantThreadMessage[];
   pending: PendingActionView[];
@@ -98,10 +114,27 @@ export function AssistantWorkspace({
   onClose?: () => void;
 }) {
   const router = useRouter();
+  const section = usePathname().split("/")[3] || "overview";
+  const pageName = section === "members" ? "People" : section === "rights" ? "Rights & MOUs" : section || "overview";
+  const guidePrompt = projectSlug
+    ? `Walk me through this project’s ${pageName}. Check what’s saved and show me one next step.`
+    : "What should I work on next? Check My Work and my open follow-ups. Recommend one thing, explain why it comes next, and link to it.";
+  const filePicker = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [input, setInput] = useState(initialComposerText ?? "");
   const [busy, startBusy] = useTransition();
   const [visibleMessages, setVisibleMessages] = usePropState(messages);
   const [visiblePending, setVisiblePending] = usePropState(pending);
+  // Saved messages only, never optimistic ones. An approval request can be the
+  // newest thing the assistant sent, even when its message has no text.
+  const latestSavedId = useMemo(
+    () => [...messages.map((message) => message.id), ...pending.map((action) => action.messageId)]
+      .reduce<string | null>((latest, id) => (latest === null || id > latest ? id : latest), null),
+    [messages, pending]
+  );
+  useAssistantReadReceipt(latestSavedId);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [executingActionId, setExecutingActionId] = useState<string | null>(
     null
@@ -114,7 +147,7 @@ export function AssistantWorkspace({
 
   const actionOpts =
     projectSlug || runScope
-      ? { projectSlug: projectSlug ?? undefined, runScope }
+      ? { projectSlug: projectSlug ?? undefined, runScope, section }
       : undefined;
   const afterAction = useCallback(async () => {
     // Embedded snapshot refreshes must not replace the app refresh: a task or
@@ -147,10 +180,12 @@ export function AssistantWorkspace({
   // created when recording starts) always targets the page you're on NOW.
   const projectSlugRef = useRef(projectSlug);
   const runScopeRef = useRef(runScope);
+  const sectionRef = useRef(section);
   useEffect(() => {
     projectSlugRef.current = projectSlug;
     runScopeRef.current = runScope;
-  }, [projectSlug, runScope]);
+    sectionRef.current = section;
+  }, [projectSlug, runScope, section]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -234,6 +269,12 @@ export function AssistantWorkspace({
       ? Math.min(100, Math.round((budget.spentUsd / budget.budgetUsd) * 100))
       : 0;
   const blocked = budget.blocked;
+  const summaryPromptsDisabled = busy || blocked || recording || transcribing || Boolean(file || input.trim());
+  const prefillPrompt = useCallback((prompt: string) => {
+    setInput((current) => current.trim() ? current : prompt);
+    composerRef.current?.focus();
+    scrollToLatest();
+  }, [setInput, scrollToLatest]);
   const bulkMessageId =
     visiblePending.length > 1 &&
     visiblePending.every(
@@ -254,6 +295,7 @@ export function AssistantWorkspace({
         ? {
             projectSlug: projectSlugRef.current ?? undefined,
             runScope: runScopeRef.current,
+            section: sectionRef.current,
           }
         : undefined;
     const optimisticId = `optimistic-user-${crypto.randomUUID()}`;
@@ -262,21 +304,34 @@ export function AssistantWorkspace({
       {
         id: optimisticId,
         role: "user",
-        content: text,
+        content: file ? text + "\n\n📎 " + file.name : text,
         createdAt: new Date().toISOString(),
         feedback: null,
         morningSummary: null,
       },
     ]);
+    setUploading(Boolean(file));
     startBusy(async () => {
       try {
-        await sendAssistantMessage(text, opts);
+        let inputId: string | null = null;
+        if (file) {
+          inputId = await uploadFile(file, { assistant: true });
+          setUploading(false);
+          if (!inputId) {
+            setVisibleMessages(current => current.filter(message => message.id !== optimisticId));
+            setInput(text);
+            return;
+          }
+        }
+        const outcome = await sendAssistantMessage(text, inputId ? { ...opts, inputId } : opts);
+        if (outcome !== "blocked") setFile(null);
         await afterAction();
       } catch {
         setVisibleMessages((current) =>
           current.filter((message) => message.id !== optimisticId)
         );
         setInput(text);
+        setUploading(false);
         toast.error("The assistant couldn't respond. Please try again.");
       }
     });
@@ -307,14 +362,12 @@ export function AssistantWorkspace({
           toast.error(result.result || "The action could not be completed.");
           return;
         }
-        if (action.toolName === "draft_email") {
+        if (result.status === "executed" && ["draft_email", "send_invoice"].includes(action.toolName)) {
           toast.success("Email sent");
         }
       } catch {
         toast.error(
-          action.toolName === "draft_email"
-            ? "The email could not be sent."
-            : "Couldn't run the action"
+          "Couldn't confirm the result. Check the destination before trying again."
         );
       } finally {
         setExecutingActionId(null);
@@ -451,9 +504,16 @@ export function AssistantWorkspace({
             )}
           >
             {m.role === "assistant" && m.morningSummary ? (
-              <AssistantMorningSummaryContent content={m.content} items={m.morningSummary.items} />
+              <AssistantMorningSummaryContent
+                messageId={m.id}
+                content={m.content}
+                summary={m.morningSummary}
+                onNavigate={onClose}
+                onPrompt={prefillPrompt}
+                promptsDisabled={summaryPromptsDisabled}
+              />
             ) : m.role === "assistant" ? (
-              <AssistantMessageContent content={m.content} />
+              <AssistantMessageContent content={m.content} onNavigate={onClose} />
             ) : (
               m.content
             )}
@@ -520,7 +580,7 @@ export function AssistantWorkspace({
         </div>
       </div>
     ));
-  }, [visibleMessages, timeZone, busy, feedbackId, feedbackComment, saveFeedback]);
+  }, [visibleMessages, timeZone, busy, feedbackId, feedbackComment, saveFeedback, onClose, prefillPrompt, summaryPromptsDisabled]);
 
   const content = (
     <div ref={viewportRef} data-mobile-conversation={variant === "page" ? "" : undefined}
@@ -555,7 +615,7 @@ export function AssistantWorkspace({
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-              {EXAMPLES.map((ex) => (
+              {(projectSlug ? ["What still needs attention on this project?", "Help me create a task here.", "Show me my next task."] : EXAMPLES).map((ex) => (
                 <button
                   key={ex}
                   type="button"
@@ -574,7 +634,7 @@ export function AssistantWorkspace({
 
         {busy ? (
           <div role="status" aria-live="polite" className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Assistant is working…
+            <Loader2 className="size-4 animate-spin" /> {uploading ? "Uploading file…" : "Assistant is working…"}
           </div>
         ) : null}
       </div>
@@ -604,7 +664,7 @@ export function AssistantWorkspace({
               </Button>
             ) : null}
           </div>
-          <ul className="space-y-2">
+          <ul className="max-h-[40dvh] space-y-2 overflow-y-auto overscroll-contain">
             {visiblePending.map((p) => (
               <li key={p.id} className="rounded-lg border bg-card px-3 py-2 text-sm">
                 {editingId === p.id ? (
@@ -662,7 +722,7 @@ export function AssistantWorkspace({
                         Individual approval required
                       </span>
                     ) : null}
-                    <span className="min-w-0 flex-1 whitespace-pre-wrap text-pretty">
+                    <span className="min-w-0 flex-1 whitespace-pre-wrap text-pretty [overflow-wrap:anywhere]">
                       {p.preview}
                     </span>
                     <div className="flex shrink-0 items-center justify-end gap-1.5">
@@ -689,12 +749,8 @@ export function AssistantWorkspace({
                           <Check className="size-3.5" />
                         )}
                         {executingActionId === p.id
-                          ? p.toolName === "draft_email"
-                            ? "Sending…"
-                            : "Working…"
-                          : p.toolName === "draft_email"
-                            ? "Send email"
-                            : "Approve"}
+                          ? ["draft_email", "send_invoice", "direct_message"].includes(p.toolName) ? "Sending…" : "Working…"
+                          : approvalLabels[p.toolName] ?? "Approve"}
                       </Button>
                       <Button
                         size="xs"
@@ -751,6 +807,30 @@ export function AssistantWorkspace({
               {projectSlug ? `Acting on ${projectTitle ?? projectSlug}` : "General — tasks won’t be tied to a project"}
             </span>
           </div>
+          {!input && !busy && !blocked && !recording && !transcribing && !visiblePending.length ? (
+            <div className="flex flex-wrap gap-1">
+              <Button type="button" size="xs" variant="outline" onClick={() => prefillPrompt(guidePrompt)}>
+                <Sparkles /> {projectSlug ? "Guide me here" : "What should I work on next?"}
+              </Button>
+              {projectSlug ? (
+                <Button type="button" size="xs" variant="ghost"
+                  onClick={() => prefillPrompt("What should I work on next across all my work? Check My Work and my open follow-ups. Recommend one thing, explain why it comes next, and link to it.")}
+                >
+                  What should I work on next?
+                </Button>
+              ) : null}
+              <Button type="button" size="xs" variant="ghost" disabled={Boolean(file)}
+                onClick={() => prefillPrompt("Show my personal reminders. For each one, tell me what it watches and whether it is active, paused, or finished. Leave them as they are.")}
+              >
+                Review personal reminders
+              </Button>
+              {visibleMessages.length > 0 && !visibleMessages.at(-1)?.morningSummary ? (
+                <Button type="button" size="xs" variant="ghost" onClick={() => setInput("Check what’s saved now. What’s the next step for the same goal?")}>
+                  Next step
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {recording || transcribing ? (
             <div
               role="status"
@@ -781,15 +861,47 @@ export function AssistantWorkspace({
               )}
             </div>
           ) : null}
+          {file ? (
+            <div className="mb-1 flex min-w-0 items-center gap-2 rounded-lg bg-muted px-2 text-sm">
+              <Paperclip aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
+              <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0"
+                disabled={busy} aria-label="Remove attachment" onClick={() => setFile(null)}>
+                <X className="size-4" />
+              </Button>
+            </div>
+          ) : null}
           <div className="flex items-end gap-2">
+          {canAttach && !file ? (
+            <>
+              <input hidden type="file" ref={filePicker} aria-label="Choose a file" onChange={event => {
+                const picked = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!picked) return;
+                const mime = uploadContentType(picked);
+                const error = validateUpload(mime, picked.size);
+                if (error || mime === "image/svg+xml") {
+                  toast.error(error || "Choose a supported document or image.");
+                  return;
+                }
+                setFile(picked);
+              }} />
+              <Button size="icon" type="button" variant="outline" disabled={busy || recording}
+                className="size-11 shrink-0" aria-label="Attach file" title="Attach file"
+                onClick={() => filePicker.current?.click()}>
+                <Paperclip className="size-4" />
+              </Button>
+            </>
+          ) : null}
           <Textarea
+            ref={composerRef}
             value={input}
             disabled={busy || recording}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               sendOnConversationKey(e, send);
             }}
-            placeholder="Ask your assistant to find or do something…"
+            placeholder={file ? "What should I do with this file?" : "Ask your assistant to find or do something…"}
             className="min-h-11 max-h-32 flex-1 resize-none rounded-xl"
             rows={1}
           />

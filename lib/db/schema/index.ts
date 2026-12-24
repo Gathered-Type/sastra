@@ -23,6 +23,7 @@ export * from "./notifications";
 export * from "./standup";
 export * from "./presence";
 export * from "./assistant";
+export * from "./personal-reminders";
 export * from "./recurring";
 export * from "./obligations";
 export * from "./dictionary";

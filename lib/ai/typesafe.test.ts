@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const systemOne = vi.fn();
 const getAiUsageSettings = vi.fn();
+const assertWorkspaceAiBudget = vi.fn();
 const recordAiUsage = vi.fn();
 
 vi.mock("@typesafe-ai/sdk", async () => {
@@ -16,6 +17,7 @@ vi.mock("@typesafe-ai/sdk", async () => {
 });
 
 vi.mock("./usage", () => ({
+  assertWorkspaceAiBudget: () => assertWorkspaceAiBudget(),
   getAiUsageSettings: () => getAiUsageSettings(),
   recordAiUsage: (input: unknown) => recordAiUsage(input),
 }));
@@ -58,6 +60,12 @@ const request = {
   questions: {},
   metering: { feature: "correspondence", operation: "test" },
 } as never;
+
+it("does not send email to the prescreen when workspace spending is blocked", async () => {
+  assertWorkspaceAiBudget.mockRejectedValueOnce(new Error("Budget reached"));
+  expect(await jevJudge(request)).toBeNull();
+  expect(systemOne).not.toHaveBeenCalled();
+});
 
 describe("shouldUseJev", () => {
   it("requires both a key and the workspace switch", () => {

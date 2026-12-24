@@ -249,15 +249,12 @@ function formatWhen(iso: string) {
   });
 }
 
-/** Scroll the thread to a loaded message and briefly highlight it. */
-function showMessageInChat(messageId: string) {
+/** Scroll the thread to a loaded message and briefly highlight it. False when it isn't loaded. */
+export function revealMessage(messageId: string) {
   const element = document.querySelector<HTMLElement>(
     `[data-chat-thread] [data-message-id="${CSS.escape(messageId)}"]`
   );
-  if (!element) {
-    toast.info("This message is not in the recent messages.");
-    return;
-  }
+  if (!element) return false;
   const reduceMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)"
   ).matches;
@@ -272,6 +269,11 @@ function showMessageInChat(messageId: string) {
   window.setTimeout(() => {
     delete element.dataset.pinHighlight;
   }, HIGHLIGHT_MS);
+  return true;
+}
+
+function showMessageInChat(messageId: string) {
+  if (!revealMessage(messageId)) toast.info("This message is not in the recent messages.");
 }
 
 /** Header button with the conversation's pin count; opens the Pinned list. */

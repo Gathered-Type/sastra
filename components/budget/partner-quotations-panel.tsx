@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import { useBudgetGuide } from "./use-budget-guide";
 import { GuidedSteps, type GuidedStep } from "@/components/guidance/guided-steps";
 import { useRouter } from "next/navigation";
 import { Download, Pencil, Plus, Trash2, Users } from "lucide-react";
@@ -31,6 +32,7 @@ import type { PartnerOption } from "./budget-manager";
 import type { EmailDraftDTO } from "@/lib/email/draft-types";
 import type { PartnerQuoteLine } from "@/lib/budget/partner-line-state";
 import {
+  suggestedProposalAmounts,
   partnerQuotationVersion,
   assignedLineCents,
   publicLineCents,
@@ -82,9 +84,11 @@ export function PartnerQuotationsPanel({
   approvalGateReason,
   proposedCompletionDate,
   realCompletionDeadline,
+  gapCents = null,
   defaultPartner = null,
 }: {
   projectId: string;
+  gapCents?: number | null;
   organizationName?: string | null;
   projectSlug: string;
   printRunId: string | null;
@@ -282,9 +286,10 @@ export function PartnerQuotationsPanel({
 
   function edit(quote?: PartnerQuotationDTO, downloadOnSave = false) {
     // A new proposal starts with the project's funding partner (unless that
-    // partner already has a quotation) and every amount still available to assign.
+    // partner already has a quotation) and a suggestion based on the remaining need.
     const partner =
       !quote &&
+      !proposals.length &&
       defaultPartner?.partnerName.trim() &&
       !quotes.some(
         (q) =>
@@ -317,17 +322,11 @@ export function PartnerQuotationsPanel({
               (line.amountCents / 100).toFixed(2),
             ]),
           )
-        : Object.fromEntries(
-            publicItems
-              .map(
-                (item) =>
-                  [
-                    item.id,
-                    publicLineCents(item) - assignedCost(quotes, item.id),
-                  ] as const,
-              )
-              .filter(([, cents]) => cents > 0)
-              .map(([id, cents]) => [id, (cents / 100).toFixed(2)]),
+        : suggestedProposalAmounts(
+            publicItems.map(item => [item.id, publicLineCents(item) - assignedCost(quotes, item.id)]),
+            gapCents,
+            fee,
+            printOptions,
           ),
     });
     setGuided(!quote);
@@ -336,6 +335,10 @@ export function PartnerQuotationsPanel({
     setPrefilledPartner(Boolean(partner));
     setOpen(true);
   }
+  const canStart = publicItems.some(item => publicLineCents(item) > assignedCost(quotes, item.id));
+  useBudgetGuide("new-proposal", () => {
+    if (!open && canStart && !printRunId && gapCents !== 0) edit();
+  });
   // A title the person has not typed is written for them from the chosen costs.
   const autoTitle = (() => {
     if (!draft) return "";
@@ -464,11 +467,13 @@ export function PartnerQuotationsPanel({
           </p>
         </div>
         <div className="space-y-1 sm:text-right">
-          <Button size="sm" onClick={() => edit()} disabled={!publicItems.length}>
+          <Button id="new-proposal" className="scroll-mt-32" size="sm" onClick={() => edit()} disabled={!canStart}>
             <Plus className="size-4" />
             Start a proposal
           </Button>
-          {!publicItems.length ? (
+          {publicItems.length && !canStart ? (
+            <p className="max-w-xs text-xs text-muted-foreground">All costs are assigned. Edit a saved quotation to free up a share.</p>
+          ) : !publicItems.length ? (
             <p className="max-w-xs text-xs text-muted-foreground">
               Add costs in Quotation first. A proposal asks a partner to fund
               them.
@@ -1069,6 +1074,11 @@ export function PartnerQuotationsPanel({
                 {money(draftTotal)}
               </p>
             );
+            const gapNote = gapCents != null && draftTotal > gapCents ? (
+              <p className="text-sm text-warning-text" role="status">
+                This proposal exceeds the remaining funding need by {money(draftTotal - gapCents)}. Check the amounts before saving.
+              </p>
+            ) : null;
             const saveHint = hasUnavailableCosts || amountErrors.size
               ? "Review the selected costs to save."
               : draftTotal <= 0
@@ -1112,12 +1122,14 @@ export function PartnerQuotationsPanel({
                     <div>
                       <h4 className="font-medium">What do you ask this partner to fund?</h4>
                       <p className="text-sm text-muted-foreground">
-                        Every cost with an amount left to assign is selected.
-                        Untick a cost, or lower an amount, to ask for less.
+                        {gapCents != null && gapCents > 0
+                          ? `${money(gapCents)} still needs funding. Choose which costs this partner could cover.`
+                          : "Choose the costs this partner could cover. You can lower any amount."}
                       </p>
                     </div>
                     {costFields}
                     {total}
+                    {gapNote}
                     {titleField}
                     {descriptionField}
                   </div>
@@ -1156,6 +1168,7 @@ export function PartnerQuotationsPanel({
                         </dd>
                       </div>
                     </dl>
+                    {gapNote}
                     <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
                       <p className="font-medium text-foreground">What happens next</p>
                       <ol className="mt-1 list-decimal space-y-0.5 pl-5">
@@ -1186,6 +1199,7 @@ export function PartnerQuotationsPanel({
             >
               {guided ? (
                 <GuidedSteps
+                  confirmLabel="Saves the partner quotation without sending an email"
                   steps={guideSteps}
                   current={guideStep}
                   onCurrentChange={setGuideStep}

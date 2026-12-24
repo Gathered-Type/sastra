@@ -9,7 +9,7 @@ import { uploadContentType } from "@/lib/files/upload-rules";
  * its file id (or null on failure, having shown a toast). The file is marked
  * `ready` but left unattached — callers decide what to do with the id.
  */
-export async function uploadFile(file: File): Promise<string | null> {
+export async function uploadFile(file: File, options?: { assistant: true }): Promise<string | null> {
   const contentType = uploadContentType(file);
 
   const presign = await fetch("/api/files/presign", {
@@ -19,6 +19,7 @@ export async function uploadFile(file: File): Promise<string | null> {
       fileName: file.name,
       contentType,
       sizeBytes: file.size,
+      assistant: options?.assistant,
     }),
   });
   if (!presign.ok) {
@@ -40,6 +41,9 @@ export async function uploadFile(file: File): Promise<string | null> {
     return null;
   }
 
+  // Private assistant inputs stay pending and expire. The server checks the
+  // object before reading it and publishes only a separately approved copy.
+  if (options?.assistant) return fileId;
   const complete = await fetch("/api/files/complete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

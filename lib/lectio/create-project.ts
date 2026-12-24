@@ -10,11 +10,13 @@ import { digest } from "./protocol/signing";
 import { lectioRequest } from "./client";
 import { applySnapshot } from "./projection";
 import { lockActiveConnection } from "./guard";
-import { resolveProfile } from "./profile";
+import { resolveProfile, validateProfile } from "./profile";
+import { selectedProfile } from "./project-profiles";
 
-export async function queueLectioProject(tx: IntegrationTransaction, connectionId: string, projectId: string, reviewBeforeLink = false) {
+export async function queueLectioProject(tx: IntegrationTransaction, connectionId: string, projectId: string, mappingVersion: string, reviewBeforeLink = false) {
   const con = await lockActiveConnection(tx, connectionId);
-  const profile = parseProfile(con.profile);
+  const profile = selectedProfile(con.profile, mappingVersion);
+  await validateProfile(tx, profile, profile.stageMap.map(m => m.stepKey));
   const [project] = await tx.select().from(projects).where(eq(projects.id, projectId));
   if (!project || !["book", "article"].includes(project.kind || "book")) throw new IntegrationError("unsupported_project", "Connected creation supports book and article projects.");
   const [existing] = await tx.select().from(lectioProjectLinks).where(and(eq(lectioProjectLinks.projectId, projectId), eq(lectioProjectLinks.state, "linking")));

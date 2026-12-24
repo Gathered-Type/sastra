@@ -62,6 +62,9 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --text-color-primary: var(--primary-text);
+  --text-color-success: var(--success-text);
+  --text-color-destructive: var(--destructive-text);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -93,11 +96,14 @@
   --popover: oklch(0.997 0.003 83);
   --popover-foreground: oklch(0.22 0.035 292);
   --primary: var(--brand-orange);
+  --primary-text: oklch(0.49 0.15 40);
+  --success-text: oklch(0.45 0.11 152);
+  --destructive-text: oklch(0.49 0.18 29);
   --primary-foreground: oklch(0.17 0.035 292);
   --secondary: oklch(0.94 0.018 83);
   --secondary-foreground: oklch(0.27 0.055 292);
   --muted: oklch(0.94 0.018 83);
-  --muted-foreground: oklch(0.52 0.04 292);
+  --muted-foreground: oklch(0.49 0.04 292);
   --accent: oklch(0.93 0.035 39);
   --accent-foreground: oklch(0.34 0.09 40);
   --destructive: oklch(0.57 0.21 29);
@@ -111,7 +117,7 @@
   --info-foreground: oklch(0.985 0.006 83);
   --border: oklch(0.85 0.022 83);
   --input: oklch(0.85 0.022 83);
-  --ring: var(--brand-coral);
+  --ring: var(--brand-orange);
   --chart-1: var(--brand-orange);
   --chart-2: var(--brand-violet);
   --chart-3: var(--brand-coral);
@@ -125,7 +131,7 @@
   --sidebar-accent: oklch(0.925 0.025 83);
   --sidebar-accent-foreground: oklch(0.27 0.055 292);
   --sidebar-border: oklch(0.86 0.02 83);
-  --sidebar-ring: var(--brand-coral);
+  --sidebar-ring: var(--brand-orange);
 }
 
 .dark {
@@ -137,6 +143,9 @@
   --popover: oklch(0.24 0.045 292);
   --popover-foreground: oklch(0.965 0.008 83);
   --primary: var(--brand-coral);
+  --primary-text: var(--primary);
+  --success-text: var(--success);
+  --destructive-text: oklch(0.75 0.15 29);
   --primary-foreground: oklch(0.17 0.035 292);
   --secondary: oklch(0.29 0.045 292);
   --secondary-foreground: oklch(0.94 0.014 83);
@@ -200,6 +209,17 @@
   [role="button"] {
     touch-action: manipulation;
   }
+  /* Show the hand on anything that can be clicked. In the base layer so drag
+     handles, resize edges and disabled controls keep their own cursors. */
+  :is(
+    button, summary, select, [type="checkbox"], [type="radio"], [type="file"],
+    [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"],
+    [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]),
+  label:has([type="checkbox"], [type="radio"], [type="file"], [role="checkbox"], [role="radio"], [role="switch"]):not(:has(:disabled, [data-disabled])),
+  ::file-selector-button {
+    cursor: pointer;
+  }
   /* Keep inactive budget panels in the shared grid so their unsaved fields
      and invalid-field reveal survive. Keep this in base so it overrides
      Preflight's important hidden rule within the same layer. Base UI keeps
@@ -262,12 +282,24 @@ select:not([multiple], [size]):disabled {
     }
 
     select:not([multiple], [size]) {
+      align-items: center;
+      gap: 0.5rem;
       padding-inline-end: 0.625rem;
       background-image: none;
     }
 
     select:not([multiple], [size])::picker-icon {
       color: var(--muted-foreground);
+      font-size: 0.75rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      select:not([multiple], [size]):not(:focus-visible)::picker-icon {
+        transition: rotate 150ms var(--motion-ease);
+      }
+      select:not([multiple], [size]):open::picker-icon {
+        rotate: 180deg;
+      }
     }
 
     select:not([multiple], [size])::picker(select) {
@@ -512,6 +544,62 @@ select:not([multiple], [size]):disabled {
   }
 }
 
+@utility popup-motion {
+  transform-origin: var(--transform-origin);
+  transition: opacity 150ms var(--motion-ease), scale 150ms var(--motion-ease);
+
+  &[data-ending-style] {
+    transition-duration: 100ms;
+  }
+
+  &:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    @media (prefers-reduced-motion: no-preference) {
+      scale: 0.97;
+    }
+  }
+
+  /* A Select initially highlights its current item as keyboard even on a click. */
+  &:is([data-instant], :focus-visible, :has(:focus-visible), [data-slot="combobox-content"][data-modality="keyboard"]) {
+    transition-duration: 0ms;
+  }
+}
+
+/* Keep the fades anchored to the wrapper while the tabs scroll underneath. */
+[data-tab-scroller] {
+  container-type: scroll-state;
+}
+
+[data-tab-scroller]::before,
+[data-tab-scroller]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0.25rem;
+  width: 1.5rem;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+[data-tab-scroller]::before {
+  left: 0;
+  background: linear-gradient(to right, var(--card), transparent);
+}
+
+[data-tab-scroller]::after {
+  right: 0;
+  background: linear-gradient(to left, var(--card), transparent);
+}
+
+@container scroll-state(scrollable: left) {
+  [data-tab-scroller]::before { opacity: 1; }
+}
+
+@container scroll-state(scrollable: right) {
+  [data-tab-scroller]::after { opacity: 1; }
+}
+
 /* Secondary actions reserve their space. Reveal them for the whole focused row,
    and keep them visible on devices that cannot hover, regardless of width. */
 @media (hover: hover) and (pointer: fine) {
@@ -548,6 +636,10 @@ select:not([multiple], [size]):disabled {
   :where(a[href], button, summary, [role="button"]):not([data-slot="button"]):not(:disabled):active {
     opacity: 0.72;
   }
+}
+
+@keyframes navigation-sweep {
+  to { transform: translateX(200%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

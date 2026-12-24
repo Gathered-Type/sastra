@@ -10,7 +10,9 @@ import { useOptimisticAction } from "@/hooks/use-optimistic-action";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { SearchablePicker } from "@/components/ui/searchable-picker";
+import { SearchInput } from "@/components/ui/search-input";
 
 type WorkRole = { id: string; roleId: string; label: string };
 type Person = { id: string; name: string; image: string | null; manager: boolean; admin: boolean; roles: WorkRole[] };
@@ -37,19 +39,30 @@ export function ProjectPeopleManager({ projectId, canEdit, people, candidates, r
   const [query, setQuery] = useState("");
   const { state: visible, pending, isPending, run } = useOptimisticAction({ state: people, update, getKey: key });
   const available = candidates.filter(p => !visible.some(member => member.id === p.id));
-  const filtered = visible.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
+  const options = available.map(p => ({ id: p.id, label: p.name }));
+  const choice = options.find(p => p.id === selected) ?? null;
+  const search = query.trim().toLowerCase();
+  const filtered = visible.filter(p => p.name.toLowerCase().includes(search)
+    || p.roles.some(role => role.label.toLowerCase().includes(search)));
 
   async function add() {
     const person = available.find(p => p.id === selected);
     if (!person || isPending(person.id)) return;
-    if (!(await confirmDialog(`Add ${person.name} to this project? They will be able to read all project chat history and shared chat files, send messages, and receive mentions.`))) return;
+    if (!(await confirmDialog(
+      "They can read the full chat history and shared files, send messages and receive mentions.",
+      { title: `Add ${person.name} to this project?`, confirmLabel: "Add to project" },
+    ))) return;
+    setQuery("");
     run({ kind: "add", person: { ...person, admin: ["admin", "super_admin"].includes(person.role), manager: false, roles: [] } },
       () => addProjectPerson(projectId, person.id), { onSuccess: () => { setSelected(current => current === person.id ? "" : current); router.refresh(); } });
   }
 
   async function remove(person: Person) {
     if (isPending(person.id)) return;
-    if (!(await confirmDialog(`Remove ${person.name} from this project? They will lose project chat and chat-file access. Their work roles will be removed; assigned tasks will stay assigned.`))) return;
+    if (!(await confirmDialog(
+      "They’ll lose access to project chats and files. Their work roles will be removed. Assigned tasks will stay assigned.",
+      { title: `Remove ${person.name} from this project?`, confirmLabel: "Remove from project", destructive: true },
+    ))) return;
     run({ kind: "remove", id: person.id }, () => removeProjectPerson(projectId, person.id), { onSuccess: () => router.refresh() });
   }
 
@@ -65,7 +78,10 @@ export function ProjectPeopleManager({ projectId, canEdit, people, candidates, r
   }
 
   async function removeRole(person: Person, role: WorkRole) {
-    if (!(await confirmDialog(`Remove ${person.name}'s ${role.label} work role? They will stay in the project and its chats.`))) return;
+    if (!(await confirmDialog(
+      "They’ll stay in the project and its chats.",
+      { title: `Remove ${person.name}’s ${role.label} role?`, confirmLabel: "Remove role", destructive: true },
+    ))) return;
     run({ kind: "role-remove", id: person.id, roleId: role.id }, () => removeProjectMember(role.id), { onSuccess: () => router.refresh() });
   }
 
@@ -74,24 +90,26 @@ export function ProjectPeopleManager({ projectId, canEdit, people, candidates, r
       <h2 id="project-people-heading" className="text-lg font-semibold">People <span className="text-muted-foreground">({visible.length})</span></h2>
       <p className="text-sm text-muted-foreground">These people can use every project chat. Work roles are optional. Workspace admins can access every project for oversight.</p>
     </div>
-    {canEdit ? <div id="add-people" className="space-y-3 rounded-xl border bg-card p-4">
-      <h3 className="text-sm font-medium">Add people</h3>
-      <div className="flex flex-col items-end gap-3 sm:flex-row">
-        <div className="w-full min-w-0 flex-1 space-y-1.5">
-          <Label htmlFor="project-person">Teammate</Label>
-          <select id="project-person" className={selectClass} value={available.some(p => p.id === selected) ? selected : ""} onChange={e => setSelected(e.target.value)}>
-            <option value="">{available.length ? "Choose a teammate…" : "Everyone is already in this project"}</option>
-            {available.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </div>
-        <Button className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={!selected || isPending(selected)} onClick={add}>Add to project</Button>
+    {canEdit ? (
+      <div id="add-people" className="space-y-2 rounded-xl border bg-card p-4">
+        {available.length ? <>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <Field className="min-w-0 flex-1">
+              <FieldLabel>Add a teammate</FieldLabel>
+              <SearchablePicker
+                label="Add a teammate" placeholder="Search by name" empty="No available teammates match."
+                options={options} value={choice} onChange={option => setSelected(option?.id ?? "")}
+              />
+            </Field>
+            <Button className="h-11" disabled={!choice || isPending(selected)} onClick={add}>Add to project</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Teammates can read existing chats and files. Management and finance permissions stay the same.</p>
+        </> : <p className="text-sm text-muted-foreground">Everyone available is already on this project.</p>}
       </div>
-      <p className="text-xs text-muted-foreground">Adding someone gives access to existing chat history and files. It does not grant management or finance permissions.</p>
-    </div> : <p className="text-sm text-muted-foreground">Ask a project manager or workspace admin to add people.</p>}
-    <div className="space-y-1.5">
-      <Label htmlFor="find-project-person">Find a person</Label>
-      <input id="find-project-person" type="search" className={selectClass} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search project people…" />
-    </div>
+    ) : <p className="text-sm text-muted-foreground">Ask a project manager or workspace admin to add people.</p>}
+    {visible.length > 0 && (
+      <SearchInput aria-label="Search project people" placeholder="Search by name or work role" value={query} onValueChange={setQuery} />
+    )}
     <span className="sr-only" role="status">{pending ? "Saving project people…" : ""}</span>
     <ul className="divide-y rounded-xl border bg-card">
       {filtered.map(person => <li key={person.id} className="space-y-3 p-4" aria-busy={isPending(person.id)}>
@@ -111,7 +129,7 @@ export function ProjectPeopleManager({ projectId, canEdit, people, candidates, r
           </div>
           {canEdit && !person.admin && !person.manager ? <Button variant="ghost" className="min-h-11 shrink-0 sm:min-h-9" disabled={isPending(person.id)} onClick={() => remove(person)}>Remove</Button> : null}
         </div>
-        {canEdit ? <details className="text-sm">
+        {canEdit && roles.some(role => !person.roles.some(assigned => assigned.roleId === role.id)) ? <details className="text-sm">
           <summary className="min-h-11 cursor-pointer py-2 text-muted-foreground sm:min-h-9">Assign a work role</summary>
           <div className="flex flex-col gap-2 sm:flex-row"><select className={selectClass} aria-label={`Add work role for ${person.name}`} value={selectedRoles[person.id] ?? ""} disabled={isPending(person.id)} onChange={e => setSelectedRoles(current => ({ ...current, [person.id]: e.target.value }))}>
             <option value="">Choose an optional work role…</option>
@@ -123,7 +141,7 @@ export function ProjectPeopleManager({ projectId, canEdit, people, candidates, r
           })() : null}
         </details> : null}
       </li>)}
-      {filtered.length === 0 ? <li className="p-4 text-sm text-muted-foreground">{visible.length ? "No people match your search." : "No people have been added yet. Add teammates to start project conversations."}</li> : null}
+      {filtered.length === 0 ? <li className="p-4 text-sm text-muted-foreground">{visible.length ? "No people match your search." : "No teammates have been added yet."}</li> : null}
     </ul>
   </section>;
 }

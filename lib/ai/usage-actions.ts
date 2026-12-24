@@ -80,3 +80,20 @@ export async function updateTypesafeEnabled(input: { enabled: boolean }) {
   revalidatePath("/settings/ai");
   revalidatePath("/settings/costs");
 }
+
+/**
+ * Let the assistant read chat, direct messages included. Writes only this
+ * column, for the same reason as {@link updateTypesafeEnabled}.
+ */
+export async function updateAssistantChatEnabled(input: { enabled: boolean }) {
+  const { user } = await requireCapability("ai.configure");
+  const { enabled } = z.object({ enabled: z.boolean() }).parse(input);
+  await db
+    .insert(aiUsageSettings)
+    .values({ id: SETTINGS_ID, assistantChatEnabled: enabled, updatedBy: user.id })
+    .onConflictDoUpdate({
+      target: aiUsageSettings.id,
+      set: { assistantChatEnabled: enabled, updatedBy: user.id, updatedAt: new Date() },
+    });
+  revalidatePath("/settings/ai");
+}

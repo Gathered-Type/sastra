@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { formatDate } from "@/lib/format";
@@ -9,7 +10,8 @@ function money(cents: number, currency: string) {
 }
 
 /** The same financial facts, with detail appropriate to each project screen. */
-export function ProjectFundingOverview({ funding, slug, view = "full", title = "Project funding", id = "project-funding", quotation }: {
+export function ProjectFundingOverview({ funding, slug, view = "full", title = "Project funding", id = "project-funding", quotation, actions = [] }: {
+  actions?: { label: string; hash: string; gapCents?: number }[];
   funding: FundingOverview;
   slug: string;
   view?: "full" | "summary" | "agreement";
@@ -19,17 +21,36 @@ export function ProjectFundingOverview({ funding, slug, view = "full", title = "
 }) {
   const budgetHref = `/projects/${slug}/budget?run=main`;
   const empty = !funding.sources.length && !funding.receipts.length && !funding.excludedPayments.length && funding.balances.every(row => !row.neededCents && !row.unlinkedAssignedCents && !row.seriesCents);
+  const gap = actions[0]?.gapCents;
+  const description = view === "agreement"
+    ? "Funding promised under this project’s agreements, alongside the money received."
+    : actions[0]?.hash === "budget-setup"
+      ? "Start with the costs you know. You can add a funding partner later."
+      : gap && funding.balances.length === 1
+        ? `${money(gap, funding.balances[0].currency)} still needs funding. You can ask a partner to cover all or part of it.`
+        : "Promises and received money for the main project budget.";
   const pendingCount = funding.sources.filter(source => source.amountPending).length;
   const unlinked = funding.balances.some(balance => balance.unlinkedReceivedCents > 0);
   return <section id={id} aria-labelledby={`${id}-heading`} className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
     <header className="flex flex-wrap items-start justify-between gap-2">
       <div>
         <h2 id={`${id}-heading`} className="text-base font-semibold">{title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{view === "agreement" ? "Funding promised under this project’s agreements, alongside the money received." : "Promises and received money for the main project budget."}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
-      <Link href={`${budgetHref}#agreements-fees`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary">Review payments<ArrowRight className="size-4" /></Link>
+      {empty && actions.length ? null : <Link href={`${budgetHref}#agreements-fees`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary">Review payments<ArrowRight className="size-4" /></Link>}
     </header>
-    {empty ? <p className="text-sm text-muted-foreground">No funding recorded yet. Add a partner’s expected payment or record money received in Budget.</p> : <>
+    {actions.length ? (
+      <div className="flex flex-wrap gap-2">
+        {actions.map(({ label, hash }, index) => (
+          <Link key={hash} prefetch={false}
+            href={`${hash.startsWith("print-run-") ? `/projects/${slug}/print` : budgetHref}#${hash}`}
+            className={buttonVariants({ variant: index === 0 && hash !== "update-budget" ? "default" : "outline", size: "sm", className: "pointer-coarse:min-h-11" })}>
+            {label}
+          </Link>
+        ))}
+      </div>
+    ) : null}
+    {empty ? actions.length ? null : <p className="text-sm text-muted-foreground">No funding recorded yet. Add a partner’s expected payment or record money received in Budget.</p> : <>
       {funding.balances.map(balance => {
         const unsettled = balance.amountPendingCount > 0 || balance.unlinkedReceivedCents > 0 || funding.sources.some(source => source.currency === balance.currency && (source.receiptMissing || source.reviewRequired));
         return <div key={balance.currency} className="space-y-3">

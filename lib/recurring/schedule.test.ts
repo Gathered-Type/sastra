@@ -77,6 +77,13 @@ describe("nextDueDate", () => {
     expect(nextDueDate("2026-06-29", "weekly", "2026-06-29")).toBe("2026-06-29"); // today itself
   });
 
+  it("keeps clamped deadlines and skips only periods that have passed", () => {
+    expect(nextDueDate("2024-02-29", "annual", "2031-02-28")).toBe("2031-02-28");
+    expect(nextDueDate("2024-02-29", "annual", "2031-03-01")).toBe("2032-02-29");
+    expect(nextDueDate("2024-01-31", "quarterly", "2030-05-01")).toBe("2030-07-31");
+    expect(nextDueDate("2024-01-01", "weekly", "2029-01-02", "2029-01-07")).toBeNull();
+  });
+
   it("respects an end date", () => {
     expect(nextDueDate("2026-01-15", "monthly", "2026-06-29", "2026-12-31")).toBe(
       "2026-07-15"

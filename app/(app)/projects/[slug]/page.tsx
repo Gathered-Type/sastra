@@ -14,6 +14,7 @@ import {
   listProjectRightsStatus,
 } from "@/lib/projects/queries";
 import { getProjectFundingOverview } from "@/lib/projects/funding-overview-queries";
+import { projectBudgetActions } from "@/lib/budget/project-guidance-queries";
 import { ProjectFundingOverview } from "@/components/projects/project-funding-overview";
 import { BookDetails } from "@/components/projects/book-details";
 import { getBudgetPageBasis, getOrCreatePrintSettings } from "@/lib/print/queries";
@@ -42,6 +43,8 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { FileAttachments } from "@/components/files/file-attachments";
 import { ProjectDriveFolder } from "@/components/projects/project-drive-folder";
 import { isProjectDrivePickerConfigured } from "@/lib/projects/google-drive-picker";
+import { projectConnectionDetails } from "@/lib/lectio/project-connection-details";
+import { ProjectTranslation } from "@/components/lectio/project-translation";
 import { ProjectSettingsDialog } from "@/components/projects/project-settings-dialog";
 import { ManagerHealthBand } from "@/components/projects/manager-health-band";
 import { RefreshHealthButton } from "@/components/blockers/refresh-health";
@@ -203,11 +206,21 @@ export default async function ProjectOverviewPage({
   const session = await getSession();
   const isManager =
     !!session && await hasProjectCapability(session.user, project.id, "project.edit");
+  const lectio = settingsOpen && isManager
+    && moduleEnabled((await getWorkspaceSettings()).enabledModules, "lectio")
+    ? await projectConnectionDetails(project.id) : null;
   const workspaceManager = can(session?.user, "workspace.manage");
   const sponsorshipFunds = workspaceManager && project.kind === "book" &&
     moduleEnabled((await getWorkspaceSettings()).enabledModules, "sponsorships")
     ? await listProjectSponsorshipFunds(project.id) : [];
-  const fundingOverview = workspaceManager ? await getProjectFundingOverview(project.id) : null;
+  const overview = workspaceManager ? getProjectFundingOverview(project.id) : null;
+  const printing = isBookProjectKind(project.kind) && project.printFundingStatus !== "not_required" && can(session?.user, "print.manage");
+  const [fundingOverview, budgetActions] = await Promise.all([
+    overview,
+    overview && !projectClosed && can(session?.user, "budget.edit")
+      ? projectBudgetActions(project.id, printing, overview)
+      : [],
+  ]);
   const canViewCorrespondence = can(
     session?.user ?? null,
     "correspondence.view"
@@ -357,6 +370,14 @@ export default async function ProjectOverviewPage({
       {isManager ? (
         <ProjectSettingsDialog
           key={settingsOpen ? "settings-open" : "settings-closed"}
+          lectio={lectio && <section className="border-b py-5">
+            <ProjectTranslation settingsHref={`/projects/${project.slug}/translation`}
+              projectId={project.id} projectName={project.title} projectKind={project.kind}
+              sourceLanguage={project.sourceLanguage ?? ""} targetLanguage={project.targetLanguage ?? ""}
+              canManage canConfigure={["admin", "super_admin"].includes(session?.user.role ?? "")}
+              phases={lectio.phases} connections={lectio.connections} existingUnits={lectio.existingUnits}
+              link={lectio.link ? { ...lectio.link, snapshot: null } : null} reopens={[]} />
+          </section>}
           canDeleteProject={workspaceManager}
           canManagePublishing={workspaceManager}
           projectId={project.id}
@@ -409,7 +430,7 @@ export default async function ProjectOverviewPage({
         }}
       /> : null}
 
-      {fundingOverview ? <ProjectFundingOverview funding={fundingOverview} slug={slug} /> : null}
+      {fundingOverview ? <ProjectFundingOverview funding={fundingOverview} slug={slug} actions={budgetActions} /> : null}
 
       {created === "1" && isManager ? <div className="rounded-xl border border-success/30 bg-success/5 px-4 py-3 text-sm" role="status"><p className="font-medium">Project created</p><p className="mt-1 text-muted-foreground">{tasks.length ? `${tasks.length} tasks saved. Assign owners so work can start.` : "Add the first task or set up a task plan."}</p><Link href={`/projects/${project.slug}/${tasks.length ? "members" : "tasks"}`} className="inline-flex min-h-11 items-center gap-1 font-medium text-primary">{tasks.length ? "Review people and work roles" : "Set up tasks"}<ArrowRight className="size-4" /></Link></div> : null}
 

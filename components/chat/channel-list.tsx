@@ -1,14 +1,19 @@
 "use client";
 
 import {
+  useMemo,
   useState,
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useLinkStatus } from "next/link";
 import { NavigationLink as Link } from "@/components/navigation-link";
 import {
+  ArrowRight,
   FolderKanban,
+  History,
+  ListFilter,
   Hash,
   Loader2,
   Languages,
@@ -16,8 +21,6 @@ import {
   Megaphone,
   PenLine,
   Pin,
-  Search,
-  X,
 } from "lucide-react";
 
 import type {
@@ -27,6 +30,10 @@ import type {
   ProjectChatSummary,
   ProjectSidebarChannel,
 } from "@/lib/chat/queries";
+import { SearchInput } from "@/components/ui/search-input";
+import { Button } from "@/components/ui/button";
+import { useChatReadReceipts, withSavedChannelRead } from "@/lib/chat/read-client";
+import { compareConversationActivity, compareProjectActivity, conversationShortcuts, selectProjectDestination } from "@/lib/chat/sidebar-order";
 import { avatarSrc } from "@/lib/users/avatar";
 import { cn } from "@/lib/utils";
 import { useChatNavigation } from "./chat-navigation-context";
@@ -36,16 +43,7 @@ import { NewDirectMessagePopover } from "./new-direct-message-popover";
 
 const RECENT_PROJECT_LIMIT = 12;
 
-export function ChannelList({
-  currentUserId,
-  channels,
-  directMessages,
-  directCandidates,
-  projects,
-  activeId,
-  activeProjectId,
-  canCreate = false,
-}: {
+type ChannelListProps = {
   currentUserId: string;
   channels: ChannelListItem[];
   directMessages: DirectMessageListItem[];
@@ -54,10 +52,154 @@ export function ChannelList({
   activeId?: string;
   activeProjectId?: string | null;
   canCreate?: boolean;
-}) {
+};
+
+export function ChannelList(props: ChannelListProps) {
+  const { activeId, currentUserId } = props;
+  const { channels: savedReads } = useChatReadReceipts(currentUserId);
+  const { directMessages, channels, projects } = useMemo(() => {
+    if (!savedReads.size) return props;
+    const applyRead = <T extends ProjectSidebarChannel>(channel: T) => withSavedChannelRead(channel, savedReads);
+    return {
+      directMessages: props.directMessages.map(applyRead).sort(compareConversationActivity),
+      channels: props.channels.map(applyRead).sort(compareConversationActivity),
+      projects: props.projects.map(project => {
+        const channels = project.channels.map(applyRead);
+        if (channels.every((channel, index) => channel === project.channels[index])) return project;
+        // The server supplies the project channel order used to break activity ties.
+        const destination = selectProjectDestination(channels, name => channels.findIndex(channel => channel.name === name));
+        if (!destination) return project;
+        return {
+          ...project,
+          channels,
+          unread: channels.reduce((total, channel) => total + channel.unread, 0),
+          hrefChannelId: destination.id,
+          hrefChannelName: destination.name,
+          hrefChannelVisitedAt: destination.lastVisitedAt,
+        };
+      }).sort(compareProjectActivity),
+    };
+  }, [props, savedReads]);
   const { pendingChannelId: pendingId, beginNavigation } = useChatNavigation();
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [lastOpenedId, setLastOpenedId] = useState(activeId);
+  if (activeId && activeId !== lastOpenedId) setLastOpenedId(activeId);
+  const { resume, unread } = useMemo(
+    () => conversationShortcuts(directMessages, channels, projects, lastOpenedId),
+    [directMessages, channels, projects, lastOpenedId]
+  );
   const [query, setQuery] = useState("");
   const [showAllRecent, setShowAllRecent] = useState(false);
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const unreadMatches = unreadOnly
+    ? unread.filter(({ channel, label }) => channel.id !== activeId && label.toLocaleLowerCase().includes(normalizedQuery))
+    : [];
+  return (
+    <nav aria-label="Conversations">
+      <div className={cn("mb-3 flex items-center justify-between gap-2", !unreadOnly && "lg:hidden")}>
+        <h1 className="font-heading text-2xl font-semibold lg:hidden">Chat</h1>
+        <Button
+          variant={unreadOnly ? "default" : "outline"}
+          className="min-h-11 rounded-full"
+          aria-pressed={unreadOnly}
+          onClick={() => setUnreadOnly(!unreadOnly)}
+        >
+          <ListFilter aria-hidden />
+          Unread
+          {unread.length > 0 ? (
+            <span className="tabular-nums">
+              {unread.length}
+              <span className="sr-only">{unread.length === 1 ? " conversation" : " conversations"}</span>
+            </span>
+          ) : null}
+        </Button>
+      </div>
+      <div className="surface-shadow rounded-xl border bg-card p-2 text-card-foreground">
+        <div className="px-1 pb-1 pt-0.5">
+          <SearchInput
+            value={query}
+            onValueChange={setQuery}
+            aria-label="Find a conversation"
+            placeholder="Find a conversation"
+            clearLabel="Clear conversation search"
+            className="bg-background lg:h-10"
+          />
+        </div>
+        {unreadOnly ? (
+          <div className="space-y-1 py-2">
+            {unreadMatches.map(({ channel, label }) => (
+              <Link
+                key={channel.id}
+                href={`/chat/${channel.id}`}
+                onNavigate={() => beginNavigation(channel.id)}
+                className="flex min-h-12 items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors hover:bg-muted"
+              >
+                <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
+                <UnreadBadge active={false} count={channel.unread} />
+                <PendingHint pending={pendingId === channel.id} />
+              </Link>
+            ))}
+            {!unreadMatches.length ? (
+              <div role="status" className="py-6 text-center text-sm text-muted-foreground">
+                <p>{normalizedQuery ? "No unread conversations match your search." : "No unread conversations."}</p>
+                <Button variant="link" onClick={() => { setUnreadOnly(false); setQuery(""); }}>
+                  Show all conversations
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            {resume && !normalizedQuery ? (
+              <Link
+                href={`/chat/${resume.channel.id}`}
+                className="mx-1 my-2 flex min-h-12 items-center gap-2 rounded-lg bg-primary/8 px-2.5 py-2 text-sm text-accent-foreground hover:bg-primary/12 lg:hidden"
+              >
+                <History className="size-4 shrink-0" aria-hidden />
+                <span className="shrink-0 font-medium">Resume</span>
+                <span className="min-w-0 flex-1 text-foreground wrap-anywhere">{resume.label}</span>
+                <ResumeIndicator />
+              </Link>
+            ) : null}
+            <ConversationGroups
+              {...props}
+              directMessages={directMessages}
+              channels={channels}
+              projects={projects}
+              query={query}
+              showAllRecent={showAllRecent}
+              onShowAll={() => setShowAllRecent(true)}
+            />
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+function ResumeIndicator() {
+  const { pending } = useLinkStatus();
+  return pending ? <PendingHint pending /> : <ArrowRight className="size-4 shrink-0" aria-hidden />;
+}
+
+function ConversationGroups({
+  currentUserId,
+  channels,
+  directMessages,
+  directCandidates,
+  projects,
+  activeId,
+  activeProjectId,
+  canCreate = false,
+  query,
+  showAllRecent,
+  onShowAll,
+}: ChannelListProps & {
+  query: string;
+  showAllRecent: boolean;
+  onShowAll: () => void;
+}) {
+  const { pendingChannelId: pendingId, beginNavigation } = useChatNavigation();
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matchesQuery = (value: string) =>
     value.toLocaleLowerCase().includes(normalizedQuery);
@@ -146,31 +288,7 @@ export function ChannelList({
   }
 
   return (
-    <nav className="surface-shadow rounded-xl border bg-card p-2 text-card-foreground">
-      <div className="px-1 pb-1 pt-0.5">
-        <label className="flex min-h-10 items-center gap-2 rounded-lg border bg-background px-2.5 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/35">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <span className="sr-only">Find a conversation</span>
-          <input
-            type="text"
-            role="searchbox"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a conversation"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear conversation search"
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </label>
-      </div>
+    <>
       <DirectSection
         messages={filteredDirectMessages}
         candidates={normalizedQuery ? [] : directCandidates}
@@ -217,14 +335,14 @@ export function ChannelList({
         pendingId={pendingId}
         onNavigate={handleProjectNavigate}
         hiddenCount={hiddenRecentCount}
-        onShowAll={() => setShowAllRecent(true)}
+        onShowAll={onShowAll}
       />
       {normalizedQuery && !hasSearchResults ? (
         <p className="px-3 py-8 text-center text-sm text-muted-foreground">
           No conversations match “{query.trim()}”.
         </p>
       ) : null}
-    </nav>
+    </>
   );
 }
 
@@ -268,7 +386,7 @@ function ProjectSection({
         {title === "Pinned Projects" ? (
           <Pin className="size-3 text-muted-foreground/60" />
         ) : null}
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {title}
         </p>
       </div>
@@ -350,7 +468,7 @@ function ProjectRow({
             >
               {project.projectTitle}
             </span>
-            <span className="mt-0.5 block truncate text-xs text-muted-foreground/75">
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
               {project.unread > 0
                 ? `${project.unread} new · ${project.hrefChannelName}`
                 : project.hrefChannelVisitedAt
@@ -459,7 +577,7 @@ function Section({
   return (
     <div className="space-y-1 py-2">
       <div className="flex items-center justify-between gap-2 px-2.5 pb-1">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {title}
         </p>
         {action}
@@ -473,7 +591,7 @@ function Section({
             aria-current={active ? "page" : undefined}
             onClick={(event) => onNavigate?.(event, `/chat/${c.id}`)}
             className={cn(
-              "flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-[background-color,color,box-shadow]",
+              "flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-[background-color,color,box-shadow] lg:min-h-10",
               active
                 ? "bg-primary font-medium text-primary-foreground shadow-sm"
                 : c.unread > 0
@@ -509,7 +627,7 @@ function DirectSection({
   return (
     <div className="space-y-1 py-2">
       <div className="flex items-center justify-between gap-2 px-2.5 pb-1">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Direct messages
         </p>
         {candidates.length > 0 ? (
@@ -567,7 +685,7 @@ function PendingHint({ pending }: { pending: boolean }) {
     <span className="flex size-4 shrink-0 items-center justify-center">
       {pending ? (
         <>
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
           <span className="sr-only">Loading conversation</span>
         </>
       ) : null}

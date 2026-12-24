@@ -105,6 +105,7 @@ export function Topbar({
             </SheetHeader>
             <div className="px-3 py-4">
               <AppNav
+                currentUserId={userId}
                 onNavigate={() => setOpen(false)}
                 canManage={canManage}
                 isAdmin={isAdminRole(role)}

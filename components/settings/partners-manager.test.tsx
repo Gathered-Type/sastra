@@ -25,7 +25,7 @@ it("keeps a saved address visible and reports when its invoice refresh needs ret
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "New address");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await act(() => [...container.querySelectorAll('button')].find(node => node.textContent?.trim() === "Save")!.click());
+    await act(() => [...container.querySelectorAll('button')].find(node => node.textContent?.trim() === "Save partner")!.click());
     expect(container.textContent).toContain("New address");
     expect(container.querySelector('[role="status"]')?.textContent).toContain("refreshing invoices");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Edit partner"]')!.disabled).toBe(true);

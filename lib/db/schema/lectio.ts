@@ -61,6 +61,7 @@ export const lectioUserLinks = pgTable("lectio_user_links", {
   id: uuid("id").primaryKey().defaultRandom(), connectionId: text("connection_id").notNull().references(() => lectioConnections.id),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   remoteUserId: text("remote_user_id").notNull(), remoteName: text("remote_name").notNull(),
+  adminConfirmed: boolean("admin_confirmed").notNull().default(false),
   confirmedBy: text("confirmed_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [uniqueIndex("lectio_person_local").on(t.connectionId, t.userId), uniqueIndex("lectio_person_remote").on(t.connectionId, t.remoteUserId)]);

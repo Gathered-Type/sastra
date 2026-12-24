@@ -59,6 +59,7 @@ export async function getAiUsageSettings() {
       row?.cloudflareMonthlyBudgetUsd ?? DEFAULT_CLOUDFLARE_MONTHLY_BUDGET_USD,
     cloudflareEnabled: row?.cloudflareEnabled ?? true,
     typesafeEnabled: row?.typesafeEnabled ?? false,
+    assistantChatEnabled: row?.assistantChatEnabled ?? false,
     updatedAt: row?.updatedAt ?? null,
   };
 }
@@ -105,6 +106,14 @@ export async function recordAiUsage(input: {
   });
 }
 
+// Older mail workers marked forwarded-task extraction as member usage, but
+// never wrote a corresponding assistantUsage row. Count those charges once.
+export function workspaceOpenRouterEvent() {
+  return sql`(${aiUsageEvents.provider} = 'openrouter' and
+    (${aiUsageEvents.scope} = 'workspace' or
+      (${aiUsageEvents.feature} = 'correspondence' and ${aiUsageEvents.operation} = 'classify_forwarded_task')))`;
+}
+
 export async function workspaceAiMonthSpendUsd(now = new Date()): Promise<number> {
   const [row] = await db
     .select({
@@ -113,8 +122,7 @@ export async function workspaceAiMonthSpendUsd(now = new Date()): Promise<number
     .from(aiUsageEvents)
     .where(
       and(
-        eq(aiUsageEvents.provider, "openrouter"),
-        eq(aiUsageEvents.scope, "workspace"),
+        workspaceOpenRouterEvent(),
         gte(aiUsageEvents.createdAt, monthStartUtc(now))
       )
     );

@@ -35,7 +35,12 @@ const DEFAULTS: Record<string, string> = {
   assistant_complex: "openai/gpt-5.4-mini",
   assistant_summary: "openai/gpt-5.4-mini",
   assistant_reflection: "openai/gpt-5.4-mini",
-  project_update_review: "openai/gpt-5.4-mini",
+  // Best of seven on facts and errors at a third of GPT-5.4 Mini's price
+  // (`pnpm eval:models --jobs projects`, December 2026).
+  project_update_review: "openai/gpt-6-luna",
+  // Reads new chat for questions and promises nobody settled. On a month of real
+  // chat GPT-6 Luna listed 40 with 1 wrong; GPT-5.4 Mini listed 42 with 13 wrong.
+  chat_follow_through: "openai/gpt-6-luna",
   email_project_signal: "openai/gpt-5.4-mini",
   email_task_signal: "openai/gpt-5.4-mini",
   email_follow_up_summary: "openai/gpt-5.4-mini",
@@ -66,6 +71,7 @@ const DEFAULTS: Record<string, string> = {
 };
 
 const DEFAULT_FALLBACKS: Record<string, string[]> = {
+  chat_follow_through: ["anthropic/claude-haiku-5.5"],
   agreement_qa: ["openai/gpt-5.6-sol"],
 };
 
@@ -144,15 +150,18 @@ function translateProviderLimit(err: unknown): never {
 async function createCompletion(
   label: string,
   body: Record<string, unknown>,
-  opts?: { timeoutMs?: number }
+  opts?: { timeoutMs?: number; metering?: AiMetering }
 ): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+  // Email already has a bounded retry below. Do not multiply it by the
+  // SDK's own attempts, especially when many messages arrive together.
+  const email = opts?.metering?.feature === "correspondence";
   const send = (payload: Record<string, unknown>) =>
     callWithRetry(
       label,
       async (signal) =>
         (await client()).chat.completions.create(
           payload as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
-          { signal }
+          { signal, ...(email ? { maxRetries: 0 } : {}) }
         ),
       { timeoutMs: opts?.timeoutMs }
     );
@@ -203,7 +212,7 @@ async function createEmbeddings(
     async (signal) =>
       (await client()).embeddings.create(
         body as unknown as OpenAI.EmbeddingCreateParams,
-        { signal }
+        { signal, maxRetries: 0 }
       ),
     {
       timeoutMs: opts?.timeoutMs ?? 30_000,
@@ -399,15 +408,6 @@ export async function aiEmbed(
   if (input.length > 32) throw new Error("Wiki embedding batches are limited to 32 inputs.");
   await preflightMetering(opts?.metering);
   const response = await createEmbeddings(input, opts);
-  const embeddings = [...response.data]
-    .sort((a, b) => a.index - b.index)
-    .map((item) => item.embedding);
-  if (
-    embeddings.length !== input.length ||
-    embeddings.some((embedding) => embedding.length !== WIKI_EMBEDDING_DIMENSIONS)
-  ) {
-    throw new Error("OpenRouter returned an invalid Wiki embedding batch.");
-  }
   const usage = embeddingUsageFrom(response);
   await recordOpenRouterUsage({
     taskKey: "wiki_embedding",
@@ -415,6 +415,16 @@ export async function aiEmbed(
     usage,
     metering: opts?.metering,
   });
+  const records = [...response.data].sort((a, b) => a.index - b.index);
+  if (
+    records.length !== input.length ||
+    records.some((item, index) =>
+      item.index !== index || item.embedding.length !== WIKI_EMBEDDING_DIMENSIONS
+    )
+  ) {
+    throw new Error("OpenRouter returned an invalid Wiki embedding batch.");
+  }
+  const embeddings = records.map((item) => item.embedding);
   return {
     embeddings,
     model: response.model ?? WIKI_EMBEDDING_MODEL,
@@ -545,6 +555,24 @@ function parseJsonReply(content: string | null | undefined): unknown {
   }
 }
 
+// An IMAP poll may start dozens of reviews at once. Take a slot BEFORE
+// checking the budget and release it only after metering. Queued calls see
+// the charges from completed work. Other workspace tools don't wait for mail.
+const mailWaiters: Array<() => void> = [];
+let mailSlots = 2;
+async function withMailLimit<T>(metering: AiMetering | undefined, run: () => Promise<T>): Promise<T> {
+  if (metering?.feature !== "correspondence") return run();
+  if (mailSlots) mailSlots--;
+  else await new Promise<void>(resolve => mailWaiters.push(resolve));
+  try {
+    return await run();
+  } finally {
+    const next = mailWaiters.shift();
+    if (next) next();
+    else mailSlots++;
+  }
+}
+
 /**
  * Structured extraction from a document. Like `aiStructured`, but the user turn
  * carries multimodal content parts and — for PDFs — enables OpenRouter's
@@ -563,6 +591,12 @@ export async function aiStructuredFromDocument(
     strictPrivacy?: boolean;
   }
 ): Promise<{ data: unknown; model: string }> {
+  return withMailLimit(opts?.metering, () => runAiStructuredFromDocument(taskKey, systemPrompt, parts, schema, opts));
+}
+
+async function runAiStructuredFromDocument(
+  ...[taskKey, systemPrompt, parts, schema, opts]: Parameters<typeof aiStructuredFromDocument>
+) {
   await preflightMetering(opts?.metering);
   const { model, fallbackModels, temperature } = await resolveModel(taskKey);
   const strict = schema.strict !== false;
@@ -623,6 +657,12 @@ export async function aiStructured(
   schema: { name: string; schema: unknown },
   opts?: { metering?: AiMetering; timeoutMs?: number }
 ): Promise<unknown> {
+  return withMailLimit(opts?.metering, () => runAiStructured(taskKey, messages, schema, opts));
+}
+
+async function runAiStructured(
+  ...[taskKey, messages, schema, opts]: Parameters<typeof aiStructured>
+) {
   await preflightMetering(opts?.metering);
   const { model, fallbackModels, temperature } = await resolveModel(taskKey);
   const body: Record<string, unknown> = {

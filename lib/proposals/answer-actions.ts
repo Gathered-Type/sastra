@@ -1,11 +1,12 @@
 "use server";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import {
+  donationAllocations,
   fundingReceipts,
   mouPayments,
   projectPartnerQuotations,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/db/schema";
 import { logActivity } from "@/lib/activity/log";
 import { postAutomaticProjectUpdate } from "@/lib/projects/automatic-updates";
+import { invalidateProjectUpdateReviews, scheduleProjectUpdateReview } from "@/lib/projects/update-review";
 import { proposalAnswerUpdateBody } from "./project-update-copy";
 import { getOrCreateBudgetSettings } from "@/lib/budget/queries";
 import { revalidateBudget } from "@/lib/budget/revalidate";
@@ -247,6 +249,10 @@ export async function linkReceiptToProposal(
       id: fundingReceipts.id,
       projectId: fundingReceipts.projectId,
       printRunId: fundingReceipts.printRunId,
+      isDonation: sql<boolean>`exists (
+        select 1 from ${donationAllocations}
+        where ${donationAllocations.fundingReceiptId} = ${fundingReceipts.id}
+      )`,
     })
     .from(fundingReceipts)
     .where(eq(fundingReceipts.id, receiptId))
@@ -276,10 +282,15 @@ export async function linkReceiptToProposal(
       proposal.recipientEmail;
   }
 
-  await db
-    .update(fundingReceipts)
-    .set({ proposalId, updatedAt: new Date() })
-    .where(eq(fundingReceipts.id, receiptId));
+  const reviewProjectIds = await db.transaction(async (tx) => {
+    const [linked] = await tx
+      .update(fundingReceipts)
+      .set({ proposalId, updatedAt: new Date() })
+      .where(and(eq(fundingReceipts.id, receiptId), sql`${fundingReceipts.proposalId} is distinct from ${proposalId}`))
+      .returning({ id: fundingReceipts.id });
+    return linked && receipt.isDonation ? invalidateProjectUpdateReviews(tx, [receipt.projectId]) : [];
+  });
+  scheduleProjectUpdateReview(reviewProjectIds);
   await logActivity({
     actorId: user.id,
     projectId: receipt.projectId,

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { requireWorkspaceModule } from "@/lib/workspace/module-guard";
 import { db } from "@/lib/db";
 import { donationAllocations, activityLog, files, invoiceDeliveries, invoices, partners, projects, sponsorshipFundUses, sponsorshipLines, sponsorshipReceiptAllocations, sponsorshipReceipts, sponsorships } from "@/lib/db/schema";

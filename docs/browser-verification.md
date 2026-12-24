@@ -65,8 +65,8 @@ traces, or videos are recorded.
 |---|---|
 | `chat.spec.ts` | A reopened chat shows the newest message and keeps it through window resizes. The composer is reachable and typeable in a short window. Send shows the message at once and keeps exactly one saved copy. A failed send restores the draft. |
 | `pull-refresh.spec.ts` | Page pulls work with non-cancelable movement events. Chat-header and transcript-top pulls fetch fresh data and retain the draft, including a pending refresh; history scrolling does not trigger refresh. |
-| `dashboard.spec.ts` | Home tasks are visible and open for editing. A slow then failing badge feed does not hide or reset tasks. A route change records its own timing. |
-| `navigation.spec.ts` | A normal link starts at the top, and Back restores the previous position. Core pages never scroll sideways. |
+| `dashboard.spec.ts` | Home tasks open for editing. Tapping a mention inserts the name, and dismissing suggestions keeps the comment draft. A slow then failing badge feed does not hide or reset tasks. A route change records its own timing. |
+| `navigation.spec.ts` | A menu click shows feedback while the response is held, even after the phone menu closes. A normal link starts at the top, and Back restores the previous position. Core pages never scroll sideways. |
 | `wiki.spec.ts` | Native typing can replace template headings and survives reload; private video posters render in the editor; a failed drop can be retried; publishing retains the saved draft. Storage responses are controlled locally. |
 | `observability.spec.ts` | What the page sends when reporting is on is only allowlisted numbers, with no ids, names, or paths. |
 
@@ -86,6 +86,11 @@ component tests cover streaming, failure recovery, and snapshot settlement;
 the browser suite intercepts the badge feed's own request.
 
 ## Performance report
+
+Pull requests run the browser regressions without collecting timing samples.
+To generate a report for a branch, run the CI workflow manually on that branch
+and open the browser job summary or its `browser-performance` artifact.
+Public main builds also collect these timings.
 
 `pnpm test:browser:performance` loads Home, one project page, and one chat in
 Chromium, with and without a throttled network (slow 4G) and CPU (4x slower),

@@ -12,7 +12,7 @@ import {
   listThreadProjects,
 } from "@/lib/email/queries";
 import { canSendAsCorrespondenceAddress } from "@/lib/gmail";
-import { listAssignableUsers, listProjects } from "@/lib/projects/queries";
+import { listAssignableUsers, listProjectOptions } from "@/lib/projects/queries";
 import { PageHero, PageShell } from "@/components/cockpit";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +26,6 @@ import {
 } from "@/lib/notifications/queries";
 import { listPendingEmailTaskSuggestionsForThread } from "@/lib/email/task-suggestions";
 import { EmailTaskSuggestions } from "@/components/tasks/email-task-suggestions";
-import { projectOptionLabel } from "@/lib/projects/visibility";
 import { getThreadExternalFollowUp } from "@/lib/email/follow-ups";
 import { ExternalFollowUpCard } from "@/components/correspondence/external-follow-up-card";
 import { EmailRightsReviews } from "@/components/correspondence/email-rights-reviews";
@@ -47,10 +46,13 @@ export const dynamic = "force-dynamic";
 
 export default async function ThreadPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ message?: string }>;
   params: Promise<{ threadId: string }>;
 }) {
   const { threadId } = await params;
+  const { message } = await searchParams;
   const { user } = await requireRole("manager");
   const [
     data,
@@ -100,13 +102,13 @@ export default async function ThreadPage({
     null;
 
   const [ps, us, partnerDirectory] = await Promise.all([
-    listProjects(),
+    listProjectOptions(),
     listAssignableUsers(),
     listPartnersWithContacts(),
   ]);
   const projects = ps.map((project) => ({
     id: project.id,
-    label: projectOptionLabel(project),
+    label: project.name,
   }));
   const users = us.map((u) => ({ id: u.id, label: u.name }));
 
@@ -209,10 +211,7 @@ export default async function ThreadPage({
           <EmailTaskSuggestions
             initialSuggestions={emailTaskSuggestions}
             assignees={us.map((item) => ({ id: item.id, name: item.name }))}
-            projects={ps.map((project) => ({
-              id: project.id,
-              name: projectOptionLabel(project),
-            }))}
+            projects={ps}
             currentUserId={user.id}
             canManage
           />
@@ -277,7 +276,7 @@ export default async function ThreadPage({
         </div>
 
         <div className="min-w-0 @[80rem]/thread:col-start-1 @[80rem]/thread:row-start-1">
-          <ThreadMessageList messages={messages} threadId={thread.id} />
+          <ThreadMessageList selectedMessageId={message} messages={messages} threadId={thread.id} />
         </div>
 
         {canSend && recipient && (

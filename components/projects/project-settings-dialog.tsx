@@ -78,6 +78,7 @@ async function saveSetting(action: Promise<SettingResult>): Promise<SettingResul
 }
 
 type ProjectSettingsDialogProps = {
+  lectio?: React.ReactNode;
   canDeleteProject?: boolean;
   canManagePublishing?: boolean;
   projectId: string;
@@ -110,6 +111,7 @@ function addMonthsYmd(ymd: string, months: number) {
 }
 
 export function ProjectSettingsDialog({
+  lectio,
   canDeleteProject = false,
   canManagePublishing = false,
   projectId,
@@ -269,6 +271,7 @@ export function ProjectSettingsDialog({
             <p className="text-sm text-muted-foreground">Set source pages, book size, and the language expansion factor on Overview.</p>
             <Link href={`/projects/${projectSlug}#book-details`} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4">Open book details</Link>
           </section> : null}
+          {lectio}
           <section id="project-name" className="grid gap-4 border-b py-5">
             <div>
               <h3 className="text-sm font-semibold">Project name</h3>

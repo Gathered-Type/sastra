@@ -234,6 +234,9 @@ function UsageLimitControls({ report }: { report: UsageSettingsReport }) {
           </p>
         ) : null}
 
+        <p className="text-sm text-muted-foreground">
+          Choose <strong>Save limits</strong> to apply changes across the workspace.
+        </p>
         <div className={cn("grid gap-4 @[56rem]/settings:items-end", credits ? "@[56rem]/settings:grid-cols-[1fr_auto]" : "@[56rem]/settings:grid-cols-[1fr_1fr_auto]")}>
           <div className="grid gap-1">
             {report.budgetManagedByPlan ? (

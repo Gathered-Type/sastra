@@ -23,7 +23,7 @@ export function ConversationHeader({ title, subtitle, backHref, onClose, actions
       {onClose ? (
         <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label="Close conversation" onClick={onClose}><ArrowLeft className="size-5" /></Button>
       ) : backHref ? (
-        <Button variant="ghost" size="icon" className="size-11 shrink-0 lg:hidden" nativeButton={false} render={<Link href={backHref} />} aria-label="Back"><ArrowLeft className="size-5" /></Button>
+        <Button variant="ghost" size="icon" className="size-11 shrink-0 lg:hidden" nativeButton={false} render={<Link href={backHref} replace={backHref === CHAT_LIST_HREF} />} aria-label="Back"><ArrowLeft className="size-5" /></Button>
       ) : null}
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-base font-semibold" title={title}>{title}</h1>
@@ -39,7 +39,7 @@ export function ConversationHeader({ title, subtitle, backHref, onClose, actions
             {children}
             <nav aria-label="Workspace navigation" className="grid grid-cols-2 gap-1 border-t pt-3">
               {[['/dashboard', 'Home'], ['/projects', 'Projects'], [CHAT_LIST_HREF, 'All chats'], ['/assistant', 'Assistant'], ['/settings/profile', 'Profile settings'], ['/help', 'Help']].map(([href, label]) => (
-                <Link key={href} href={href} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-muted">{label}</Link>
+                <Link key={href} href={href} replace={href === CHAT_LIST_HREF && backHref === CHAT_LIST_HREF} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-muted">{label}</Link>
               ))}
             </nav>
             <div className="flex items-center justify-between border-t pt-3"><span className="text-sm">Theme</span><ThemeToggle /></div>

@@ -8,7 +8,7 @@ import { lectioOperations, lectioProjectLinks, lectioUserLinks, projectMembers, 
 import { lockActiveConnection } from "./guard";
 import { IntegrationError, identifier, integer } from "./protocol/contract";
 import { digest } from "./protocol/signing";
-import { assertVerifiedLectioActor } from "./identity";
+import { confirmedMatches } from "./identity";
 
 export async function requestLectioAssignment(projectId: string, documentId: string, stepKey: string, localAssigneeId: string, expectedVersion: number) {
   const session = await requireUser();
@@ -22,11 +22,10 @@ export async function requestLectioAssignment(projectId: string, documentId: str
       const [link] = await tx.select().from(lectioProjectLinks).where(eq(lectioProjectLinks.id, candidate.id)).for("update");
       if (link.state !== "active" || !link.snapshot || link.lastVersion !== expectedVersion) throw new IntegrationError("stale_view", "Translation changed. Sync now and review the assignment again.", 409);
       if (!link.snapshot.documents.some(d => d.id === documentId && d.steps.some(s => s.key === stepKey))) throw new IntegrationError("work_removed", "Choose a current document and step.");
-      const people = await tx.select().from(lectioUserLinks).where(and(eq(lectioUserLinks.connectionId, link.connectionId), inArray(lectioUserLinks.userId, [session.user.id, localAssigneeId])));
+      const people = await tx.select().from(lectioUserLinks).where(and(confirmedMatches(con.id), inArray(lectioUserLinks.userId, [session.user.id, localAssigneeId])));
       const actor = people.find(p => p.userId === session.user.id), assignee = people.find(p => p.userId === localAssigneeId);
       const [member] = await tx.select({ id: user.id }).from(projectMembers).innerJoin(user, and(eq(user.id, projectMembers.userId), eq(user.isActive, true))).where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, localAssigneeId)));
-      if (!actor || !assignee || !member) throw new IntegrationError("identity_required", "Match both accounts in Settings → Lectio and add the assignee to this Sastra project first.");
-      await assertVerifiedLectioActor(tx, con.origin, session.user.id, actor.remoteUserId);
+      if (!actor || !assignee || !member) throw new IntegrationError("identity_required", "Ask an admin to match both teammates in Settings → Lectio and make sure the assignee belongs to this project.");
       const body = { projectId: link.remoteProjectId, generation: link.generation, expectedVersion, documentId, stepKey, actorId: actor.remoteUserId, assigneeId: assignee.remoteUserId };
       const fingerprint = digest(JSON.stringify(body));
       const operationId = `assignment-${link.id}-${digest(JSON.stringify([fingerprint, actor.id, assignee.id]))}`;

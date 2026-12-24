@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth/guards";
+import { insertCustomLine, money, type CustomLineInput } from "./custom-line";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { db } from "@/lib/db";
 import { clearOverdueNotifications } from "@/lib/notifications";
 import { revalidateForTask } from "@/lib/tasks/create";
@@ -38,6 +39,7 @@ import {
   sponsorships,
   tasks,
 } from "@/lib/db/schema";
+import { ensureRoyaltyReminderTask } from "./royalty-reminder";
 import { ensureRoyaltyPaymentForProject } from "@/lib/budget/royalty-recurring";
 import {
   STANDARD_LINES,
@@ -48,7 +50,6 @@ import {
   expectedNetCents,
   rateForCategory,
   suggestedPerCopyPriceCents,
-  type BudgetGroup,
   type QuantityBasis,
   type BudgetUnit,
 } from "@/lib/budget/compute";
@@ -101,20 +102,6 @@ import { generatedDocumentFilename } from "@/lib/files/document-name";
 
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
-
-function nextAnnualDueDate(month: number, day: number, from = new Date()): string {
-  const today = todayIso();
-  const clampedForYear = (year: number) => {
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const safeDay = Math.min(day, lastDay);
-    return `${year}-${String(month).padStart(2, "0")}-${String(safeDay).padStart(
-      2,
-      "0"
-    )}`;
-  };
-  const candidate = clampedForYear(from.getFullYear());
-  return candidate >= today ? candidate : clampedForYear(from.getFullYear() + 1);
-}
 
 function moneyLabel(value: string | number, currency: string) {
   const n = Number(value) || 0;
@@ -177,7 +164,6 @@ function mouInvoiceTaskCopy(
   return { title, description, triggerLabel };
 }
 
-const money = z.coerce.number().min(0).finite();
 const rate = z.coerce.number().min(0).finite();
 
 async function getQuantityBasis(
@@ -410,6 +396,7 @@ const lineSchema = z.object({
 
 function budgetLineResult(item: typeof budgetItems.$inferSelect) {
   return {
+    updatedAt: item.updatedAt,
     id: item.id,
     group: item.group,
     category: item.category,
@@ -429,7 +416,8 @@ function budgetLineResult(item: typeof budgetItems.$inferSelect) {
 
 export async function updateBudgetLine(
   id: string,
-  fields: z.input<typeof lineSchema>
+  fields: z.input<typeof lineSchema>,
+  reviewed?: { projectId: string; updatedAt: Date }
 ) {
   const { user } = await requireRole("manager");
   const f = lineSchema.parse(fields);
@@ -479,8 +467,13 @@ export async function updateBudgetLine(
       ...(item.shippingQuoteId && Number(amount) !== Number(item.amount) ? { shippingQuoteId: null } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(budgetItems.id, id))
+    .where(and(eq(budgetItems.id, id), reviewed ? and(
+      eq(budgetItems.projectId, reviewed.projectId),
+      isNull(budgetItems.printRunId),
+      sql`date_trunc('milliseconds', ${budgetItems.updatedAt}) = ${reviewed.updatedAt.toISOString()}::timestamp`,
+    ) : undefined))
     .returning();
+  if (!updated) throw new Error("The budget line changed. Review the latest cost before trying again.");
   await logActivity({
     actorId: user.id,
     projectId: item.projectId,
@@ -619,63 +612,9 @@ export async function resetBudgetLineRate(id: string) {
   await revalidate(item.projectId);
 }
 
-const customSchema = z.object({
-  group: z.enum(["book_publishing", "additional_media"]),
-  printRunId: z.string().uuid().nullable().optional(),
-  label: z.string().min(1).max(200),
-  unit: z.enum(["words", "pages", "cover", "project", "flat"]),
-  quantity: money,
-  unitPrice: money,
-  partnerUnitPrice: money.nullable().optional(),
-  partnerLabel: z.string().trim().max(200).nullable().optional(),
-});
-
-export async function addCustomLine(
-  projectId: string,
-  fields: z.input<typeof customSchema>
-) {
+export async function addCustomLine(projectId: string, fields: CustomLineInput) {
   const { user } = await requireRole("manager");
-  const f = customSchema.parse(fields);
-  const settings = await getOrCreateBudgetSettings(projectId);
-  const [{ maxSort } = { maxSort: 0 }] = await db
-    .select({ maxSort: budgetItems.sortOrder })
-    .from(budgetItems)
-    .where(
-      f.printRunId
-        ? and(eq(budgetItems.projectId, projectId), eq(budgetItems.printRunId, f.printRunId))
-        : eq(budgetItems.projectId, projectId)
-    )
-    .orderBy(desc(budgetItems.sortOrder))
-    .limit(1);
-  const quantity = String(f.quantity);
-  const unitPrice = String(f.unitPrice);
-  const [created] = await db
-    .insert(budgetItems)
-    .values({
-      projectId,
-      printRunId: f.printRunId || null,
-      group: f.group as BudgetGroup,
-      category: "custom",
-      label: f.label,
-      sortOrder: (maxSort ?? 0) + 100,
-      unit: f.unit as BudgetUnit,
-      quantity,
-      unitPrice,
-      amount: lineAmount(quantity, unitPrice),
-      isAutoQuantity: false,
-      currency: settings.currency,
-      partnerUnitPrice: f.partnerUnitPrice == null ? null : String(f.partnerUnitPrice),
-      partnerLabel: f.partnerLabel || null,
-    })
-    .returning();
-  await logActivity({
-    actorId: user.id,
-    projectId,
-    entityType: "budget",
-    action: "line",
-    summary: `Added budget line "${f.label}"`,
-  });
-  await revalidate(projectId);
+  const created = await insertCustomLine(user.id, projectId, fields);
   return created ? budgetLineResult(created) : undefined;
 }
 
@@ -1056,97 +995,6 @@ export async function updateProjectRoyalties(
   });
   await revalidate(projectId);
   return {};
-}
-
-async function ensureRoyaltyReminderTask(
-  projectId: string,
-  actorId?: string | null
-): Promise<boolean> {
-  const [project] = await db
-    .select({
-      id: projects.id,
-      title: projects.title,
-      slug: projects.slug,
-      requiresRoyalties: projects.requiresRoyalties,
-      royaltyPercentage: projects.royaltyPercentage,
-    })
-    .from(projects)
-    .where(eq(projects.id, projectId))
-    .limit(1);
-  if (!project?.requiresRoyalties) return false;
-
-  const settings = await getOrCreateBudgetSettings(projectId);
-  // When an amount is set, the recurring-payment path owns generation instead.
-  if (settings.royaltyAmount != null && Number(settings.royaltyAmount) > 0) {
-    return false;
-  }
-  if (
-    !settings.royaltyDueMonth ||
-    !settings.royaltyDueDay ||
-    !settings.royaltyTaskAssigneeId
-  ) {
-    return false;
-  }
-
-  const dueDate = nextAnnualDueDate(
-    settings.royaltyDueMonth,
-    settings.royaltyDueDay
-  );
-  const title = `Send annual royalty information for ${project.title}`;
-  const [existing] = await db
-    .select({ id: tasks.id })
-    .from(tasks)
-    .where(
-      and(
-        eq(tasks.projectId, projectId),
-        eq(tasks.title, title),
-        eq(tasks.dueDate, dueDate),
-        ne(tasks.status, "done")
-      )
-    )
-    .limit(1);
-  if (existing) return false;
-
-  const description = [
-    `Send annual royalty information for ${project.title}.`,
-    settings.royaltyRecipientEmail
-      ? `Recipient: ${settings.royaltyRecipientEmail}.`
-      : null,
-    project.royaltyPercentage ? `Royalty rate: ${project.royaltyPercentage}%.` : null,
-    `Annual due date: ${String(settings.royaltyDueMonth).padStart(2, "0")}-${String(
-      settings.royaltyDueDay
-    ).padStart(2, "0")}.`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const [task] = await db
-    .insert(tasks)
-    .values({
-      projectId,
-      title,
-      description,
-      status: "todo",
-      priority: "medium",
-      assignedTo: settings.royaltyTaskAssigneeId,
-      createdBy: actorId ?? null,
-      dueDate,
-      isMilestone: true,
-    })
-    .returning({ id: tasks.id });
-
-  if (settings.royaltyTaskAssigneeId !== actorId) {
-    await notify({
-      userId: settings.royaltyTaskAssigneeId,
-      type: "task_assigned",
-      title: `Task assigned to you: ${title}`,
-      body: `Due ${formatDate(dueDate)}`,
-      project: project.title,
-      link: `/projects/${project.slug}/tasks`,
-      data: { taskId: task.id, projectId },
-    });
-  }
-  return true;
 }
 
 export async function ensureRoyaltyReminderTasksForAllProjects(): Promise<number> {

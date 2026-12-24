@@ -1,4 +1,5 @@
-import type { printQuotes } from "@/lib/db/schema";
+import { eq, isNull } from "drizzle-orm";
+import { printQuotes } from "@/lib/db/schema";
 import type { ParsedPrinterQuote } from "./parser";
 import type { PrintExtractionSource, PrintReviewFlag } from "./review-flags";
 
@@ -10,6 +11,13 @@ export type SuggestedQuoteMeta = {
   reviewFlags?: PrintReviewFlag[];
   extractionSource?: PrintExtractionSource;
 };
+
+/** Mirrors the thread scope in print_quotes_suggested_tier_uq, including manual quotes. */
+export function quoteThreadCondition(threadId: string | null | undefined) {
+  return threadId == null
+    ? isNull(printQuotes.sourceThreadId)
+    : eq(printQuotes.sourceThreadId, threadId);
+}
 
 export function suggestedQuoteValues(
   run: QuoteRun,

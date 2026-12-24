@@ -98,7 +98,7 @@ a component.
 
 ## Navigation groups
 
-- **Daily work**: Home, My Work, and Projects.
+- **Daily work**: Home, My Work, Projects, and Assistant.
 - **Team planning**: the manager area with Overview, Schedule, and Workload.
 - Project sections appear as direct tabs: **Rights & MOUs**, **Budget**, and **Print**, **Episodes**, or **Videos**.
 - **Suggestions to review**: personal email task suggestions awaiting a decision.
@@ -106,7 +106,9 @@ a component.
 - **Needs review** in Correspondence: shared email reviews, unassigned due follow-ups, and replies owed with no owner, counted by thread.
 - **Replies owed** (one **reply owed**): a question or request someone outside the team sent that a teammate still needs to answer. Not "commitment", "open ask", or "pending reply". A **follow-up** is the opposite direction: the team is waiting on the outside person.
 - **Left for you**: a teammate gave you a reply owed in their email ("I'll let Jonah answer that"). Not "handed off" or "delegated" in UI copy.
-- **Morning summary**: the assistant's message at the start of the work day listing replies owed, follow-ups due, and tasks due. Not "check-in" (that word means a standup answer) or "digest" (the weekly digest is a separate notification).
+- **Morning summary**: the assistant's message at the start of the work day listing replies owed, follow-ups due, things from chat, and tasks due. Not "check-in" (that word means a standup answer) or "digest" (the weekly digest is a separate notification).
+- **From chat**: the morning summary section for unanswered questions and forgotten work found in chat and direct messages. Not "chat insights", "action items", or "commitments".
+- **Still open** in a morning summary: the folded list of things the person was already told about. Not "older", "seen", or "backlog".
 - **Email assistant preferences**: personal controls and approved rules in Profile.
 
 - **From teammates**: undated tasks intentionally assigned by another teammate, including approved assistant requests.

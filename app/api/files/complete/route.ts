@@ -142,6 +142,7 @@ export async function POST(request: Request) {
         .update(chatMessages)
         .set({ updatedAt: new Date() })
         .where(eq(chatMessages.id, targetId));
+      return NextResponse.json({ ok: true, attachmentId: attachment.id });
     }
     // A direct invoice upload onto an existing planned printer payment makes
     // that payment actionable, just like accepting an extracted invoice.

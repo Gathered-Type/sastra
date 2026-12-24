@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 
+import { NavigationFeedback } from "@/components/navigation-feedback";
 import { AppNav } from "@/components/app-nav";
 import { Brand } from "@/components/brand";
 import { SourceLink } from "@/components/source-link";
@@ -97,6 +98,7 @@ export function AppShell({
     <PresenceProvider userId={userId}>
     <PullToRefresh />
     <RouteScrollManager />
+    <NavigationFeedback />
     <div
       className={cn(
         "grid min-h-dvh bg-background lg:grid-cols-[5rem_minmax(0,1fr)]",
@@ -146,6 +148,7 @@ export function AppShell({
         </div>
         <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-3", collapsed ? "px-2" : "px-3")}>
           <AppNav
+            currentUserId={userId}
             canManage={canManage}
             isAdmin={isAdminRole(role)}
             collapsed={collapsed}

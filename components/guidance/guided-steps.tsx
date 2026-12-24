@@ -25,6 +25,7 @@ export type GuidedStep = StepperStep & {
 export function GuidedSteps({
   steps,
   onFinish,
+  confirmLabel,
   finishing = false,
   onSkip,
   skipLabel = "Skip guided setup",
@@ -37,6 +38,7 @@ export function GuidedSteps({
 }: {
   steps: GuidedStep[];
   onFinish: () => void;
+  confirmLabel?: string;
   finishing?: boolean;
   onSkip?: () => void;
   skipLabel?: string;
@@ -99,7 +101,8 @@ export function GuidedSteps({
 
   return (
     <div ref={rootRef} className={cn("@container/steps scroll-mt-32 space-y-6", className)}>
-      <Stepper steps={steps} current={current} onStepClick={setCurrent} />
+      <span className="sr-only" aria-live="polite" aria-atomic="true">Step {current + 1} of {steps.length}. {step?.label}</span>
+      <Stepper steps={steps} current={current} onStepClick={finishing ? undefined : setCurrent} />
 
       {keepMounted ? (
         steps.map((s, i) => (
@@ -143,6 +146,7 @@ export function GuidedSteps({
         <Button
           type="button"
           className="col-start-2 row-start-1 justify-self-end @min-[28rem]/steps:col-start-3"
+          data-agent-confirm={isLast ? confirmLabel : undefined}
           onClick={goNext}
           disabled={!canContinue}
         >

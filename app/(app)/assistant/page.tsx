@@ -1,3 +1,4 @@
+import { canUseConnector } from "@/lib/connector/config";
 import { requireUser } from "@/lib/auth/guards";
 import { getBudgetStatus } from "@/lib/assistant/budget";
 import { getPendingActions, getThread } from "@/lib/assistant/queries";
@@ -18,6 +19,7 @@ export default async function AssistantPage() {
 
   return (
     <AssistantWorkspace
+      canAttach={canUseConnector(user)}
       userName={user.name}
       timeZone={user.timezone ?? "UTC"}
       messages={messages}

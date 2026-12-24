@@ -249,6 +249,7 @@ export async function updateProfile(
       .update(user)
       .set({ name: parsed.data.name, timezone: parsed.data.timezone })
       .where(eq(user.id, actor.id));
+    if (actor.timezone === parsed.data.timezone) return;
     const [prefs] = await tx
       .select()
       .from(emailPreferences)

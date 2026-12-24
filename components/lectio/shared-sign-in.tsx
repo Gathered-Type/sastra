@@ -31,7 +31,7 @@ export function LectioSignInButtons({ connections, link = false, linked = false 
     } catch (error) { setError(error instanceof Error ? error.message : "Could not start shared sign-in."); setPending(null); }
   }
   return <div className="space-y-3">
-    {link ? <><h3 className="text-sm font-medium">Lectio sign-in</h3><p className="text-sm text-muted-foreground">{linked ? "Your accounts are linked. Use Lectio to sign in to this Sastra workspace." : "Link your existing accounts once. This confirms your identity in both apps without changing your role or adding a paid seat."}</p></> : null}
+    {link ? <><h3 className="text-sm font-medium">Lectio sign-in</h3><p className="text-sm text-muted-foreground">{linked ? "Your accounts are linked. Use Lectio to sign in to this Sastra workspace." : "Optional. Link your accounts to sign in to Sastra with Lectio. Your project access and teammate matches stay the same."}</p></> : null}
     {connections.map(con => <Button key={con.id} variant="outline" className={link ? "" : "w-full"} disabled={pending !== null} onClick={() => start(con.id)}>
       {pending === con.id ? "Opening Lectio…" : link ? `Link Lectio · ${con.name}` : `Continue with Lectio · ${con.name}`}</Button>)}
     {link && linked && !unlinkReview ? <Button variant="ghost" disabled={pending !== null} onClick={() => setUnlinkReview(true)}>Unlink shared sign-in</Button> : null}

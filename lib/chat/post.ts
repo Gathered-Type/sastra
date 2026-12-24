@@ -16,6 +16,9 @@ import {
 import { handleStandupAnswer } from "@/lib/standup/engine";
 import { notify } from "@/lib/notifications";
 
+/** Direct messages all share the stored name "Direct message"; "#Direct message" reads like a channel. */
+const DIRECT_MESSAGE_CONTEXT = "a direct message";
+
 /**
  * @mention detection → notify tagged users (excluding the author). Suggestions
  * and matching are scoped to the channel's team: a project channel taps its
@@ -58,7 +61,7 @@ async function handleMentions(
     link: `/chat/${channelId}`,
     data: { channelId, messageId },
     channelMentions: channel.kind !== "direct" && channel.kind !== "standup",
-    context: `#${channel.name}`,
+    context: channel.kind === "direct" ? DIRECT_MESSAGE_CONTEXT : `#${channel.name}`,
   });
 }
 
@@ -93,7 +96,7 @@ export async function notifyDirectDelivery(recipientId: string, channelId: strin
     await notify({
       userId: recipientId,
       type: mentioned ? "mention" : "direct_message",
-      title: mentioned ? `${actorName} mentioned you in a private message` : `${actorName} sent you a direct message`,
+      title: mentioned ? `${actorName} mentioned you in ${DIRECT_MESSAGE_CONTEXT}` : `${actorName} sent you a direct message`,
       body: content?.trim().slice(0, 160) || "Shared an attachment",
       link: `/chat/${channelId}`,
       data: { channelId, messageId, sentBy: actorId, ...(mentioned ? { mentionedBy: actorId } : {}) },

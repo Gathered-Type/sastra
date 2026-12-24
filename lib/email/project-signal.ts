@@ -25,6 +25,7 @@ import {
 import { matchGrantProjects } from "@/lib/imports/match";
 import { listProjectsForImportMatch } from "@/lib/imports/queries";
 import { loadApprovedEmailSignalLessons } from "@/lib/email/signal-lessons-queries";
+import { skipAutomaticDiscovery } from "./automatic-review";
 import { latestReplyText } from "@/lib/email/follow-up-policy";
 import { resolveFundingPartnerDirectoryMatch } from "@/lib/email/counterparty-match";
 import { notifyMany } from "@/lib/notifications";
@@ -257,9 +258,11 @@ export async function reviewPossibleNewProject(input: {
   subject: string | null;
   bodyText: string | null;
   includeQuotedHistory?: boolean;
+  hasAttachments?: boolean;
 }, options: { replaceExisting?: boolean } = {}): Promise<boolean> {
   const fullBody = input.bodyText ?? "";
   const body = input.includeQuotedHistory ? fullBody : latestReplyText(fullBody);
+  if (!options.replaceExisting && skipAutomaticDiscovery(input, body)) return false;
   const reviewBody =
     body.length <= 12_000
       ? body

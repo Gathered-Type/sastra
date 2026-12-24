@@ -113,3 +113,39 @@ export function selectProjectDestination<T extends ProjectChannelActivity>(
     channels[0]
   );
 }
+
+type Conversation = ProjectChannelActivity & { id: string };
+type Shortcut = { channel: Conversation; label: string };
+
+/** Only offer channels still present in this teammate's working list.
+ * A project's default destination can differ from both the last visit
+ * and the individual channels with new messages.
+ */
+export function conversationShortcuts(
+  directMessages: Conversation[],
+  channels: Conversation[],
+  projects: { projectTitle: string; channels: Conversation[] }[],
+  lastOpenedId?: string
+) {
+  let lastOpened: Shortcut | undefined;
+  let lastSaved: Shortcut | undefined;
+  const unread: Shortcut[] = [];
+  function visit(channel: Conversation, label: string) {
+    if (channel.unread > 0) unread.push({ channel, label });
+    if (channel.id === lastOpenedId) lastOpened = { channel, label };
+    if (channel.lastVisitedAt && channel.lastVisitedAt > (lastSaved?.channel.lastVisitedAt ?? "")) {
+      lastSaved = { channel, label };
+    }
+  }
+
+  for (const message of directMessages) visit(message, message.name);
+  for (const channel of channels) visit(channel, `#${channel.name}`);
+  for (const project of projects) {
+    for (const channel of project.channels) {
+      visit(channel, `${project.projectTitle} · ${channel.name}`);
+    }
+  }
+  unread.sort((a, b) => compareConversationActivity(a.channel, b.channel));
+  // Back can arrive before the latest visit has finished saving.
+  return { resume: lastOpened ?? lastSaved, unread };
+}

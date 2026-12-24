@@ -148,3 +148,12 @@ it("does not call a printing cost that waits for a printer’s price a missing a
   expect(onlyPrinting.next?.key).toBe("costs");
   expect(onlyPrinting.next?.action?.href).toBe("#budget-setup");
 });
+
+it("offers a remaining share even when some funding is already recorded", () => {
+  const guide = buildBudgetSteps({ ...base, printing: "none", hasFunding: true,
+    items: [line("custom", "100.00")], gapCents: 2500,
+    proposalAction: { label: "Create proposal", hash: "new-proposal" } });
+  expect(guide.next?.key).toBe("proposal");
+  expect(guide.next?.action?.href).toBe("#new-proposal");
+  expect(guide.next?.fact).toContain("$25");
+});

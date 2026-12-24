@@ -81,7 +81,7 @@ function render(loading = false, initialMessages: ChatMessageView[] = [], direct
     alerts: all.filter((element) => element.props.role === "alert").map((element) => Children.toArray(element.props.children as ReactNode).join("")),
     send: all.find((element) => element.props["aria-label"] === "Send")?.props ?? {},
     fileProgress: all.find(element => element.props.value && typeof element.props.value === "object" && "phase" in element.props.value)?.props as {
-      value: { phase: string; progress: number | null }; onCancel: () => void;
+      value: { phase: string; progress: number | null };
     } | undefined,
     voiceRecorder: all.find(element => "onRecorded" in element.props)?.props as { onRecorded: (draft: VoiceDraft) => void } | undefined,
     composer: all.find((element) => "placeholder" in element.props)?.props ?? {},
@@ -89,7 +89,10 @@ function render(loading = false, initialMessages: ChatMessageView[] = [], direct
     replyComposer: all.find((element) => "data-reply-composer" in element.props),
     cancelReply: all.find((element) => element.props["aria-label"] === "Cancel reply")?.props.onClick as (() => void) | undefined,
     rows: all.filter((element) => "m" in element.props).map((element) => element.props as {
-      m: ChatMessageView; reactionPending: boolean; editPending: boolean; onEdit: () => void; onReact: (emoji: string) => void; onDelete: () => Promise<void>; onReply: () => void;
+      outgoing?: { files: File[]; cancel: () => void };
+      m: ChatMessageView; reactionPending: boolean; editPending: boolean;
+      onEdit: (message: ChatMessageView) => void; onReact: (id: string, emoji: string) => void;
+      onDelete: (id: string) => Promise<void>; onReply: (message: ChatMessageView) => void;
     }),
   };
 }
@@ -383,35 +386,77 @@ describe("chat file drops", () => {
     render().thread.onDrop!(drag([file]));
     (render().send.onClick as () => void)();
     expect(render().send.disabled).toBe(true);
-    expect(render().files[0].props.sending).toBe(true);
+    expect(render().files).toHaveLength(0);
+    expect(render().rows[0].outgoing?.files).toEqual([file]);
     const blockedDrop = drag([powerpoint()]);
     render().thread.onDrop!(blockedDrop);
     expect(blockedDrop.preventDefault).toHaveBeenCalled();
-    expect(render().files).toHaveLength(1);
+    expect(render().rows[0].outgoing?.files).toEqual([file]);
     await vi.waitFor(() => expect(finishUpload).toBeTypeOf("function"));
     finishUpload(fail
       ? Response.json({ error: "Upload failed. Try again." }, { status: 400 })
       : Response.json({ fileId: "file", uploadUrl: "https://uploads.test/file" }));
     await vi.waitFor(() => expect(setMessageStatus).toHaveBeenCalledWith("message", fail ? "failed" : "sent"));
-    await vi.waitFor(() => expect(render().files.every((element) => !element.props.sending)).toBe(true));
+    await vi.waitFor(() => expect(render().fileProgress).toBeUndefined());
     expect(render().files.map((element) => element.props.file)).toEqual(fail ? [file] : []);
     if (fail) expect(toast.error).toHaveBeenCalledWith("sample-slides.pptx: Upload failed. Try again.");
     else expect(fetchMock.mock.calls.map(([url]) => url)).toContain("/api/files/complete");
   });
 });
 
+it("keeps one caption and preview through a partial server echo and recovers only the failed file", async () => {
+  const image = new File(["image"], "sample.png", { type: "image/png" });
+  const slides = powerpoint();
+  const caption = "Draft pages";
+  let finish!: () => void;
+  vi.mocked(uploadFileBytes).mockImplementationOnce((_url, _file, report) => {
+    report(0.42);
+    return new Promise(resolve => { finish = resolve; });
+  });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
+    if (url.endsWith("/recent")) throw new TypeError("Offline");
+    if (url.endsWith("/complete")) return Response.json({ attachmentId: "saved-image" });
+    if (JSON.parse(String(options.body)).fileName === slides.name) return Response.json({ error: "Try again." }, { status: 400 });
+    return Response.json({ fileId: "image", uploadUrl: "https://uploads.test/image" });
+  }));
+  const original = savedMessage();
+  (render(false, [original]).composer.onChange as (text: string) => void)(caption);
+  render().thread.onDrop!(drag([image, slides]));
+  (render().send.onClick as () => void)();
+  await vi.waitFor(() => expect(render().fileProgress?.value.progress).toBe(0.42));
+  const { clientNonce } = vi.mocked(postMessage).mock.calls[0][0];
+  const state = hooks.values.findIndex(value => Array.isArray(value) && value[0] === original);
+  hooks.values[state] = [original, { ...original, id: "message", clientNonce, content: caption, status: "uploading" }];
+  const pending = render().rows.filter(row => row.m.content === caption);
+  expect(pending).toHaveLength(1);
+  expect(pending[0].outgoing?.files).toEqual([image, slides]);
+  (render().composer.onChange as (text: string) => void)("Next draft");
+  finish();
+  await vi.waitFor(() => expect(render().rows[1].m.status).toBe("sent"));
+  expect(render().rows[1].m.attachments.map(file => file.attachmentId)).toEqual(["saved-image"]);
+  expect(render().files.map(element => element.props.file)).toEqual([slides]);
+  expect(render().composer.value).toBe("Next draft");
+  expect(postMessage).toHaveBeenCalledOnce();
+});
+
 describe("video attachment delivery", () => {
-  it("keeps WebM voice messages on the existing audio upload path", async () => {
+  it("keeps an uploaded voice recording without a false receipt if confirmation fails", async () => {
+    vi.mocked(setMessageStatus).mockRejectedValueOnce(new TypeError("Offline"));
     const file = new File(["voice recording"], "voice.webm", { type: "audio/webm;codecs=opus" });
     const finalized = new File(["finalized audio"], "ready.webm", { type: "audio/webm;codecs=opus" });
     vi.mocked(prepareVoiceMessage).mockResolvedValueOnce({ file: finalized, metadata: { durationMs: 1000 } });
-    const fetchMock = vi.fn(async (url: string) => url.endsWith("/recent") ? Response.json({ messages: [], pins: [] })
-      : url.endsWith("/presign") ? Response.json({ fileId: "voice", uploadUrl: "https://uploads.test/voice" }) : Response.json({}));
+    const fetchMock = vi.fn(async (url: string) => url.endsWith("/recent") ? Response.json({}, { status: 503 })
+      : url.endsWith("/presign") ? Response.json({ fileId: "voice", uploadUrl: "https://uploads.test/voice" }) : Response.json({ attachmentId: "recording" }));
     vi.stubGlobal("fetch", fetchMock);
     render().voiceRecorder!.onRecorded({ file, durationMs: 1000 });
     (render().send.onClick as () => void)();
     await vi.waitFor(() => expect(setMessageStatus).toHaveBeenCalledWith("message", "sent"));
     expect(prepareChatVideo).not.toHaveBeenCalled();
+    expect(render().rows[0].m).toMatchObject({
+      status: "uploading", attachments: [{ attachmentId: "recording", label: "voice" }],
+    });
+    expect(render().fileProgress).toBeUndefined();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("confirm delivery"));
     const complete = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/complete"))!;
     expect(JSON.parse(complete[1].body as string)).toMatchObject({ fileId: "voice", label: "voice", audioMetadata: { durationMs: 1000 } });
     expect(uploadFileBytes).toHaveBeenCalledWith("https://uploads.test/voice", finalized, expect.any(Function));
@@ -457,7 +502,7 @@ describe("video attachment delivery", () => {
     render().thread.onDrop!(drag([file]));
     (render().send.onClick as () => void)();
     expect(render().fileProgress?.value.phase).toBe("preparing");
-    if (outcome === "cancel") render().fileProgress!.onCancel();
+    if (outcome === "cancel") render().rows[0].outgoing!.cancel();
     else fail(new Error("This browser cannot prepare this video. Choose Original under 50 MB."));
     await vi.waitFor(() => expect(render().send.disabled).toBe(false));
     expect(render().composer.value).toBe("Check the sample clip");
@@ -479,7 +524,8 @@ describe('conversation action feedback', () => {
     const file = powerpoint();
     (render(false, [savedMessage()]).composer.onChange as (text: string) => void)('Keep this draft');
     render().thread.onDrop!(drag([file]));
-    render().rows[0].onEdit();
+    const row = render().rows[0];
+    row.onEdit(row.m);
     expect(render().editor?.draft.text).toBe('Check the sample map');
     render().editor!.onChange('An unsaved sample edit');
     render().editor!.onCancel();
@@ -493,7 +539,8 @@ describe('conversation action feedback', () => {
     let reject!: (error: Error) => void;
     vi.mocked(editMessage).mockImplementation(() => new Promise((resolve, failed) => { finish = resolve; reject = failed; }));
     (render(false, [savedMessage()]).composer.onChange as (text: string) => void)('Keep this draft');
-    render().rows[0].onEdit();
+    const row = render().rows[0];
+    row.onEdit(row.m);
     render().editor!.onChange('Corrected text');
     const save = render().editor!.onSave;
     save(); save();
@@ -515,7 +562,8 @@ describe('conversation action feedback', () => {
     } else expect(render().rows[0].m.editedAt).toBe('2036-08-06T15:30:00Z');
   });
   it('does not start editing another person’s message', () => {
-    render(false, [{ ...savedMessage(), userId: 'someone-else', isMine: false }]).rows[0].onEdit();
+    const other = { ...savedMessage(), userId: 'someone-else', isMine: false };
+    render(false, [other]).rows[0].onEdit(other);
     expect(render().editor).toBeUndefined();
   });
   it.each([false, true])('shows a pending reply and settles or restores the draft and reply context (failure: %s)', async (fail) => {
@@ -525,7 +573,7 @@ describe('conversation action feedback', () => {
     const original = { ...savedMessage(), id: 'original', userId: 'other', authorName: 'Alex', content: 'Which headings?' };
     const quote = replyPreview(original);
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ messages: [original, { ...savedMessage(), replyTo: quote }], pins: [] })));
-    render(false, [original]).rows[0].onReply();
+    render(false, [original]).rows[0].onReply(original);
     expect(render().replyComposer).toBeDefined();
     (render().composer.onChange as (text: string) => void)('Check the sample map');
     (render().send.onClick as () => void)();
@@ -556,7 +604,7 @@ describe('conversation action feedback', () => {
 
   it('cancels reply context without losing text or files or sending anything', () => {
     const original = savedMessage();
-    render(false, [original]).rows[0].onReply();
+    render(false, [original]).rows[0].onReply(original);
     (render().composer.onChange as (text: string) => void)('Keep my draft');
     const file = powerpoint();
     render().thread.onDrop!(drag([file]));
@@ -570,7 +618,7 @@ describe('conversation action feedback', () => {
   it('retains a successfully saved reply when its follow-up refresh fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     const original = savedMessage();
-    render(false, [original]).rows[0].onReply();
+    render(false, [original]).rows[0].onReply(original);
     (render().composer.onChange as (text: string) => void)('Sample reply text');
     (render().send.onClick as () => void)();
     await vi.waitFor(() => expect(render().rows.some(row => row.m.id.startsWith('pending-'))).toBe(false));
@@ -594,7 +642,8 @@ describe('conversation action feedback', () => {
     let finish!: () => void;
     let reject!: (reason: Error) => void;
     vi.mocked(toggleReaction).mockImplementation(() => new Promise<void>((resolve, fail) => { finish = resolve; reject = fail; }));
-    render(false, [savedMessage()]).rows[0].onReact('👍');
+    const row = render(false, [savedMessage()]).rows[0];
+    row.onReact(row.m.id, '👍');
     expect(render().rows[0].m.reactions).toEqual([{ emoji: '👍', count: 2, mine: true }]);
     expect(render().rows[0].reactionPending).toBe(true);
     expect(refreshFrequentReactions).not.toHaveBeenCalled();
@@ -609,8 +658,8 @@ describe('conversation action feedback', () => {
   it('blocks duplicate reactions before the next render', async () => {
     let finish!: () => void;
     vi.mocked(toggleReaction).mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
-    const handler = render(false, [savedMessage()]).rows[0].onReact;
-    handler('👍'); handler('👍');
+    const row = render(false, [savedMessage()]).rows[0];
+    row.onReact(row.m.id, '👍'); row.onReact(row.m.id, '👍');
     expect(toggleReaction).toHaveBeenCalledTimes(1);
     expect(render().rows[0].m.reactions[0].count).toBe(2);
     finish();
@@ -620,7 +669,8 @@ describe('conversation action feedback', () => {
   it('confirms deletion, removes immediately, and restores on failure', async () => {
     let reject!: (reason: Error) => void;
     vi.mocked(deleteMessage).mockImplementation(() => new Promise<void>((_, fail) => { reject = fail; }));
-    await render(false, [savedMessage()]).rows[0].onDelete();
+    const row = render(false, [savedMessage()]).rows[0];
+    await row.onDelete(row.m.id);
     expect(confirmDialog).toHaveBeenCalled();
     expect(render().rows).toEqual([]);
     reject(new Error('Offline'));

@@ -45,19 +45,17 @@ export function lectioSharedSignIn() {
     }, async ctx => {
       try {
         const { client } = await activeSsoClient(ctx.body.connectionId);
-        const active = await getSessionFromCtx(ctx);
-        if (ctx.body.mode === "link" && (!active || Date.now() - active.session.createdAt.getTime() > 3600_000)) {
-          throw new APIError("FORBIDDEN", { message: "Sign in to Sastra again before linking your accounts." });
-        }
+        const active = ctx.body.mode === "link" ? await getSessionFromCtx(ctx) : null;
         if (ctx.body.mode === "link") {
-          const [shared] = await db.select().from(lectioSsoSessions).where(eq(lectioSsoSessions.sessionId, active!.session.id));
+          if (!active) throw new APIError("FORBIDDEN", { message: "Sign in to Sastra before linking your accounts." });
+          const [shared] = await db.select().from(lectioSsoSessions).where(eq(lectioSsoSessions.sessionId, active.session.id));
           if (shared) throw new APIError("FORBIDDEN", { message: "Use your usual Sastra sign-in before linking an account." });
         }
         const config = await lectioOidcConfiguration(client);
         const state = oidc.randomState(), verifier = oidc.randomPKCECodeVerifier(), nonce = oidc.randomNonce();
         const flow: Flow = { connectionId: client.connectionId, verifier, nonce,
           next: safeSsoReturnPath(ctx.body.next, ctx.body.mode === "link" ? "/settings/profile" : "/dashboard"),
-          ...(ctx.body.mode === "link" ? { userId: active!.user.id, sessionId: active!.session.id } : {}) };
+          ...(active ? { userId: active.user.id, sessionId: active.session.id } : {}) };
         await ctx.context.internalAdapter.createVerificationValue({ identifier: `lectio-oidc:${stateHash(state)}`,
           value: sealSecret(JSON.stringify(flow)), expiresAt: new Date(Date.now() + 600_000) });
         const cookie = ctx.context.createAuthCookie("lectio_oidc", { maxAge: 600, sameSite: "lax" });
@@ -143,7 +141,7 @@ export function lectioSharedSignIn() {
       ctx.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 });
       if (!record || record.expiresAt <= new Date()) throw new APIError("BAD_REQUEST", { message: "This account review expired. Start again." });
       const review = JSON.parse(openSecret(record.value)) as LinkReview;
-      if (review.userId !== active.user.id || review.sessionId !== active.session.id || Date.now() - active.session.createdAt.getTime() > 3600_000) throw new APIError("FORBIDDEN", { message: "Sign in to Sastra again before linking accounts." });
+      if (review.userId !== active.user.id || review.sessionId !== active.session.id) throw new APIError("FORBIDDEN", { message: "The Sastra linking session changed. Start again." });
       const [shared] = await db.select().from(lectioSsoSessions).where(eq(lectioSsoSessions.sessionId, active.session.id));
       if (shared) throw new APIError("FORBIDDEN", { message: "Use your usual Sastra sign-in before linking an account." });
       if (ctx.body.decision !== "confirm") return ctx.json({ url: ctx.body.decision === "switch" ? `${new URL(review.issuer).origin}/dashboard` : "/settings/profile" });

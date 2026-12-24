@@ -56,6 +56,8 @@ import {
   type ShippingRates,
   type ShippingSpecs,
 } from "@/lib/budget/shipping-estimate";
+import { hasOwnCosts } from "@/lib/budget/project-guidance";
+import { BudgetUpdateGuide } from "./budget-update-guide";
 import { BudgetSetupGuide } from "./budget-setup-guide";
 import { PartnerQuotePanel } from "@/components/budget/partner-quote-panel";
 import { applyPartnerLinePatch, applyPartnerRates, type PartnerLinePatch, type PartnerRateResult } from "@/lib/budget/partner-line-state";
@@ -82,6 +84,7 @@ function splitPrintLabel(label: string): { text: string; badge: string | null } 
 }
 
 export type BudgetLineDTO = {
+  updatedAt?: Date;
   id: string;
   group: "book_publishing" | "additional_media";
   category: string;
@@ -270,6 +273,7 @@ export function BudgetManager({
   projectId,
   slug,
   projectKind,
+  printingPlanned = true,
   printRunId = null,
   scopeLabel = "Project quotation",
   canEdit,
@@ -289,6 +293,7 @@ export function BudgetManager({
   projectId: string;
   slug: string;
   projectKind: string | null;
+  printingPlanned?: boolean;
   printRunId?: string | null;
   scopeLabel?: string;
   canEdit: boolean;
@@ -651,7 +656,7 @@ export function BudgetManager({
     canEdit &&
     !printRunId &&
     !aggregateReadOnly &&
-    items.every((item) => item.category === "print_ship" || item.category === "shipping_handling");
+    !hasOwnCosts(items);
   // When setup finishes, the guide is replaced by the budget it created. Show
   // the person where their costs are instead of leaving the view where it was.
   const { flash } = useSettle();
@@ -665,6 +670,7 @@ export function BudgetManager({
   const setupGuide = needsSetup && !setupSkipped ? (
     <div id="budget-setup" tabIndex={-1} className="scroll-mt-32 focus-visible:outline-none">
       <BudgetSetupGuide
+        projectKind={projectKind}
         projectId={projectId}
         currency={currency}
         rates={settings}
@@ -686,7 +692,7 @@ export function BudgetManager({
             : null
         }
         deductionBps={presentation?.deductionBps ?? null}
-        showPrintingNote={projectKind !== "podcast" && projectKind !== "video_series"}
+        showPrintingNote={printingPlanned && projectKind !== "podcast" && projectKind !== "video_series"}
         onSkip={() => setSetupSkipped(true)}
       />
     </div>
@@ -882,7 +888,11 @@ export function BudgetManager({
 
       <div id="budget-costs" className="scroll-mt-32 border-b pb-1">
         <div className="space-y-1">
-          <h3 className="font-semibold">Main budget plan</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Main budget plan</h3>
+            {canEdit && !aggregateReadOnly && !printRunId && !needsSetup ?
+              <BudgetUpdateGuide items={items} currency={currency} projectId={projectId} /> : null}
+          </div>
           <p className="text-sm text-muted-foreground">
             {projectWordCountControl
               ? "Edit the project word count and internal costs below. Use Funding assigned to earmark promised money for a specific line."

@@ -8,6 +8,7 @@ import { getOpenRouterApiKeyStatus } from "@/lib/ai/keys";
 import { AiKeyCard } from "@/components/settings/ai-key-card";
 import { isHostedInstance } from "@/lib/hosted/mode";
 import { typesafeConfigured } from "@/lib/ai/typesafe";
+import { AssistantChatToggle } from "@/components/settings/assistant-chat-toggle";
 import { TypesafeToggle } from "@/components/settings/typesafe-toggle";
 import { Badge } from "@/components/ui/badge";
 import { listAiTaskModels } from "@/lib/ai/queries";
@@ -32,7 +33,7 @@ export default async function AiSettingsPage() {
       getAssistantLearningReport(),
       listEmailSignalLessons(),
       listWorkspaceEmailTaskRules(),
-      isSuperAdmin ? getAiUsageSettings() : Promise.resolve(null),
+      getAiUsageSettings(),
       getOpenRouterApiKeyStatus(),
     ]);
 
@@ -58,7 +59,8 @@ export default async function AiSettingsPage() {
       <div className="grid items-start gap-5 @[64rem]/settings:grid-cols-2">
         {/* Sastra Cloud runs AI on the plan's credits only; the key card is a self-hosted feature. */}
         {isHostedInstance() ? null : <AiKeyCard status={keyStatus} />}
-        {usageSettings ? (
+        <AssistantChatToggle defaultEnabled={usageSettings.assistantChatEnabled} />
+        {isSuperAdmin ? (
           <TypesafeToggle
             defaultEnabled={usageSettings.typesafeEnabled}
             configured={typesafeConfigured()}

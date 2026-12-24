@@ -47,6 +47,23 @@ try {
     await tx`delete from budget_items where project_id=${project.id}`;
     await tx`delete from projects where id=${project.id}`;
   });
+  // Two printer conversations may quote different books at the same quantity.
+  // A repeat in either conversation (or in manual entry) must still converge.
+  await sql.begin(async tx => {
+    const [project] = await tx`insert into projects(slug,title) values ('smoke-tiers','Field notes') returning id`;
+    const [run] = await tx`insert into print_runs(project_id,title) values (${project.id},'Field notes') returning id`;
+    const threads = await tx`insert into email_threads(gmail_thread_id,mailbox)
+      values ('smoke-notes','print@example.test'),('smoke-insert','print@example.test') returning id`;
+    for (const threadId of [threads[0].id, threads[1].id, null]) {
+      const saved = await tx`insert into print_quotes(project_id,run_id,source_thread_id,kind,quantity_cps,review_status)
+        values (${project.id},${run.id},${threadId},'quote',1250,'suggested'),
+               (${project.id},${run.id},${threadId},'invoice',1250,'suggested')
+        on conflict do nothing returning id`;
+      assert.equal(saved.length, 1);
+    }
+    await tx`delete from projects where id=${project.id}`;
+    await tx`delete from email_threads where id in (${threads[0].id},${threads[1].id})`;
+  });
   // Use the same dimensionality and cosine operator as Sastra's Wiki/agreement indexes.
   await sql.begin(async tx => {
     await tx`create temporary table smoke_vectors (id serial primary key, embedding vector(1024)) on commit drop`;

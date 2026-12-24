@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeProjectUpdateReviews } from "./update-review-schema";
+import { normalizeProjectUpdateReviews, PROJECT_UPDATE_REVIEW_PROMPT_VERSION } from "./update-review-schema";
 
 describe("normalizeProjectUpdateReviews", () => {
   it("keeps bounded recommendations for known updates", () => {
@@ -38,7 +38,7 @@ describe("normalizeProjectUpdateReviews", () => {
       analysis: {
         priority: "medium",
         needsManagerAttention: true,
-        promptVersion: 3,
+        promptVersion: PROJECT_UPDATE_REVIEW_PROMPT_VERSION,
       },
     });
   });
@@ -85,5 +85,18 @@ describe("normalizeProjectUpdateReviews", () => {
     );
 
     expect(result[0]?.analysis.needsManagerAttention).toBe(false);
+  });
+
+  it("ends an over-long summary after a full sentence", () => {
+    const first = "The cover is approved and the layout is at chapter 6 of 18, so it will finish after the January 29 due date.";
+    const [review] = normalizeProjectUpdateReviews(
+      {
+        reviews: [
+          { updateId: "known", summary: `${first} ${"The open tasks are unchanged and ".repeat(10)}`, recommendations: [] },
+        ],
+      },
+      new Set(["known"])
+    );
+    expect(review?.analysis.summary).toBe(first);
   });
 });

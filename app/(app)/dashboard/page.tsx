@@ -8,6 +8,8 @@ import { listAssignableUsers, listProjects } from "@/lib/projects/queries";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { HealthDot } from "@/components/badges";
+import { ProjectGuide } from "@/components/guidance/project-guide";
+import { homePaths } from "@/lib/guidance/project-guide";
 import { MyTasksList } from "@/components/tasks/my-tasks-list";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { StreamedManagerReview, StreamedOnboarding } from "@/components/dashboard/streamed-sections";
@@ -79,13 +81,17 @@ export default async function DashboardPage() {
             </p>
           </div>
         </div>
-        <CreateTaskDialog
-          canManage={can(user, "tasks.manage")}
-          assignees={users.map((u) => ({ id: u.id, name: u.name }))}
-          projects={projectOptions}
-          defaultAssignee={user.id}
-          triggerLabel="Create task"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <ProjectGuide title="Home" home={homePaths(myTasks.length,
+            myTasks.filter(task => task.dueDate && task.dueDate <= todayIso).length, canReviewCorrespondence)} />
+          <CreateTaskDialog
+            canManage={can(user, "tasks.manage")}
+            assignees={users.map((u) => ({ id: u.id, name: u.name }))}
+            projects={projectOptions}
+            defaultAssignee={user.id}
+            triggerLabel="Create task"
+          />
+        </div>
       </section>
 
       <div className="@container/home min-w-0">

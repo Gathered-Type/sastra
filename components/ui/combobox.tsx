@@ -65,14 +65,14 @@ export function Combobox<T extends Option>({
         <ComboboxTrigger
           type="button"
           aria-label={triggerLabel}
-          className={cn("absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", triggerClassName)}
+          className={cn("absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground outline-none transition-colors hover:text-foreground data-open:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", triggerClassName)}
         >
           <ChevronsUpDown aria-hidden className="size-4" />
         </ComboboxTrigger>
       </div>
       <ComboboxContent
         sideOffset={4}
-        className={cn("max-h-[min(18rem,var(--available-height))] w-(--anchor-width) max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md", contentClassName)}
+        className={cn("popup-motion overscroll-contain max-h-[min(18rem,var(--available-height))] w-(--anchor-width) max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md", contentClassName)}
         onClick={event => event.stopPropagation()}
         onPointerDown={event => event.stopPropagation()}
         onKeyDown={event => event.stopPropagation()}
@@ -85,7 +85,7 @@ export function Combobox<T extends Option>({
               value={value}
               label={label}
               disabled={disabled}
-              className={cn("flex min-h-11 cursor-default items-center justify-between gap-3 rounded-sm px-3 py-2.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:text-muted-foreground", optionClassName)}
+              className={cn("flex min-h-11 items-center justify-between gap-3 rounded-sm px-3 py-2.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:text-muted-foreground", optionClassName)}
             >
               {renderOption(value)}
               {showIndicator ? <ComboboxItemIndicator><Check aria-hidden className="size-4 shrink-0" /></ComboboxItemIndicator> : null}

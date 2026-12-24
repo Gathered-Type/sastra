@@ -8,6 +8,7 @@ import { after } from "next/server";
 import { runAgreementIndex } from "@/lib/agreement-chat/indexing";
 import { runScheduledBackupCheck } from "@/lib/backup/service";
 import { reevaluateSharedMouPayments } from "@/lib/agreements/readiness-engine";
+import { runPersonalReminders } from "@/lib/assistant/personal-reminders";
 import { runAssistantReflection } from "@/lib/assistant/reflection";
 import { nextMorningSummaryDue, postDueMorningSummaries } from "@/lib/assistant/morning-summary";
 import { runAfterResponse } from "@/lib/after-response";
@@ -19,7 +20,11 @@ import { db } from "@/lib/db";
 import {
   agreementDocumentChunks,
   agreementDocuments,
+  assistantPersonalReminders,
+  assistantSettings,
   donationImports,
+  emailMessages,
+  emailSearch,
   files,
   notificationEmailQueue,
   securityEvents,
@@ -37,6 +42,8 @@ import {
   notifyDueExternalFollowUps,
   refreshFollowUpSummary,
 } from "@/lib/email/follow-ups";
+import { indexEmailMessages } from "@/lib/email/search-index";
+import { embedPendingEmails } from "@/lib/email/search-embeddings";
 import { runEmailSignalReflection } from "@/lib/email/signal-reflection";
 import {
   closePrinterReplyItems,
@@ -105,6 +112,7 @@ export const CRON_JOB_NAMES = [
   "notification-emails",
   "standup",
   "gmail-poll",
+  "email-search-index",
   "weekly-digest",
   "wiki-search-index",
   "agreement-index",
@@ -116,6 +124,7 @@ export const CRON_JOB_NAMES = [
   "assistant-reflection",
   "database-backup",
   "follow-through",
+  "personal-reminders",
 ] as const;
 
 export type CronJobName = (typeof CRON_JOB_NAMES)[number];
@@ -318,6 +327,32 @@ const weeklyDigest: ScheduledJob = {
  * time). Jobs a few minutes apart keep it awake between them.
  */
 const NIGHTLY = { indexBackstop: "03:10", donationCleanup: "03:10", wikiMediaCleanup: "03:12", securityMonitor: "03:14", assistantReflection: "03:16" } as const;
+
+// An independent lease keeps model latency and outages out of mail capture.
+// Drain new mail first. Revisit old mail when a project or task changes links.
+const emailSearchIndex: ScheduledJob = {
+  name: "email-search-index",
+  async nextDue({ now, lastRunAt, workspace }) {
+    const [dirty] = await db.select({ id: emailMessages.id }).from(emailMessages)
+      .where(sql`${emailMessages.searchIndexDirty}`).limit(1);
+    if (dirty) return intervalDue(now, lastRunAt, MINUTE_MS);
+    if (process.env.EMAIL_SEARCH_EMBEDDINGS_ENABLED === "false") return null;
+    const [waiting] = await db.select({ id: emailSearch.messageId }).from(emailSearch)
+      .where(sql`${emailSearch.embeddingStatus} in ('pending', 'failed')
+        and ${emailSearch.embeddingAttempts} < 3`).limit(1);
+    if (!waiting) return null;
+    return pollingDue(now, lastRunAt, workSchedule(workspace), 5 * MINUTE_MS, HOUR_MS);
+  },
+  async run() {
+    const indexed = await indexEmailMessages();
+    const embedded = await embedPendingEmails();
+    return {
+      ok: true,
+      note: `${indexed} messages indexed, ${embedded} embedded`,
+      result: { indexed, embedded },
+    };
+  },
+};
 
 /**
  * Wiki semantic index: publishing embeds right away, so this is the retry
@@ -825,6 +860,27 @@ const followThrough: ScheduledJob = {
   },
 };
 
+// Personal reminders can fall outside the workspace's normal working hours.
+const personalReminders: ScheduledJob = {
+  name: "personal-reminders",
+  async nextDue() {
+    const [row] = await db.select({ next: assistantPersonalReminders.nextCheckAt })
+      .from(assistantPersonalReminders)
+      .innerJoin(user, eq(user.id, assistantPersonalReminders.userId))
+      .leftJoin(assistantSettings, eq(assistantSettings.userId, user.id))
+      .where(and(
+        eq(assistantPersonalReminders.status, "active"), eq(user.isActive, true),
+        eq(user.isBot, false), sql`coalesce(${assistantSettings.enabled}, true)`,
+      ))
+      .orderBy(assistantPersonalReminders.nextCheckAt).limit(1);
+    return row?.next ?? null;
+  },
+  async run({ now }) {
+    const posted = await runPersonalReminders(now);
+    return { ok: true, note: `${posted} private reminders posted`, result: { posted } };
+  },
+};
+
 const lectioSync: ScheduledJob = {
   name: "lectio-sync",
   async nextDue({ now, lastRunAt, workspace }) {
@@ -853,4 +909,6 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   assistantReflection,
   databaseBackup,
   followThrough,
+  personalReminders,
+  emailSearchIndex,
 ];

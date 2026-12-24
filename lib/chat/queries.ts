@@ -5,9 +5,11 @@ import {
   asc,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   isNull,
+  lte,
   ne,
   notInArray,
   or,
@@ -50,6 +52,7 @@ import {
 
 export type ChatReaction = { emoji: string; count: number; mine: boolean };
 export type ChatMessageView = {
+  clientNonce?: string;
   id: string;
   userId: string | null;
   authorName: string | null;
@@ -97,6 +100,7 @@ export async function getRecentMessages(
       status: chatMessages.status,
       createdAt: chatMessages.createdAt,
       editedAt: chatMessages.editedAt,
+      clientNonce: chatMessages.clientNonce,
     })
     .from(chatMessages)
     .leftJoin(user, eq(user.id, chatMessages.userId))
@@ -183,6 +187,7 @@ export async function getRecentMessages(
     authorImage: r.authorImage,
     content: r.content,
     status: r.status,
+    clientNonce: r.userId === currentUserId ? r.clientNonce ?? undefined : undefined,
     createdAt: r.createdAt.toISOString(),
     editedAt: r.editedAt?.toISOString() ?? null,
     isMine: r.userId === currentUserId,
@@ -200,6 +205,58 @@ export async function getRecentMessages(
       unavailable: true,
     } : null,
   }));
+}
+
+export type OlderMessage = {
+  id: string;
+  authorName: string | null;
+  content: string | null;
+  createdAt: string;
+  attachments: { id: string; name: string }[];
+};
+export type OlderMessageContext = { id: string; messages: OlderMessage[] };
+
+/** How many messages to show on each side of an older message. */
+const OLDER_MESSAGE_NEIGHBORS = 5;
+
+/**
+ * A message from before the recent window, with the conversation around it.
+ * Null when it was deleted or belongs to another chat.
+ */
+export async function getOlderMessage(
+  channelId: string,
+  currentUserId: string,
+  messageId: string
+): Promise<OlderMessageContext | null> {
+  await requireChannelAccess(channelId, currentUserId);
+  const side = (direction: "before" | "after") => db
+    .select({
+      id: chatMessages.id,
+      authorName: user.name,
+      content: chatMessages.content,
+      createdAt: chatMessages.createdAt,
+    })
+    .from(chatMessages)
+    .leftJoin(user, eq(user.id, chatMessages.userId))
+    .where(and(
+      eq(chatMessages.channelId, channelId),
+      isNull(chatMessages.deletedAt),
+      direction === "before" ? lte(chatMessages.id, messageId) : gt(chatMessages.id, messageId)
+    ))
+    .orderBy(direction === "before" ? desc(chatMessages.id) : asc(chatMessages.id))
+    .limit(direction === "before" ? OLDER_MESSAGE_NEIGHBORS + 1 : OLDER_MESSAGE_NEIGHBORS);
+  const [before, after] = await Promise.all([side("before"), side("after")]);
+  if (before[0]?.id !== messageId) return null;
+  const rows = [...before.reverse(), ...after];
+  const attached = await listAttachmentsByTargets("message", rows.map((row) => row.id));
+  return {
+    id: messageId,
+    messages: rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      attachments: (attached.get(row.id) ?? []).map((file) => ({ id: file.fileId, name: file.originalName })),
+    })),
+  };
 }
 
 /** Cheap signature of a channel's recent state; changes on any message/reaction edit. */
@@ -311,6 +368,7 @@ export type ChannelListItem = {
   kind: string;
   unread: number;
   lastMessageAt: string | null;
+  lastVisitedAt: string | null;
 };
 
 export type DirectMessageListItem = {
@@ -320,6 +378,7 @@ export type DirectMessageListItem = {
   image: string | null;
   unread: number;
   lastMessageAt: string | null;
+  lastVisitedAt: string | null;
 };
 
 export type DirectMessageCandidate = {
@@ -333,6 +392,7 @@ export type ProjectChannelListItem = {
   id: string;
   name: string;
   unread: number;
+  lastVisitedAt: string | null;
 };
 
 export type ProjectSidebarChannel = {
@@ -383,8 +443,10 @@ export async function listDirectMessages(
       name: user.name,
       image: user.image,
       unread: sql<number>`count(${chatMessages.id}) filter (
-        where ${chatMessages.id} > coalesce(${channelReads.lastReadMessageId}, '00000000-0000-0000-0000-000000000000'::uuid)
+        where ${chatMessages.userId} is distinct from ${currentUserId}
+          and ${chatMessages.id} > coalesce(${channelReads.lastReadMessageId}, '00000000-0000-0000-0000-000000000000'::uuid)
       )::int`,
+      lastVisitedAt: channelReads.updatedAt,
       lastMessageAt: sql<Date | null>`max(${chatMessages.createdAt})`,
     })
     .from(myDirectMembership)
@@ -419,6 +481,7 @@ export async function listDirectMessages(
     )
     .where(eq(myDirectMembership.userId, currentUserId))
     .groupBy(
+      channelReads.updatedAt,
       chatChannels.id,
       user.id,
       user.name,
@@ -433,6 +496,7 @@ export async function listDirectMessages(
   return rows
     .map((row) => ({
       ...row,
+      lastVisitedAt: row.lastVisitedAt?.toISOString() ?? null,
       lastMessageAt: serializeActivityTimestamp(row.lastMessageAt),
     }))
     .sort(compareConversationActivity);
@@ -465,11 +529,12 @@ export async function listProjectChannels(
 ): Promise<ProjectChannelListItem[]> {
   await ensureProjectChatChannels(projectId);
 
-  return db
+  const rows = await db
     .select({
       id: chatChannels.id,
       name: chatChannels.name,
       unread: sql<number>`count(${chatMessages.id})::int`,
+      lastVisitedAt: channelReads.updatedAt,
     })
     .from(chatChannels)
     .leftJoin(
@@ -483,11 +548,13 @@ export async function listProjectChannels(
       chatMessages,
       sql`${chatMessages.channelId} = ${chatChannels.id}
         and ${chatMessages.deletedAt} is null
+        and ${chatMessages.userId} is distinct from ${currentUserId}
         and ${chatMessages.id} > coalesce(${channelReads.lastReadMessageId}, '00000000-0000-0000-0000-000000000000'::uuid)`
     )
     .where(and(eq(chatChannels.projectId, projectId), eq(chatChannels.kind, "project"), projectChatAccessCondition(projectId, currentUserId)))
-    .groupBy(chatChannels.id, chatChannels.name)
+    .groupBy(chatChannels.id, chatChannels.name, channelReads.updatedAt)
     .orderBy(projectChannelOrderSql(), asc(chatChannels.name));
+  return rows.map(row => ({ ...row, lastVisitedAt: row.lastVisitedAt?.toISOString() ?? null }));
 }
 
 const CHANNEL_SORT = new Map(
@@ -517,7 +584,8 @@ export async function listProjectChatSummaries(
       pinnedAt: projectChatPins.createdAt,
       lastVisitedAt: channelReads.updatedAt,
       unread: sql<number>`count(${chatMessages.id}) filter (
-        where ${chatMessages.id} > coalesce(${channelReads.lastReadMessageId}, '00000000-0000-0000-0000-000000000000'::uuid)
+        where ${chatMessages.userId} is distinct from ${currentUserId}
+          and ${chatMessages.id} > coalesce(${channelReads.lastReadMessageId}, '00000000-0000-0000-0000-000000000000'::uuid)
       )::int`,
       lastMessageAt: sql<Date | null>`max(${chatMessages.createdAt})`,
     })
@@ -641,6 +709,7 @@ export async function listChannels(
       name: chatChannels.name,
       kind: chatChannels.kind,
       unread: sql<number>`count(${chatMessages.id})::int`,
+      lastVisitedAt: channelReads.updatedAt,
       lastMessageAt: sql<Date | null>`max(${chatMessages.createdAt})`,
     })
     .from(chatChannels)
@@ -662,6 +731,7 @@ export async function listChannels(
       chatMessages,
       sql`${chatMessages.channelId} = ${chatChannels.id}
         and ${chatMessages.deletedAt} is null
+        and ${chatMessages.userId} is distinct from ${currentUserId}
         and ${chatMessages.id} > coalesce(${channelReads.lastReadMessageId}, '00000000-0000-0000-0000-000000000000'::uuid)`
     )
     .where(
@@ -679,6 +749,7 @@ export async function listChannels(
       )
     )
     .groupBy(
+      channelReads.updatedAt,
       chatChannels.id,
       chatChannels.name,
       chatChannels.kind,
@@ -689,6 +760,7 @@ export async function listChannels(
   return dedupeAndSortTeamChannels(
     rows.map((row) => ({
       ...row,
+      lastVisitedAt: row.lastVisitedAt?.toISOString() ?? null,
       lastMessageAt: serializeActivityTimestamp(row.lastMessageAt),
     }))
   );

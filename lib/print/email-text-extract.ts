@@ -1,17 +1,19 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { aiStructured } from "@/lib/ai/openrouter";
 import { localDocumentGuidance } from "@/lib/document-learning/service";
 import { db } from "@/lib/db";
-import { printRuns } from "@/lib/db/schema";
+import { printQuotes, printRuns } from "@/lib/db/schema";
 import { currencyStatedIn, selfCheckFlags } from "@/lib/print/cross-check";
 import {
   parsedTextQuotes,
   quoteExtractionText,
 } from "@/lib/print/email-text-quote";
 import { upsertEmailSuggestedQuote } from "@/lib/print/extract";
+import { relinkTextQuotes } from "./relink-text-quotes";
+import { suggestedQuoteValues } from "@/lib/print/suggested-quote-values";
 import { reconcileTextQuotes } from "@/lib/print/text-quote-reconcile";
 import {
   bumpJobAttempt,
@@ -189,6 +191,78 @@ export async function extractTextQuoteSuggestions(input: {
 }
 
 /**
+ * Older releases let a different thread replace a suggestion on the same run.
+ * Only fill absent, explicitly priced tiers. Never replay an old price over a
+ * revision, a manager edit, or a review decision, even if two repairs race.
+ */
+async function restoreMissingTextTiers(
+  run: { id: string; projectId: string; contactId: string | null },
+  quotes: ParsedPrinterQuote[],
+  sourceText: string,
+  source: { sourceThreadId: string; sourceMessageId: string; actorUserId: string | null },
+): Promise<{ created: number }> {
+  const { sourceThreadId, sourceMessageId, actorUserId } = source;
+  const priced = quotes.filter(
+    (quote) => quote.kind === "quote" && quote.quantityCps && quote.unitPrice
+  );
+  if (!priced.length) return { created: 0 };
+
+  const existing = await db
+    .select({
+      quantity: printQuotes.quantityCps,
+      messageId: printQuotes.sourceMessageId,
+      originalQuantity: sql<string | null>`${printQuotes.rawExtract}->>'quantityCps'`,
+    })
+    .from(printQuotes)
+    .where(
+      and(
+        // A corrected project link leaves reviewed prices on the original run.
+        // Those decisions still cover this message on subsequent retries.
+        eq(printQuotes.sourceThreadId, sourceThreadId),
+        or(
+          eq(printQuotes.sourceMessageId, sourceMessageId),
+          and(eq(printQuotes.runId, run.id), inArray(printQuotes.kind, ["quote", "invoice"]))
+        )
+      )
+    );
+  const covered = new Set(existing.map((row) => row.quantity));
+  // A manager may have corrected the quantity since extraction.
+  for (const row of existing) {
+    if (row.messageId === sourceMessageId && row.originalQuantity) {
+      covered.add(Number(row.originalQuantity));
+    }
+  }
+  const missing = priced.filter((quote) => !covered.has(quote.quantityCps));
+  if (!missing.length) return { created: 0 };
+
+  const currencyStated = currencyStatedIn(sourceText);
+  const values = missing.map((quote) =>
+    suggestedQuoteValues(run, quote, actorUserId, {
+      sourceThreadId,
+      sourceMessageId,
+      extractionSource: "regex",
+      reviewFlags: withQuoteSourceFlag(
+        [
+          {
+            field: "_extraction",
+            kind: "regex_recovered",
+            note: "Recovered this price from the original email. Check it before accepting.",
+          },
+          ...selfCheckFlags(quote, { currencyStated }),
+        ],
+        sourceText
+      ),
+    })
+  );
+  const inserted = await db
+    .insert(printQuotes)
+    .values(values)
+    .onConflictDoNothing()
+    .returning({ id: printQuotes.id });
+  return { created: inserted.length };
+}
+
+/**
  * AI-first extraction of printer quote tiers from an email body, cross-checked
  * against the regex parser. Runs only when the text is quote-like (the regex
  * parser found quote values) to control cost. On AI failure it falls back to the
@@ -198,12 +272,18 @@ export async function extractTextQuoteSuggestions(input: {
 export async function runTextQuoteExtraction(input: {
   bodyText: string | null;
   includeQuotedHistory?: boolean;
+  restoreMissingTiers?: boolean;
   projectId: string;
   runId: string;
   sourceThreadId?: string | null;
   sourceMessageId?: string | null;
   actorUserId: string | null;
-}): Promise<{ created: number }> {
+}): Promise<{
+  created: number;
+  moved?: number;
+  previousProjectSlug?: string;
+  relinkBlocked?: boolean;
+}> {
   const sourceText = quoteExtractionText(input.bodyText, {
     includeQuotedHistory: input.includeQuotedHistory,
   });
@@ -232,7 +312,28 @@ export async function runTextQuoteExtraction(input: {
       sourceThreadId: input.sourceThreadId,
       sourceMessageId: input.sourceMessageId,
     });
-    if (!isNew && job.status === "succeeded") return { created: 0 };
+    const changedProject = job.runId !== run.id && job.projectId !== run.projectId;
+    if (!isNew && (job.status === "succeeded" || changedProject)) {
+      if (!input.restoreMissingTiers || !input.sourceThreadId) return { created: 0 };
+      // A different run on the same project may be a reprint.
+      if (!changedProject && job.runId !== run.id) return { created: 0 };
+
+      let transfer = null;
+      if (changedProject) {
+        // Only a manager reprocessing a corrected link can move pending prices.
+        if (!input.actorUserId) return { created: 0 };
+        if (job.status !== "pending") {
+          transfer = await relinkTextQuotes(job, run, input.sourceThreadId, input.sourceMessageId);
+        }
+        if (!transfer) return { created: 0, relinkBlocked: true };
+      }
+      const restored = await restoreMissingTextTiers(run, regexQuotes, sourceText, {
+        sourceThreadId: input.sourceThreadId,
+        sourceMessageId: input.sourceMessageId,
+        actorUserId: input.actorUserId,
+      });
+      return { ...restored, ...transfer };
+    }
     jobId = job.id;
     await bumpJobAttempt(jobId);
   }

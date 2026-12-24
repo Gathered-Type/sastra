@@ -28,6 +28,7 @@ import type {
 } from "./print-funding";
 import { listProjectFundingSummaries } from "./funding-queries";
 import type { BookFormatEvidence } from "./book-format";
+import { projectOptionLabel } from "./visibility";
 import { serializeActivityTimestamp } from "./activity-time";
 
 export type ProjectListItem = {
@@ -64,20 +65,80 @@ export type ProjectListItem = {
   activeReprintDoneTasks: number;
 };
 
-/** All projects with task-progress + member-count rollups (one cheap pass). */
+// Pickers include closed projects in the same order as the portfolio, but
+// don't need funding, activity, membership, or task rollups.
+export async function listProjectOptions() {
+  const rows = await db
+    .select({ id: projects.id, title: projects.title, status: projects.status })
+    .from(projects)
+    .orderBy(desc(projects.createdAt));
+  return rows.map((row) => ({ id: row.id, name: projectOptionLabel(row) }));
+}
+
+function projectHealth(
+  project: { healthComputedAt: Date | null; healthStatus: string | null },
+  count: number,
+  critical: number
+) {
+  if (!project.healthComputedAt) return project.healthStatus;
+  return critical > 0 ? "red" : count > 0 ? "amber" : "green";
+}
+
+/** The due-date queue only needs live, undated projects and their health. */
+export async function listProjectsMissingDueDates() {
+  const rows = await db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      title: projects.title,
+      status: projects.status,
+      healthStatus: projects.healthStatus,
+      healthComputedAt: projects.healthComputedAt,
+      count: sql<number>`count(${blockers.id})::int`,
+      critical: sql<number>`count(*) filter (where ${blockers.severity} = 'critical')::int`,
+    })
+    .from(projects)
+    .leftJoin(blockers, and(
+      eq(blockers.projectId, projects.id),
+      eq(blockers.isResolved, false),
+      ne(blockers.type, "overdue_dependency")
+    ))
+    .where(and(isNull(projects.dueDate), inArray(projects.status, ["planning", "active", "on_hold"])))
+    .groupBy(projects.id)
+    .orderBy(desc(projects.createdAt));
+  return rows.sort((a, b) => a.title.localeCompare(b.title)).map(row => ({
+    id: row.id, slug: row.slug, title: row.title, status: row.status,
+    healthStatus: projectHealth(row, row.count, row.critical),
+  }));
+}
+
+/** All projects with task-progress + member-count rollups. */
 export async function listProjects(
   options: { includeDashboardActivity?: boolean } = {}
 ): Promise<ProjectListItem[]> {
   const rows = await db
-    .select()
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      title: projects.title,
+      createdAt: projects.createdAt,
+      updatedAt: projects.updatedAt,
+      kind: projects.kind,
+      printFundingStatus: projects.printFundingStatus,
+      videoProductionMode: projects.videoProductionMode,
+      status: projects.status,
+      priority: projects.priority,
+      startDate: projects.startDate,
+      dueDate: projects.dueDate,
+      healthComputedAt: projects.healthComputedAt,
+      healthStatus: projects.healthStatus,
+    })
     .from(projects)
     .orderBy(desc(projects.createdAt));
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.id);
-  const fundingSummariesPromise = listProjectFundingSummaries(ids);
-
-  const taskCounts = await db
+  const taskCountsQuery = db
     .select({
       projectId: tasks.projectId,
       total: sql<number>`count(*)::int`,
@@ -91,7 +152,7 @@ export async function listProjects(
     .union(db.select({ projectId: projectMembers.projectId, userId: projectMembers.userId }).from(projectMembers))
     .union(db.select({ projectId: projectManagers.projectId, userId: projectManagers.userId }).from(projectManagers))
     .as("project_roster");
-  const memberCounts = await db
+  const memberCountsQuery = db
     .select({ projectId: projectRoster.projectId, members: sql<number>`count(distinct ${projectRoster.userId})::int` })
     .from(projectRoster)
     .innerJoin(user, eq(user.id, projectRoster.userId))
@@ -99,6 +160,8 @@ export async function listProjects(
     .groupBy(projectRoster.projectId);
 
   const [
+    taskCounts,
+    memberCounts,
     blockerCounts,
     reprintRows,
     rightsDeadlineRows,
@@ -108,6 +171,8 @@ export async function listProjects(
     latestStatusUpdateRows,
     fundingSummaries,
   ] = await Promise.all([
+    taskCountsQuery,
+    memberCountsQuery,
     db
       .select({
         projectId: blockers.projectId,
@@ -208,7 +273,7 @@ export async function listProjects(
           )
           .orderBy(projectUpdates.projectId, desc(projectUpdates.createdAt))
       : Promise.resolve([]),
-    fundingSummariesPromise,
+    listProjectFundingSummaries(ids),
   ]);
 
   const taskMap = new Map(taskCounts.map((t) => [t.projectId, t]));
@@ -277,13 +342,7 @@ export async function listProjects(
       currency: "USD",
     };
     const rights = rightsMap.get(p.id);
-    const healthStatus = p.healthComputedAt
-      ? (blockerSummary?.critical ?? 0) > 0
-        ? "red"
-        : blockerCount > 0
-          ? "amber"
-          : "green"
-      : p.healthStatus;
+    const healthStatus = projectHealth(p, blockerCount, blockerSummary?.critical ?? 0);
     return {
       id: p.id,
       slug: p.slug,
@@ -368,6 +427,22 @@ export const getProjectHeader = cache(async (slug: string) => {
     } satisfies BookFormatEvidence,
   };
 });
+
+// The board loads its own scoped tasks. Avoid fetching every task a second
+// time along with all units and project members just to populate the editor.
+export async function getTaskBoardProject(slug: string) {
+  const rows = await db
+    .select({
+      project: { id: projects.id, kind: projects.kind, driveFolderId: projects.driveFolderId },
+      phase: { id: phases.id, name: phases.name },
+    })
+    .from(projects)
+    .leftJoin(phases, eq(phases.projectId, projects.id))
+    .where(eq(projects.slug, slug))
+    .orderBy(asc(phases.orderIndex));
+  if (!rows.length) return null;
+  return { project: rows[0].project, phases: rows.flatMap(({ phase }) => phase ? [phase] : []) };
+}
 
 export async function getProjectBySlug(slug: string) {
   const [project] = await db

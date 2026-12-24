@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import type { ProjectChannelListItem } from "@/lib/chat/queries";
+import { useChatReadReceipts, withSavedChannelRead } from "@/lib/chat/read-client";
 import { TabScroller } from "@/components/cockpit";
 import { useChatNavigation } from "@/components/chat/chat-navigation-context";
 import { TabLink } from "@/components/tab-link";
@@ -26,20 +27,24 @@ export function ProjectChannelTabs({
   slug,
   channels,
   activeId,
+  currentUserId,
   mode = "project",
   onChannelNavigate,
 }: {
   slug: string;
   channels: ProjectChannelListItem[];
   activeId: string;
+  currentUserId: string;
   mode?: "project" | "chat";
   onChannelNavigate?: (channelId: string) => void;
 }) {
   const { beginNavigation } = useChatNavigation();
+  const { channels: savedReads } = useChatReadReceipts(currentUserId);
 
   return (
     <TabScroller aria-label="Project chat channels">
-      {channels.map((channel) => {
+      {channels.map((source) => {
+        const channel = withSavedChannelRead(source, savedReads);
         const active = channel.id === activeId;
         const Icon = ICONS[channel.name.toLowerCase()] ?? Hash;
         return (

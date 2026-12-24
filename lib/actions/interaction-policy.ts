@@ -9,7 +9,7 @@ export type MutationInteractionMode =
 // `sync*` are silent, idempotent background reconciliations (no user gesture,
 // no pending/progress UI) — treated like reads for the interaction contract.
 const READ = /^(reviewPrintWirePayment|get|list|load|current|is[A-Z]|sync|pushSupported)/;
-const READ_ACTIONS = new Set(["previewDefaultProjectPeople", "markChannelRead", "readSchedule", "reviewLectioLink", "reviewSeriesBookCosts", "findLectioProjectMatches", "permissionState", "wikiUploadError"]); // signed review reads; permissionState is a synchronous browser permission read
+const READ_ACTIONS = new Set(["previewDefaultProjectPeople", "markChannelRead", "markAssistantRead", "readSchedule", "reviewLectioLink", "reviewSeriesBookCosts", "findLectioProjectMatches", "permissionState", "wikiUploadError"]); // signed review reads; permissionState is a synchronous browser permission read
 const DESTRUCTIVE = /^(delete|remove|revoke|clear|discard|trash)/;
 const PROGRESS = /^(send|submit|draft|generate|publish|refresh|reprocess|repair|retry|upload|extract|startParse|startNow|startReprint|resume|applyImport|commitImport|attachAgreement|createImport|createProjectsFrom|enablePush|disablePush|runAssistant|request|invite|learn|seed)/;
 const PROGRESS_ACTIONS = new Set([

@@ -6,9 +6,11 @@ vi.mock("@/lib/db", () => ({ db: mocks }));
 vi.mock("@/lib/auth/guards", () => ({ requireDonationAdmin: mocks.auth }));
 vi.mock("@/lib/workspace/module-guard", () => ({ requireWorkspaceModule: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/agreements/readiness-engine", () => ({ reevaluateSharedMouPayments: vi.fn() }));
+vi.mock("@/lib/after-response", () => ({ runAfterResponse: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { confirmDonationMouPaymentMatch } from "./actions";
 import { revalidatePath } from "next/cache";
+import { runAfterResponse } from "@/lib/after-response";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const input = { allocationId: id(1), paymentId: id(2), expectedPaymentAmount: 2630, expectedReceiptAmount: 2742.63, differenceReason: "Sample reason for the increased receipt." };
@@ -46,6 +48,7 @@ beforeEach(() => {
   mocks.update.mockImplementation((table) => ({ set: (value: Record<string, unknown>) => {
     const name = getTableName(table);
     writes.push({ table: name, value });
+    if (name === "project_updates") return { where: () => query([{ projectId: id(4) }]) };
     return { where: () => query(losePaymentRace && name === "mou_payments" ? [] : [{ id: id(2) }]) };
   } }));
   mocks.insert.mockImplementation((table) => ({ values: async (value: Record<string, unknown>) => {
@@ -64,7 +67,9 @@ describe("linking an existing donation to a different scheduled amount", () => {
     expect(await confirmDonationMouPaymentMatch(input)).toEqual({});
     expect(writes.find((row) => row.table === "mou_payments")?.value).toMatchObject({ receiptId: id(5), readinessStatus: "received" });
     expect(writes.find((row) => row.table === "mou_payments")?.value).not.toHaveProperty("amount");
-    expect(writes.map((row) => row.table)).toEqual(["mou_payments", "donation_allocations", "donation_reviews"]);
+    expect(writes.map((row) => row.table)).toEqual(["mou_payments", "donation_allocations", "donation_reviews", "project_updates"]);
+    expect(writes.at(-1)?.value).toEqual({ aiAnalysis: null, aiAnalyzedAt: null, aiReviewedAt: null });
+    expect(runAfterResponse).toHaveBeenCalledOnce();
     const review = writes.find((row) => row.table === "donation_reviews")?.value;
     expect(review?.reason).toContain("Scheduled USD 2630.00; received USD 2742.63; difference 112.63");
     expect(review?.nextAllocations).toEqual([expect.objectContaining({ amount: "2742.63", mouPaymentId: input.paymentId })]);
@@ -126,11 +131,13 @@ describe("linking an existing donation to a different scheduled amount", () => {
     failAudit = true;
     expect((await confirmDonationMouPaymentMatch(input)).error).toBe("Audit unavailable");
     expect(writes).toEqual([]);
+    expect(runAfterResponse).not.toHaveBeenCalled();
   });
   it("makes retries idempotent after the receipt has been linked", async () => {
     Object.assign(match, { currentPaymentId: input.paymentId, paymentReceiptId: id(5), paymentPaidAt: new Date() });
     expect(await confirmDonationMouPaymentMatch(input)).toEqual({});
     expect(writes).toEqual([]);
+    expect(runAfterResponse).not.toHaveBeenCalled();
   });
   it("requires a donation admin before reading or linking financial records", async () => {
     mocks.auth.mockRejectedValue(new Error("Forbidden"));

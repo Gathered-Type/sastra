@@ -1,6 +1,7 @@
 import { ViewTransition, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
+import { projectToolbar } from "@/components/projects/project-toolbar-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ConversationHeader } from "@/components/chat/conversation-header";
@@ -255,28 +256,32 @@ export function ProjectsSkeleton() {
               <Skeleton className="h-5 w-72 max-w-full" />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 sm:justify-end">
+          <div className="grid grid-cols-2 gap-2 max-sm:*:h-11 max-sm:*:w-full sm:flex sm:flex-wrap sm:justify-end">
             {["w-28", "w-32", "w-40", "w-36"].map((width) => (
               <Skeleton key={width} className={cn("h-10 rounded-lg pointer-coarse:h-11", width)} />
             ))}
           </div>
         </div>
         <div className="surface-shadow space-y-3 rounded-xl border bg-card p-3 sm:p-4">
-          <div className="space-y-3 @[76rem]/projects:hidden">
+          <div className={projectToolbar.compact}>
             <Skeleton className="h-11 w-full rounded-lg" />
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_minmax(14rem,18rem)]">
+            <div className={projectToolbar.actions}>
               <Skeleton className="h-11 rounded-lg" />
               <Skeleton className="h-11 rounded-lg" />
             </div>
           </div>
-          <div className="hidden gap-3 @[76rem]/projects:grid @[76rem]/projects:grid-cols-[minmax(12.5rem,1fr)_7.75rem_8rem_11.25rem_9.25rem_13.75rem_auto]">
+          <div className={projectToolbar.expanded}>
             {Array.from({ length: 7 }).map((_, index) => (
-              <Skeleton key={index} className="h-10 rounded-lg last:w-20" />
+              <Skeleton key={index} className="h-10 rounded-lg last:w-20 pointer-coarse:h-11" />
             ))}
           </div>
-          <div className="flex h-8 items-center border-t pt-3 sm:h-11 @[76rem]/projects:h-8">
-            <Skeleton className="h-4 w-36" />
+          <div className="flex items-center border-t pt-3">
+            <Skeleton className="h-5 w-36" />
           </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-16" />
         </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4">
           {Array.from({ length: 6 }).map((_, index) => (

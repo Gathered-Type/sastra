@@ -41,6 +41,10 @@ function addMonthsClamped(
   return fmt(ny, nm, nd);
 }
 
+function monthStep(frequency: Exclude<Frequency, "weekly">) {
+  return frequency === "monthly" ? 1 : frequency === "quarterly" ? 3 : 12;
+}
+
 /** The k-th occurrence (k >= 0) of a rule, computed from the anchor. */
 export function occurrenceDate(
   anchor: string,
@@ -53,8 +57,7 @@ export function occurrenceDate(
     dt.setUTCDate(dt.getUTCDate() + 7 * k);
     return fmt(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
   }
-  const step = frequency === "monthly" ? 1 : frequency === "quarterly" ? 3 : 12;
-  return addMonthsClamped(y, m, d, step * k);
+  return addMonthsClamped(y, m, d, monthStep(frequency) * k);
 }
 
 /**
@@ -68,15 +71,23 @@ export function nextDueDate(
   today: string,
   endDate?: string | null
 ): string | null {
-  const CAP = 6000; // ~115 years of weeks; bounds a dormant rule's scan
-  for (let k = 0; k < CAP; k++) {
-    const occ = occurrenceDate(anchor, frequency, k);
-    if (occ >= today) {
-      if (endDate && occ > endDate) return null;
-      return occ;
-    }
+  const CAP = 6000; // Preserve the existing occurrence horizon.
+  const start = parseYmd(anchor);
+  const now = parseYmd(today);
+  const elapsed = frequency === "weekly"
+    ? (Date.UTC(now.y, now.m - 1, now.d) - Date.UTC(start.y, start.m - 1, start.d)) / (7 * 86_400_000)
+    : ((now.y - start.y) * 12 + now.m - start.m) / monthStep(frequency);
+  // Check the current period before advancing. Month-end clamping must
+  // always use the original anchor, including after a leap day.
+  let k = Math.max(0, Math.floor(elapsed));
+  if (!Number.isFinite(k) || k >= CAP) return null;
+  let due = occurrenceDate(anchor, frequency, k);
+  if (due < today) {
+    k += 1;
+    if (k >= CAP) return null;
+    due = occurrenceDate(anchor, frequency, k);
   }
-  return null;
+  return endDate && due > endDate ? null : due;
 }
 
 /**

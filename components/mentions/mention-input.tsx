@@ -9,7 +9,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { createPortal } from "react-dom";
+import { bindLayer, supportsTopLayer } from "@ui-sdk/core";
+import { createPortal, flushSync } from "react-dom";
 import { Loader2, Users } from "lucide-react";
 
 import { getMentionTargets } from "@/lib/mentions/actions";
@@ -117,7 +118,6 @@ export function MentionInput({
   const [fetched, setFetched] = useState<MentionTarget[] | null>(null);
   const [loading, setLoading] = useState(false);
   const loadStartedRef = useRef(false);
-  const insertingRef = useRef(false);
 
   const [active, setActive] = useState<ActiveQuery | null>(null);
   const [dismissedStart, setDismissedStart] = useState<number | null>(null);
@@ -198,7 +198,8 @@ export function MentionInput({
     const el = ref.current;
     if (!el) return;
     const found = detectActiveQuery(value, el.selectionStart ?? value.length);
-    setActive(found);
+    // A keyup often sees the same token just handled by the input event.
+    setActive(current => current?.start === found?.start && current?.query === found?.query ? current : found);
     if (found) loadMembers();
     if (!found) setDismissedStart(null);
   }, [value, loadMembers]);
@@ -206,7 +207,6 @@ export function MentionInput({
   const handleChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const next = event.target.value;
     onChange(next);
-    if (insertingRef.current) return;
     const found = detectActiveQuery(next, event.target.selectionStart ?? next.length);
     setActive(found);
     setActiveIndex(0);
@@ -228,19 +228,31 @@ export function MentionInput({
     const nextValue = before + token + after;
     const nextCaret = before.length + token.length;
 
-    insertingRef.current = true;
-    onChange(nextValue);
-    setActive(null);
-    setDismissedStart(null);
-    requestAnimationFrame(() => {
-      const node = ref.current;
-      if (node) {
-        node.focus();
-        node.setSelectionRange(nextCaret, nextCaret);
-      }
-      insertingRef.current = false;
+    // Place the caret before the next keystroke. Waiting for a frame could move
+    // it back over text typed in the meantime and miss a new "@".
+    flushSync(() => {
+      onChange(nextValue);
+      setActive(null);
+      setDismissedStart(null);
     });
+    el.focus();
+    el.setSelectionRange(nextCaret, nextCaret);
   };
+
+  // A body portal sits behind modal dialogs. Keep the list inside the dialog
+  // and above its scrolling content without moving focus out of the textarea.
+  const queryStart = active?.start;
+  const bindMenu = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    return bindLayer(node, {
+      topLayer: true,
+      contains: (target) => !!ref.current?.contains(target),
+      onDismiss(reason) {
+        if (reason === "escape-key") setDismissedStart(queryStart ?? null);
+        else setActive(null);
+      },
+    });
+  }, [queryStart]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -260,24 +272,20 @@ export function MentionInput({
         insertMention(results[highlighted] ?? results[0]);
         return;
       }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setDismissedStart(active?.start ?? null);
-        return;
-      }
     }
     onKeyDown?.(event);
   };
 
   const menu =
     open && active && menuPos && typeof document !== "undefined"
-      ? createPortal(
+      ? (
           <div
+            ref={bindMenu}
             id={menuId}
             role="listbox"
             aria-label="Mention suggestions"
             className={cn(
-              "fixed z-50 overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10",
+              "fixed inset-auto z-50 m-0 overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10",
               "animate-in fade-in-0 zoom-in-95 duration-100 motion-reduce:animate-none"
             )}
             style={{
@@ -347,8 +355,7 @@ export function MentionInput({
                 ))}
               </ul>
             )}
-          </div>,
-          document.body
+          </div>
         )
       : null;
 
@@ -374,7 +381,7 @@ export function MentionInput({
         aria-controls={open ? menuId : undefined}
         aria-activedescendant={open && results.length > 0 ? `${menuId}-${highlighted}` : undefined}
       />
-      {menu}
+      {menu && !supportsTopLayer() ? createPortal(menu, document.body) : menu}
     </div>
   );
 }

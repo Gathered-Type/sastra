@@ -516,6 +516,10 @@
 
 - PUT
 
+## `app/api/projects/[slug]/search/route.ts`
+
+- GET, dynamic
+
 ## `app/api/push/public-key/route.ts`
 
 - GET, dynamic
@@ -776,6 +780,10 @@
 
 - BudgetSetupGuide, SetupPartnerOption
 
+## `components/budget/budget-update-guide.tsx`
+
+- BudgetUpdateGuide
+
 ## `components/budget/cashflow-card.tsx`
 
 - CashflowCard
@@ -856,6 +864,10 @@
 
 - ShippingEstimateEditor
 
+## `components/budget/use-budget-guide.ts`
+
+- useBudgetGuide
+
 ## `components/chat/channel-list.tsx`
 
 - ChannelList
@@ -900,6 +912,10 @@
 
 - FrequentReactionsContext, FrequentReactionsProvider
 
+## `components/chat/linked-message.tsx`
+
+- LinkedMessage, LinkedMessageTarget
+
 ## `components/chat/message-actions.tsx`
 
 - MessageActions
@@ -914,7 +930,7 @@
 
 ## `components/chat/message-pins.tsx`
 
-- MessagePinsProvider, PinnedMessagesButton, useMessagePins
+- MessagePinsProvider, PinnedMessagesButton, revealMessage, useMessagePins
 
 ## `components/chat/message-reactions.tsx`
 
@@ -1104,6 +1120,10 @@
 
 - GuidedStep, GuidedSteps
 
+## `components/guidance/project-guide.tsx`
+
+- ProjectGuide
+
 ## `components/guidance/step-list.tsx`
 
 - StepList
@@ -1160,13 +1180,17 @@
 
 - LectioLinkReview
 
+## `components/lectio/mapping-select.tsx`
+
+- MappingSelect, publishingStages
+
 ## `components/lectio/people-settings.tsx`
 
 - PeopleSettings
 
 ## `components/lectio/project-match-dialog.tsx`
 
-- ProjectConnectionChoice, ProjectMatchDialog
+- ProjectConnectionChoice, ProjectMatchDialog, useProjectMatches
 
 ## `components/lectio/project-translation.tsx`
 
@@ -1212,6 +1236,10 @@
 
 - NavigationBadgesProvider, useNavigationBadgeAdjustment, useNavigationBadges
 
+## `components/navigation-feedback.tsx`
+
+- NavigationFeedback
+
 ## `components/navigation-icons.ts`
 
 - navigationIcons
@@ -1223,6 +1251,10 @@
 ## `components/notifications/notification-bell.tsx`
 
 - NotificationBell
+
+## `components/notifications/notification-row.tsx`
+
+- NotificationRow
 
 ## `components/notifications/notifications-list.tsx`
 
@@ -1388,6 +1420,10 @@
 
 - ProjectPeopleManager
 
+## `components/projects/project-search.tsx`
+
+- ProjectSearch
+
 ## `components/projects/project-settings-dialog.tsx`
 
 - ProjectSettingsDialog
@@ -1407,6 +1443,10 @@
 ## `components/projects/project-title-context.tsx`
 
 - ProjectTitleHeading, ProjectTitleProvider, useProjectTitle
+
+## `components/projects/project-toolbar-layout.ts`
+
+- projectToolbar
 
 ## `components/projects/project-workspace-frame.tsx`
 
@@ -1495,6 +1535,10 @@
 ## `components/settings/ai-usage-report.tsx`
 
 - AiUsageReport
+
+## `components/settings/assistant-chat-toggle.tsx`
+
+- AssistantChatToggle
 
 ## `components/settings/assistant-learning-manager.tsx`
 
@@ -1616,6 +1660,10 @@
 
 - RolesManager
 
+## `components/settings/save-status.tsx`
+
+- SaveStatus, useSettingsDraft
+
 ## `components/settings/security-manager.tsx`
 
 - SecurityManager
@@ -1647,6 +1695,10 @@
 ## `components/settings/team-manager.tsx`
 
 - TeamManager
+
+## `components/settings/team-number-input.tsx`
+
+- TeamNumberInput
 
 ## `components/settings/templates-manager.tsx`
 
@@ -1784,7 +1836,7 @@
 
 - TaskCompleteButton
 
-## `components/tasks/task-detail-dialog.tsx`
+## `components/tasks/task-detail.tsx`
 
 - TaskDetailDialog
 
@@ -1847,6 +1899,18 @@
 ## `components/ui/help-tip.tsx`
 
 - HelpTip
+
+## `components/ui/highlight.tsx`
+
+- Highlight
+
+## `components/ui/progress.tsx`
+
+- Progress
+
+## `components/ui/search-input.tsx`
+
+- SearchInput
 
 ## `components/ui/searchable-picker.tsx`
 
@@ -2094,11 +2158,11 @@
 
 ## `lib/ai/typesafe.ts`
 
-- JevJudgeInput, JevMetering, jevCostUsd, jevJudge, shouldUseJev, summarizeAnswers, typesafeConfigured
+- JEV_VERSION, JEV_VERSION_1_16, JevJudgeInput, JevMetering, jevCostUsd, jevJudge, shouldUseJev, summarizeAnswers, typesafeConfigured
 
 ## `lib/ai/usage-actions.ts`
 
-- updateAiUsageSettings, updateTypesafeEnabled
+- updateAiUsageSettings, updateAssistantChatEnabled, updateTypesafeEnabled
 
 ## `lib/ai/usage-costs.ts`
 
@@ -2110,7 +2174,7 @@
 
 ## `lib/ai/usage.ts`
 
-- AiBudgetExceededError, AiMetering, AiUsageProvider, AiUsageScope, assertCloudflareBudget, assertWorkspaceAiBudget, cloudflareMonthSpendUsd, getAiUsageSettings, getCloudflareBudgetStatus, getR2CurrentMonthlyEstimate, getWorkspaceAiBudgetStatus, recordAiUsage, recordR2Operation, workspaceAiMonthSpendUsd
+- AiBudgetExceededError, AiMetering, AiUsageProvider, AiUsageScope, assertCloudflareBudget, assertWorkspaceAiBudget, cloudflareMonthSpendUsd, getAiUsageSettings, getCloudflareBudgetStatus, getR2CurrentMonthlyEstimate, getWorkspaceAiBudgetStatus, recordAiUsage, recordR2Operation, workspaceAiMonthSpendUsd, workspaceOpenRouterEvent
 
 ## `lib/app-hostname.ts`
 
@@ -2118,7 +2182,7 @@
 
 ## `lib/assistant/actions.ts`
 
-- AssistantSnapshot, approveAllAssistantActions, approveAssistantAction, clearAssistantMemory, clearAssistantThread, declineAssistantAction, editAssistantMemoryFact, getAssistantSnapshot, rateAssistantMessage, reviewAssistantMemoryFact, sendAssistantMessage, setAssistantBudget, setAssistantEnabled, setAssistantMemoryEnabled, setMorningSummaryPreferences, updateAssistantAction
+- AssistantSnapshot, approveAllAssistantActions, approveAssistantAction, clearAssistantMemory, clearAssistantThread, declineAssistantAction, editAssistantMemoryFact, getAssistantSnapshot, getLatestMorningSummary, rateAssistantMessage, reviewAssistantMemoryFact, sendAssistantMessage, setAssistantBudget, setAssistantEnabled, setAssistantMemoryEnabled, setMorningSummaryPreferences, updateAssistantAction
 
 ## `lib/assistant/agent-util.ts`
 
@@ -2127,6 +2191,10 @@
 ## `lib/assistant/agent.ts`
 
 - AgentContext, TurnOutcome, approveAllPending, approvePendingAction, declinePendingAction, runAssistantTurn, updatePendingAction
+
+## `lib/assistant/attachment.ts`
+
+- assistantInput, assistantInputKey
 
 ## `lib/assistant/budget-math.ts`
 
@@ -2166,19 +2234,43 @@
 
 ## `lib/assistant/morning-summary-compose.ts`
 
-- ComposedMorningSummary, MORNING_SUMMARY_LIMITS, MORNING_SUMMARY_REPEAT_DAYS, MorningSummaryFollowUp, MorningSummaryReply, MorningSummarySchedule, MorningSummarySource, MorningSummaryTask, composeMorningSummary, daysBetween, morningSummaryNotificationBody, morningSummaryScheduleFor, morningSummaryWindow, nextMorningSummaryStart, parseLocalTime, shouldPostMorningSummary
+- ComposedMorningSummary, MORNING_SUMMARY_LIMITS, MORNING_SUMMARY_NOTIFICATION_TYPE, MORNING_SUMMARY_REMINDER_GAPS, MorningSummaryChat, MorningSummaryFollowUp, MorningSummaryReply, MorningSummarySchedule, MorningSummarySource, MorningSummaryTask, PastMorningSummary, composeMorningSummary, daysBetween, morningSummaryScheduleFor, morningSummaryWindow, nextMorningSummaryStart, parseLocalTime, remainingMorningSummary
+
+## `lib/assistant/morning-summary-review.ts`
+
+- composeWeeklyReview, isWeeklyReviewDay, normalizeTeammatePace, rankTeammateSuggestions, refreshTeammateSuggestions, weeklyReviewStart
 
 ## `lib/assistant/morning-summary.ts`
 
-- MorningSummaryPreferences, morningSummaryPreferencesFor, nextMorningSummaryDue, postDueMorningSummaries, setMorningSummariesEnabledFor, setMorningSummaryPreferencesFor
+- MorningSummaryPreferences, getTeammateSuggestions, loadLatestMorningSummary, morningSummaryPreferencesFor, nextMorningSummaryDue, patchMorningSummaryFor, postDueMorningSummaries, setMorningSummaryPreferencesFor
 
 ## `lib/assistant/pending.ts`
 
 - cancelAllPending
 
+## `lib/assistant/personal-reminder-evidence.ts`
+
+- ReminderEvidence, ReminderOwner, ReminderReader, readReminderEvidence, reminderEvidenceLabels, resolveReminderStage
+
+## `lib/assistant/personal-reminder-state.ts`
+
+- PersonalReminderStatus, PersonalReminderTarget, nextReminderStatus, parsePersonalReminderTime, personalReminderActions, personalReminderKinds, personalReminderOutcome, personalReminderStatuses
+
+## `lib/assistant/personal-reminders.ts`
+
+- personalReminderTools, runPersonalReminders
+
+## `lib/assistant/planning-tools.ts`
+
+- personalDay, planningTools
+
 ## `lib/assistant/project-queries.ts`
 
 - BaseProjectRow, NormalizedProjectPortfolioQuery, ProjectPortfolioQueryInput, ProjectPortfolioRole, ProjectQuerySource, normalizeProjectPortfolioQuery, projectPortfolioLimits, queryProjectPortfolio
+
+## `lib/assistant/project-review.ts`
+
+- mainShippingReview, prepareRate, reviewFingerprint
 
 ## `lib/assistant/prompt.ts`
 
@@ -2187,6 +2279,14 @@
 ## `lib/assistant/queries.ts`
 
 - AssistantBudgetRow, AssistantThreadMessage, PendingActionView, UsageBucket, UsageByModel, UsageByUser, UsageTotals, getAssistantBudgetMap, getPendingActions, getThread, getUsageByModel, getUsageByUser, getUsageOverTime, getUsageTotals, hasAskedAssistant
+
+## `lib/assistant/read-actions.ts`
+
+- markAssistantRead
+
+## `lib/assistant/read-client.ts`
+
+- useAssistantReadReceipt
 
 ## `lib/assistant/reflection.ts`
 
@@ -2202,7 +2302,7 @@
 
 ## `lib/assistant/tools.ts`
 
-- ActionRiskLevel, EditableField, Role, ToolContext, availableTools, editableFieldsFor, getTool, isToolAllowed, isWriteTool, riskLevelFor
+- ActionRiskLevel, EditableField, Role, ToolContext, ToolDef, availableTools, editableFieldsFor, getTool, isToolAllowed, isWriteTool, riskLevelFor
 
 ## `lib/assistant/trace.ts`
 
@@ -2215,6 +2315,14 @@
 ## `lib/assistant/usage-math.ts`
 
 - RANGE_OPTIONS, ResolvedRange, UsageRange, formatTokens, formatUsd, parseRange, resolveRange
+
+## `lib/assistant/work-plan.ts`
+
+- planWork, workItem
+
+## `lib/assistant/workspace-tools.ts`
+
+- workspaceForms, workspaceTools
 
 ## `lib/auth/assurance-actions.ts`
 
@@ -2239,6 +2347,14 @@
 ## `lib/auth/lectio-sso.ts`
 
 - lectioSharedSignIn
+
+## `lib/auth/operation-actor.ts`
+
+- operationOwner, requireRole, requireUser, withOperationOwner
+
+## `lib/auth/operation-project.ts`
+
+- requireProjectCapability, requireProjectRecord, requireTaskEdit
 
 ## `lib/auth/password-reset.ts`
 
@@ -2360,6 +2476,10 @@
 
 - ADMINISTRATION_FEE_LABEL, BudgetCategory, BudgetGroup, BudgetRates, BudgetUnit, DEFAULT_LANGUAGE_EXPANSION_FACTOR, QuantityBasis, STANDARD_LINES, administrationFeeCents, budgetGroupLabel, committedFundingTotal, deductionPercentToBps, expectedNetCents, formatAdministrationFeeLabel, grossTargetCents, groupForCategory, lineAmount, lineAmountCents, lineQuantity, normalizeDeductionBps, partnerQuoteTotalCents, rateForCategory, receivedContributionsTotal, suggestPartnerRates, suggestedPerCopyPriceCents, sumAmountCents, uncoveredAdministrationFeeCents
 
+## `lib/budget/custom-line.ts`
+
+- CustomLineInput, insertCustomLine, money
+
 ## `lib/budget/export.ts`
 
 - QuotationBranding, buildQuotationWorkbook
@@ -2438,7 +2558,7 @@
 
 ## `lib/budget/partner-quotations.ts`
 
-- PartnerQuotationDTO, PartnerQuotationError, PartnerQuotationInput, PartnerQuotationLine, assignedLineCents, partnerQuotationSchema, partnerQuotationVersion, publicLineCents, quotationTotalCents, reviewQuotationLines, reviewQuotationPrintOptions
+- PartnerQuotationDTO, PartnerQuotationError, PartnerQuotationInput, PartnerQuotationLine, assignedLineCents, partnerQuotationSchema, partnerQuotationVersion, publicLineCents, quotationTotalCents, reviewQuotationLines, reviewQuotationPrintOptions, suggestedProposalAmounts
 
 ## `lib/budget/partner-quote-save.ts`
 
@@ -2463,6 +2583,14 @@
 ## `lib/budget/print-options.ts`
 
 - PartnerFeeSchedule, PartnerPrintCandidate, PartnerPrintOption, addPartnerPrintOptions, fundPartnerPrintOptions, fundPartnerPrintOptionsForRates, partnerBaseItems, partnerFeeCents, partnerFeeSchedule, partnerPerCopySubtotalCents, partnerPrintOptionSchema, partnerQuotePrices, partnerShareFeeSchedule, printOptionCostCents, reviewPartnerPrintOptions
+
+## `lib/budget/project-guidance-queries.ts`
+
+- projectBudgetActions
+
+## `lib/budget/project-guidance.ts`
+
+- budgetActions, fundingGap, hasOwnCosts, printerAction, projectPrice
 
 ## `lib/budget/proposal-actions.ts`
 
@@ -2495,6 +2623,10 @@
 ## `lib/budget/royalty-recurring.ts`
 
 - ensureRoyaltyPaymentForProject, generateDueRoyaltyPayments
+
+## `lib/budget/royalty-reminder.ts`
+
+- ensureRoyaltyReminderTask
 
 ## `lib/budget/setup-actions.ts`
 
@@ -2544,6 +2676,10 @@
 
 - CreateChannelState, addChannelMember, createChannel, deleteMessage, markChannelRead, openDirectMessage, postMessage, removeChannelMember, setMessageStatus, setProjectPinned, toggleReaction
 
+## `lib/chat/assistant-read.ts`
+
+- AssistantChatQuery, readChatForAssistant
+
 ## `lib/chat/channel-draft.ts`
 
 - ChannelDraft, readChannelDraft, saveChannelDraft
@@ -2580,6 +2716,22 @@
 
 - MessageEditDraft, reconcileDeletedMessages, reconcileMessageEdits, restoreDeletedMessage
 
+## `lib/chat/follow-through-actions.ts`
+
+- addTaskFromChat, markChatItemDone
+
+## `lib/chat/follow-through-jev.ts`
+
+- CHAT_ITEM_DROP_MAX, chatItemCheckQuestions, chatItemCheckState, shouldDropChatItem
+
+## `lib/chat/follow-through-policy.ts`
+
+- CHAT_FOLLOW_THROUGH_LIMITS, CHAT_FOLLOW_THROUGH_PROMPT_VERSION, CHAT_FOLLOW_THROUGH_SCHEMA, CHAT_FOLLOW_THROUGH_SYSTEM_PROMPT, ChatFollowThroughInput, ChatFollowThroughItem, ChatFollowThroughKind, ChatFollowThroughMessage, ChatFollowThroughResult, buildChatFollowThroughContent, qualifyChatFollowThrough
+
+## `lib/chat/follow-through.ts`
+
+- ChatFollowThroughView, addTaskForChatFollowThrough, assistantMayReadChat, closeChatFollowThrough, listChatFollowThrough, readChatFor
+
 ## `lib/chat/frequent-reactions-cache.ts`
 
 - createFrequentReactionsCache
@@ -2606,7 +2758,7 @@
 
 ## `lib/chat/navigation.ts`
 
-- CHAT_LIST_HREF, channelIdFromPathname
+- CHAT_LIST_HREF, CHAT_RESUME_HREF, channelIdFromPathname
 
 ## `lib/chat/pin-actions.ts`
 
@@ -2634,7 +2786,7 @@
 
 ## `lib/chat/queries.ts`
 
-- ChannelListItem, ChatMessageView, ChatReaction, ChatSidebarData, DirectMessageCandidate, DirectMessageListItem, ProjectChannelListItem, ProjectChatSummary, ProjectSidebarChannel, RECENT_MESSAGE_LIMIT, getChannelById, getChannelSignature, getFrequentReactions, getLastVisitedChannelId, getProjectChannel, getRecentMessages, listChannels, listChatSidebar, listDirectMessageCandidates, listDirectMessages, listProjectChannels, listProjectChatSummaries
+- ChannelListItem, ChatMessageView, ChatReaction, ChatSidebarData, DirectMessageCandidate, DirectMessageListItem, OlderMessage, OlderMessageContext, ProjectChannelListItem, ProjectChatSummary, ProjectSidebarChannel, RECENT_MESSAGE_LIMIT, getChannelById, getChannelSignature, getFrequentReactions, getLastVisitedChannelId, getOlderMessage, getProjectChannel, getRecentMessages, listChannels, listChatSidebar, listDirectMessageCandidates, listDirectMessages, listProjectChannels, listProjectChatSummaries
 
 ## `lib/chat/reaction-state.ts`
 
@@ -2650,7 +2802,7 @@
 
 ## `lib/chat/read-client.ts`
 
-- syncChannelRead
+- acknowledgeNotifications, syncChannelRead, useChatReadReceipts, withSavedChannelRead
 
 ## `lib/chat/replies.ts`
 
@@ -2658,11 +2810,11 @@
 
 ## `lib/chat/sidebar-order.ts`
 
-- compareConversationActivity, compareProjectActivity, dedupeAndSortTeamChannels, selectProjectDestination
+- compareConversationActivity, compareProjectActivity, conversationShortcuts, dedupeAndSortTeamChannels, selectProjectDestination
 
 ## `lib/chat/snapshot.ts`
 
-- reuseChatSnapshot
+- reuseChatSnapshot, reuseMessageSnapshot
 
 ## `lib/chat/video-client.ts`
 
@@ -2708,6 +2860,14 @@
 
 - addAssistantConnectorHost, removeAssistantConnectorHost, revokeAssistantConnection
 
+## `lib/connector/change-input.ts`
+
+- communicationChange, financeChange, invoiceEmail, wikiChange, workChange
+
+## `lib/connector/change-review.ts`
+
+- Approved, Review, describe, executeChange, requireRow, resolveProject, showPerson
+
 ## `lib/connector/config.ts`
 
 - CONNECTOR_CONSENT_PAGE, CONNECTOR_LOGIN_PAGE, CONNECTOR_MIN_ROLE, CONNECTOR_MODULE, CONNECTOR_PATH, canUseConnector, connectorResourceUrl, isConnectorHostAllowed, normalizeConnectorHost, redirectHost
@@ -2720,21 +2880,45 @@
 
 - verifiedConsentRequest
 
+## `lib/connector/correspondence.ts`
+
+- correspondence, messagesFor, prepareCommunication
+
 ## `lib/connector/decision.ts`
 
-- decideRequest
+- decideRequest, executePrepared
 
 ## `lib/connector/discovery.ts`
 
 - authorizationServerMetadata, openIdConfiguration, protectedResourceMetadata
 
+## `lib/connector/documents.ts`
+
+- emailFile, extractDocument, readDocument
+
+## `lib/connector/finance.ts`
+
+- financeRecords, findContacts, prepareFinance, prepareInvoiceEmail
+
+## `lib/connector/knowledge.ts`
+
+- prepareWiki, wikiIndex
+
 ## `lib/connector/operations.ts`
 
-- Operation, RequestError, channelPost, directFields, isOperation, operations, parseOperation, project, requestKey, tagRecipient
+- Operation, ProjectSetup, RequestError, channelPost, directFields, hasScopes, isOperation, operations, parseOperation, project, requestKey, tagRecipient
 
 ## `lib/connector/permissions.ts`
 
-- Permission, connectorPermissions, permissionKeys, reviewPath
+- Group, Method, Permission, effectivePermissions, groupEnabled, groups, methodFor, methods, permissionKeys, permissionLabel, reviewPath
+
+## `lib/connector/project-lookups.ts`
+
+- projectLookups
+
+## `lib/connector/project-setup.ts`
+
+- applySetup, prepareSetup
 
 ## `lib/connector/queries.ts`
 
@@ -2750,7 +2934,7 @@
 
 ## `lib/connector/requests.ts`
 
-- actionStatus, requestStatus, submitRequest
+- actionStatus, requestStatus, resumeSetup, submitRequest
 
 ## `lib/connector/results.ts`
 
@@ -2760,13 +2944,17 @@
 
 - submitConnectorDecision, submitConnectorPermissions
 
+## `lib/connector/review-dialog.ts`
+
+- nativeReview
+
 ## `lib/connector/review-proof.ts`
 
-- CardType, cardTypes, reviewCard, validCard
+- CardType, cardTypes, chatPermission, chatReview, reviewCard, reviewToolName, validCard, validChatReview
 
 ## `lib/connector/review-widget.ts`
 
-- registerReviewResource, reviewUri
+- registerReviewResource, reviewLabels, reviewUri
 
 ## `lib/connector/reviews.ts`
 
@@ -2780,6 +2968,26 @@
 
 - ConnectorSettings, getConnectorSettings, isConnectorEnabled
 
+## `lib/connector/setup-budget.ts`
+
+- planBudget, saveBudget
+
+## `lib/connector/setup-input.ts`
+
+- body, setupFields, slot, text
+
+## `lib/connector/setup-rights.ts`
+
+- planRights, saveRights
+
+## `lib/connector/setup-shared-mou.ts`
+
+- planSharedMou, saveSharedMou
+
+## `lib/connector/setup-state.ts`
+
+- AddField, SetupState, SetupTransaction, projectSetupState, readProjectSetup
+
 ## `lib/connector/sign-in.ts`
 
 - assistantConnectionReturnPath
@@ -2790,11 +2998,19 @@
 
 ## `lib/connector/upload-input.ts`
 
-- digest, generatedDirectFile, generatedFile, readUpload, suppliedDirectFile, suppliedFile
+- digest, directBinaryLimit, generatedDirectFile, generatedFile, readUpload, suppliedDirectFile, suppliedFile
 
 ## `lib/connector/uploads.ts`
 
-- attachUpload, cleanupUploads, copyProjectFile, discardUpload, projectSource, readStagedFile, sendDirectMessage, stageUpload
+- attachUpload, cleanupUploads, copyAttachment, copyProjectFile, discardUpload, projectSource, publishUpload, readStagedFile, sendDirectMessage, stageBytes, stageUpload, verifyUpload
+
+## `lib/connector/work.ts`
+
+- prepareWork, projectWork
+
+## `lib/connector/workspace-reads.ts`
+
+- registerWorkspaceReads, transfer
 
 ## `lib/cron/auth.ts`
 
@@ -2866,7 +3082,7 @@
 
 ## `lib/db/schema/assistant.ts`
 
-- assistantConversationSummaries, assistantEvalCases, assistantFeedback, assistantLessons, assistantMemory, assistantMemoryFacts, assistantMessages, assistantMorningSummaries, assistantPendingActions, assistantReflectionRuns, assistantSettings, assistantTraceEvents, assistantTraceRuns, assistantUsage
+- assistantConversationSummaries, assistantEvalCases, assistantFeedback, assistantLessons, assistantMemory, assistantMemoryFacts, assistantMessages, assistantMorningSummaries, assistantPendingActions, assistantReads, assistantReflectionRuns, assistantSettings, assistantTraceEvents, assistantTraceRuns, assistantUsage
 
 ## `lib/db/schema/auth.ts`
 
@@ -2890,7 +3106,7 @@
 
 ## `lib/db/schema/chat.ts`
 
-- channelReads, chatChannelMembers, chatChannels, chatMessages, messageReactions, projectChatPins
+- channelReads, chatChannelMembers, chatChannels, chatFollowThroughItems, chatFollowThroughReads, chatMessages, messageReactions, projectChatPins
 
 ## `lib/db/schema/connector.ts`
 
@@ -2918,7 +3134,7 @@
 
 ## `lib/db/schema/email.ts`
 
-- EmailRightsReviewKind, EmailRightsReviewProposal, EmailRightsReviewStatus, correspondenceMailboxSettings, emailFollowUps, emailMessages, emailProjectSuggestions, emailProjectUpdateSuggestions, emailReplyItems, emailRightsReviews, emailSignalLessons, emailTaskFeedback, emailTaskRules, emailTaskSuggestions, emailThreadProjects, emailThreads, gmailAccounts
+- EmailRightsReviewKind, EmailRightsReviewProposal, EmailRightsReviewStatus, correspondenceMailboxSettings, emailFollowUps, emailMessages, emailProjectSuggestions, emailProjectUpdateSuggestions, emailReplyItems, emailRightsReviews, emailSearch, emailSignalLessons, emailTaskFeedback, emailTaskRules, emailTaskSuggestions, emailThreadProjects, emailThreads, gmailAccounts, taskEmailSources
 
 ## `lib/db/schema/enums.ts`
 
@@ -2959,6 +3175,10 @@
 ## `lib/db/schema/partners.ts`
 
 - partnerContacts, partners
+
+## `lib/db/schema/personal-reminders.ts`
+
+- assistantPersonalReminders
 
 ## `lib/db/schema/presence.ts`
 
@@ -3058,7 +3278,7 @@
 
 ## `lib/document-learning/source.ts`
 
-- documentCueText
+- documentCue, documentCueText
 
 ## `lib/donations/actions.ts`
 
@@ -3110,7 +3330,7 @@
 
 ## `lib/donations/match.ts`
 
-- MatchDonation, MatchDonationPromise, MatchProject, MatchReceivable, MatchSharedReceivable, buildDonationSuggestion, buildSeriesDonationSuggestion, titleMatchesNotes
+- MatchDonation, MatchDonationPromise, MatchProject, MatchReceivable, MatchSharedReceivable, buildDonationSuggestion, buildSeriesDonationSuggestion
 
 ## `lib/donations/mou-link.ts`
 
@@ -3131,6 +3351,10 @@
 ## `lib/email/actions.ts`
 
 - CorrespondenceProjectResult, CreateProjectsResult, ReprocessEmailResult, acceptCounterpartySuggestion, acceptEmailProjectUpdateSuggestion, acceptGrantReminder, assignThread, createProjectFromThread, createProjectsFromThread, dismissAllProjectSuggestions, dismissCounterpartySuggestion, dismissEmailProjectUpdateSuggestion, dismissGrantReminder, dismissProjectSuggestion, getThreadForModal, linkThreadProject, linkThreadToProjects, logManualCorrespondence, reprocessMessage, reprocessThread, sendThreadReply, setThreadStatus, unlinkThreadProject
+
+## `lib/email/automatic-review.ts`
+
+- isCourtesyReply, skipAutomaticDiscovery
 
 ## `lib/email/baseLayout.ts`
 
@@ -3207,6 +3431,10 @@
 ## `lib/email/mailbox-input.ts`
 
 - MailboxInputCheck, validateMailboxInput
+
+## `lib/email/manual.ts`
+
+- ManualCorrespondence, recordManualCorrespondence
 
 ## `lib/email/message-preview.ts`
 
@@ -3298,7 +3526,15 @@
 
 ## `lib/email/rights-review.ts`
 
-- EmailRightsReviewItem, enqueueEmailRightsReviewsForThread, listEmailRightsReviewOptions, listEmailRightsReviews, looksLikeEmailRightsDocument, processEmailRightsReview, processEmailRightsReviews, reconcileEmailRightsReviewsForThread
+- EmailRightsReviewItem, enqueueEmailRightsReviewsForThread, isStandalonePaymentDocument, listEmailRightsReviewOptions, listEmailRightsReviews, looksLikeEmailRightsDocument, processEmailRightsReview, processEmailRightsReviews, reconcileEmailRightsReviewsForThread
+
+## `lib/email/search-embeddings.ts`
+
+- EMAIL_EMBEDDING_MODEL, embedEmailQuery, embedPendingEmails
+
+## `lib/email/search-index.ts`
+
+- deriveEmailSearchRow, indexEmailMessages
 
 ## `lib/email/security-alert.ts`
 
@@ -3336,9 +3572,17 @@
 
 - EMAIL_TASK_ACTION_KINDS, EmailTaskActionKind, EmailTaskCandidate, EmailTaskPriority, EmailTaskSnapshot, emailTaskCandidateKey, extractSafeEmailUrls, forwardedEmailIsTooOldForTaskSuggestions, qualifyingEmailTaskCandidates, senderDomain, snapshotChanged, uniqueDirectEmailRecipient
 
+## `lib/email/task-source.ts`
+
+- checkTaskSource, messageHref, previewEmailSource, taskSourceHref
+
 ## `lib/email/task-suggestion-actions.ts`
 
 - AcceptedEmailTask, acceptEmailTaskSuggestion, approveEmailTaskRule, dismissEmailTaskSuggestion, markEmailTaskSuggestionAlreadyDone, rejectEmailTaskRule, retireEmailTaskRule, undoAutoCreatedEmailTask, updateEmailTaskPreferences
+
+## `lib/email/task-suggestions-evidence.ts`
+
+- currentTaskEmailText, forwardedTaskEvidence, forwardedTaskOwnerEvidence, groundForwardedTaskCandidates, printProofTaskRecipient, taskEmailAddress
 
 ## `lib/email/task-suggestions-jev.ts`
 
@@ -3486,7 +3730,15 @@
 
 ## `lib/guidance/actions.ts`
 
-- dismissGuidanceKey, resetGuidanceTips, restoreGuidanceKey
+- dismissGuidanceKey, loadProjectGuide, resetGuidanceTips, restoreGuidanceKey
+
+## `lib/guidance/project-guide.ts`
+
+- ProjectFacts, ProjectGuideStep, ProjectPath, homePaths, projectPaths
+
+## `lib/guidance/project-queries.ts`
+
+- readProjectGuide
 
 ## `lib/guidance/queries.ts`
 
@@ -3646,7 +3898,7 @@
 
 ## `lib/lectio/identity.ts`
 
-- assertVerifiedLectioActor
+- confirmedMatches, matchedLectioActor
 
 ## `lib/lectio/lifecycle.ts`
 
@@ -3680,9 +3932,17 @@
 
 - resolveProfile, validateProfile
 
+## `lib/lectio/project-connection-details.ts`
+
+- projectConnectionDetails
+
 ## `lib/lectio/project-matches.ts`
 
 - projectMatches
+
+## `lib/lectio/project-profiles.ts`
+
+- MappingChange, MappingOption, changeProjectProfiles, projectProfiles, selectedProfile, suggestProjectPhases, suggestedMapping
 
 ## `lib/lectio/projection.ts`
 
@@ -3930,7 +4190,7 @@
 
 ## `lib/print/budget-sync.ts`
 
-- syncAcceptedQuoteToRunBudget, syncPrintEstimateToBudget
+- syncAcceptedQuoteToRunBudget, syncPrintEstimateToBudget, syncWorkingShipping
 
 ## `lib/print/cross-check.ts`
 
@@ -4028,6 +4288,10 @@
 
 - PrintQuoteComparisonGroup, PrintQuoteEconomicsInput, PrintQuoteStepUp, PrintQuoteTier, acceptedPrintCommitmentTotal, buildPrintQuoteComparisonGroups, getPrintQuoteTotal
 
+## `lib/print/quote-prescreen.ts`
+
+- QUOTE_MAX_PAGES, QUOTE_SKIP_MAX, quotePrescreenQuestions, quotePrescreenState, shouldSkipQuoteFile
+
 ## `lib/print/quote-reconciliation.ts`
 
 - AcceptedQuotePaymentPlan, acceptedQuotePaymentPlan, invoiceFilePaymentKinds, isPendingPrintInvoiceReview, isPrintInvoiceKind, quoteHasMeaningfulChanges, quoteIdentityKind, quoteRevisionKey
@@ -4039,6 +4303,10 @@
 ## `lib/print/quote-shipping.ts`
 
 - QuoteShipping, QuoteShippingDraft, quoteShippingDraftSchema, quoteShippingPreview, shippingForQuote
+
+## `lib/print/relink-text-quotes.ts`
+
+- relinkTextQuotes
 
 ## `lib/print/review-flags.ts`
 
@@ -4062,7 +4330,7 @@
 
 ## `lib/print/suggested-quote-values.ts`
 
-- SuggestedQuoteMeta, suggestedQuoteValues
+- SuggestedQuoteMeta, quoteThreadCondition, suggestedQuoteValues
 
 ## `lib/print/text-extract-schema.ts`
 
@@ -4075,6 +4343,14 @@
 ## `lib/print/wire-payment-review.ts`
 
 - getFullWirePayment, reviewWirePayment
+
+## `lib/project-search/queries.ts`
+
+- searchProject
+
+## `lib/project-search/search.ts`
+
+- INVISIBLE_CHARACTERS, PROJECT_SEARCH_VIEWS, ProjectPlace, ProjectSearchGroup, ProjectSearchHit, ProjectSearchHitKind, ProjectSearchView, matchesAllTerms, matchingPlaces, normalizeSearchText, opensInBrowser, projectPlaces, projectSearchTerms, searchSnippet
 
 ## `lib/projects/actions.ts`
 
@@ -4194,7 +4470,7 @@
 
 ## `lib/projects/queries.ts`
 
-- ProjectBlockerSummary, ProjectBudgetTotal, ProjectListItem, ProjectRightsStatus, UserCapacity, getProjectBySlug, getProjectHeader, listAssignableUsers, listPlanTemplates, listProjectBlockerSummaries, listProjectBudgetTotals, listProjectRightsStatus, listProjectRoles, listProjects, listUserCapacity
+- ProjectBlockerSummary, ProjectBudgetTotal, ProjectListItem, ProjectRightsStatus, UserCapacity, getProjectBySlug, getProjectHeader, getTaskBoardProject, listAssignableUsers, listPlanTemplates, listProjectBlockerSummaries, listProjectBudgetTotals, listProjectOptions, listProjectRightsStatus, listProjectRoles, listProjects, listProjectsMissingDueDates, listUserCapacity
 
 ## `lib/projects/status-actions.ts`
 
@@ -4230,11 +4506,11 @@
 
 ## `lib/projects/update-review-schema.ts`
 
-- PROJECT_UPDATE_REVIEW_PROMPT_VERSION, PROJECT_UPDATE_REVIEW_SCHEMA, ProjectUpdateAnalysis, ProjectUpdateRecommendationKind, normalizeProjectUpdateReviews
+- PROJECT_UPDATE_REVIEW_PROMPT_VERSION, PROJECT_UPDATE_REVIEW_RECEIPTS_VERSION, PROJECT_UPDATE_REVIEW_SCHEMA, ProjectUpdateAnalysis, ProjectUpdateRecommendationKind, normalizeProjectUpdateReviews, projectUpdateReviewSystemPrompt, projectUpdateReviewUserContent
 
 ## `lib/projects/update-review.ts`
 
-- ProjectUpdateReviewRun, reviewNewProjectUpdates
+- ProjectUpdateReviewRun, invalidateProjectUpdateReviews, reviewNewProjectUpdates, scheduleProjectUpdateReview
 
 ## `lib/projects/visibility.ts`
 
@@ -4326,7 +4602,7 @@
 
 ## `lib/rights/derive.ts`
 
-- RightsStep, deriveOverall
+- RightsStep, addMonthsYmd, deriveOverall
 
 ## `lib/rights/holder-match.ts`
 
@@ -4463,6 +4739,10 @@
 ## `lib/tasks/board-order.ts`
 
 - compareTaskBoardDueDate
+
+## `lib/tasks/changes.ts`
+
+- TaskChanges, assertOrdinaryTask, assertSourceControlledStatusAction, changeTaskAssignee, changeTaskFields, changeTaskStatus, lockEditableTask
 
 ## `lib/tasks/comment-actions.ts`
 
@@ -4664,6 +4944,14 @@
 
 - ASSISTANT_EVAL_CASES, AssistantEvalCase
 
+## `scripts/eval/chat-follow-through-cases.ts`
+
+- CHAT_CASES, ChatCase, ChatCaseItem, ChatLine, chatCaseInput
+
 ## `scripts/eval/email-text-cases.ts`
 
 - EMAIL_TEXT_CASES, EmailTextCase, ExpectedQuote
+
+## `scripts/eval/project-summary-cases.ts`
+
+- ASSISTANT_ANSWER_CASES, AssistantAnswerCase, EVAL_WORKSPACE, PROJECT_SUMMARY_CASES, PROJECT_SUMMARY_TODAY, ProjectSummaryCase

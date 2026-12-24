@@ -17,6 +17,7 @@ import {
   MessagePinsProvider,
   PinnedMessagesButton,
 } from "@/components/chat/message-pins";
+import { LinkedMessage, type LinkedMessageTarget } from "@/components/chat/linked-message";
 import { ProjectChannelTabs } from "@/components/chat/project-channel-tabs";
 
 export function ProjectChatView({
@@ -28,6 +29,7 @@ export function ProjectChatView({
   messages,
   members,
   pins,
+  linkedMessage,
 }: {
   slug: string;
   projectTitle: string;
@@ -42,6 +44,7 @@ export function ProjectChatView({
   messages: ChatMessageView[];
   members: MentionTarget[];
   pins: ChatPinnedMessage[];
+  linkedMessage: LinkedMessageTarget | null;
 }) {
   const [pendingChannelId, setPendingChannelId] = useState<string | null>(null);
   const loading =
@@ -60,6 +63,7 @@ export function ProjectChatView({
           slug={slug}
           channels={channels}
           activeId={activeChannel.id}
+          currentUserId={currentUser.id}
           onChannelNavigate={setPendingChannelId}
         />
         <ChatThread
@@ -78,6 +82,7 @@ export function ProjectChatView({
           placeholder={`Message #${activeChannel.name.toLowerCase()}...`}
           loading={loading}
         />
+        <LinkedMessage target={linkedMessage} channelName={activeChannel.name} members={members} currentUserId={currentUser.id} timeZone={currentUser.timezone} />
       </div>
     </MessagePinsProvider>
   );

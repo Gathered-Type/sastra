@@ -1,60 +1,42 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 
-type Props = ComponentProps<typeof Link> & { eager?: boolean };
-
-type Connection = EventTarget & { saveData?: boolean; effectiveType?: string };
-function connection() {
-  return (navigator as Navigator & { connection?: Connection }).connection;
-}
+type Props = ComponentProps<typeof Link>;
+type Connection = { saveData?: boolean; effectiveType?: string };
 
 function canPrefetch() {
-  const network = connection();
+  const network = (navigator as Navigator & { connection?: Connection }).connection;
   return navigator.onLine && !network?.saveData && !/^(slow-)?2g$/.test(network?.effectiveType ?? "");
 }
 
-function subscribeToNetwork(callback: () => void) {
-  const network = connection();
-  network?.addEventListener("change", callback);
-  window.addEventListener("online", callback);
-  window.addEventListener("offline", callback);
-  return () => {
-    network?.removeEventListener("change", callback);
-    window.removeEventListener("online", callback);
-    window.removeEventListener("offline", callback);
-  };
-}
-
-const noSubscription = () => () => {};
-const serverSnapshot = () => false;
-
-/** Full route prefetch on intent; only the small daily navigation opts in eagerly. */
+// Only warm a full route for the current target. In particular, false (not
+// null) keeps idle links out of Next's viewport prefetch queue.
 export function NavigationLink({
-  eager = false,
   prefetch,
   onPointerEnter,
+  onPointerLeave,
   onTouchStart,
   onFocus,
+  onBlur,
   ...props
 }: Props) {
   const [intentHref, setIntentHref] = useState<Props["href"] | null>(null);
-  const allowed = useSyncExternalStore(eager ? subscribeToNetwork : noSubscription, canPrefetch, serverSnapshot);
 
   function warm() {
-    // Honor data saving and slow connections for speculative full-page work.
-    if (!canPrefetch()) return;
-    setIntentHref(props.href);
+    if (prefetch === undefined && canPrefetch()) setIntentHref(props.href);
   }
 
   return (
     <Link
       {...props}
-      prefetch={prefetch === undefined ? (allowed && (eager || intentHref === props.href) ? true : null) : prefetch}
+      prefetch={prefetch === undefined ? intentHref === props.href : prefetch}
       onPointerEnter={(event) => { onPointerEnter?.(event); if (!event.defaultPrevented) warm(); }}
+      onPointerLeave={(event) => { onPointerLeave?.(event); setIntentHref(null); }}
       onTouchStart={(event) => { onTouchStart?.(event); if (!event.defaultPrevented) warm(); }}
       onFocus={(event) => { onFocus?.(event); if (!event.defaultPrevented) warm(); }}
+      onBlur={(event) => { onBlur?.(event); setIntentHref(null); }}
     />
   );
 }

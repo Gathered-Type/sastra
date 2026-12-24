@@ -4,6 +4,7 @@ import { confirmDialog } from "@/lib/dialog-requests";
 
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Copy,
@@ -17,7 +18,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { SeriesAllocationFields, seriesRefundPreview, type FundingDestination } from "./series-allocation-fields";
 import { toCents } from "@/lib/budget/reconcile-math";
@@ -60,6 +62,8 @@ import { cn } from "@/lib/utils";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 
 type Tab = "all" | "review" | "unallocated" | "posted" | "history";
+type ReviewAllocation = DonationAllocationDraft & { postToProjectOnly?: boolean };
+const PROJECT_ONLY = "project-only";
 const PAGE_SIZE = 25;
 const EMPTY_TAB_MESSAGES = {
   all: "Imported donations will appear here.",
@@ -198,10 +202,13 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
     "duplicates" | "unallocated" | null
   >(null);
   const router = useRouter();
-  const initialSelected =
-    data.donations.find((row) => belongsToTab(row, tab))?.id ?? null;
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
   const possibleDuplicates = useMemo(
     () => data.donations.filter((row) => row.reviewStatus === "possible_duplicate"),
@@ -243,16 +250,16 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
     });
   }, [data.donations, duplicatesOnly, query, tab]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount - 1);
+  const selectedIndex = filtered.findIndex((row) => row.id === selectedId);
+  const currentPage =
+    selectedIndex >= 0
+      ? Math.floor(selectedIndex / PAGE_SIZE)
+      : Math.min(page, pageCount - 1);
   const visible = filtered.slice(
     currentPage * PAGE_SIZE,
     (currentPage + 1) * PAGE_SIZE
   );
-  const selectedCandidate = data.donations.find((row) => row.id === selectedId);
-  const selected =
-    selectedCandidate && belongsToTab(selectedCandidate, tab)
-      ? selectedCandidate
-      : (visible[0] ?? null);
+  const selected = filtered[selectedIndex] ?? visible[0] ?? null;
 
   const selectable = tab === "review";
   const showConfidence = tab === "review" || tab === "unallocated";
@@ -273,6 +280,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
     setTab(nextTab);
     setPage(0);
     setSelectedId(null);
+    setReviewOpen(false);
     setCheckedIds(new Set());
   }
 
@@ -280,6 +288,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
     setSearch(value);
     setPage(0);
     setSelectedId(null);
+    setReviewOpen(false);
   }
 
   function toggleChecked(ids: string[], checked: boolean) {
@@ -304,7 +313,11 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
         .slice(0, index)
         .reverse()
         .find((row) => !done.has(row.id));
-    setSelectedId(next?.id ?? null);
+    if (next) choose(next);
+    else {
+      setSelectedId(null);
+      setReviewOpen(false);
+    }
   }
 
   async function undoDuplicates(ids: string[]) {
@@ -399,22 +412,32 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
 
   function choose(row: DonationRowDTO) {
     setSelectedId(row.id);
+    setReviewOpen(true);
     requestAnimationFrame(() => {
-      if (window.matchMedia("(max-width: 1023px)").matches) {
-        panelRef.current?.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "instant"
-            : "smooth",
-          block: "start",
-        });
-      }
+      const back = backRef.current;
+      if (!back?.getClientRects().length) return;
+      panelRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
+      back.focus({ preventScroll: true });
+    });
+  }
+
+  function chooseFromRow(event: MouseEvent, row: DonationRowDTO) {
+    if (event.target instanceof Element && event.target.closest("button, [role=checkbox]")) return;
+    choose(row);
+  }
+
+  function returnToList() {
+    setReviewOpen(false);
+    requestAnimationFrame(() => {
+      const controls = listRef.current?.querySelectorAll<HTMLButtonElement>('button[aria-current="true"]');
+      const trigger = Array.from(controls ?? []).find((control) => control.getClientRects().length);
+      (trigger ?? searchRef.current)?.focus();
     });
   }
 
   return (
-    <Tabs value={tab} onValueChange={(value) => { if (value !== null) changeTab(value); }} className="block space-y-4">
-      <TabsList unstyled aria-label="Donations views" className="flex max-w-full gap-1 overflow-x-auto border-b">
+    <Tabs value={tab} onValueChange={(value) => { if (value !== null) changeTab(value); }} className="@container/donations block min-w-0 space-y-4">
+      <TabsList unstyled aria-label="Donations views" className="flex max-w-full flex-wrap gap-x-1 border-b">
         {(
           [
             ["all", "All", data.donations.length, null],
@@ -444,7 +467,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
             key={value}
             value={value}
             onClick={() => { if (tab === value) changeTab(value); }}
-            className="flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground @[36rem]/donations:gap-2 @[36rem]/donations:px-3 @[36rem]/donations:text-sm"
           >
             <span>
               {label}
@@ -466,8 +489,11 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
           <ImportHistory data={data} />
         </TabsContent>
       ) : (
-        <TabsContent unstyled value={tab} className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
-          <Card className="min-w-0 lg:order-1">
+        <TabsContent unstyled value={tab} className="grid min-w-0 gap-4 @[64rem]/donations:grid-cols-[minmax(0,1fr)_clamp(22rem,32cqw,25rem)]">
+          <Card
+            ref={listRef}
+            className={cn("@container/donation-list min-w-0", reviewOpen && selected && "hidden @[64rem]/donations:flex")}
+          >
             <CardHeader className="space-y-3 border-b pb-4">
               {tab === "review" && possibleDuplicates.length > 0 ? (
                 <div className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -521,6 +547,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
               <div className="relative max-w-sm">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  ref={searchRef}
                   value={search}
                   onChange={(event) => changeSearch(event.target.value)}
                   placeholder={data.series?.length ? "Search donor, amount, project, or series" : "Search donor, amount, note, or project"}
@@ -629,12 +656,12 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                 </div>
               ) : (
                 <>
-                  <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[42rem] text-sm">
+                  <div className="hidden @[43rem]/donation-list:block">
+                    <table className="w-full table-fixed text-sm">
                       <thead>
                         <tr className="border-b bg-muted/35 text-left text-xs text-muted-foreground">
                           {selectable ? (
-                            <th className="w-10 py-3 pr-0 pl-4">
+                            <th className="w-11 py-3 pr-0 pl-4">
                               <Checkbox
                                 aria-label="Select all donations on this page"
                                 checked={allVisibleChecked}
@@ -650,42 +677,27 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                               />
                             </th>
                           ) : null}
-                          <th className="px-4 py-3 font-medium">Date</th>
-                          <th className="px-4 py-3 font-medium">Donor</th>
-                          <th className="px-4 py-3 text-right font-medium">
+                          <th className="w-26 px-3 py-3 font-medium">Date</th>
+                          <th className="w-[27%] px-3 py-3 font-medium">Donor</th>
+                          <th className="w-26 px-3 py-3 text-right font-medium">
                             Amount
                           </th>
-                          <th className="px-4 py-3 font-medium">
+                          <th className="px-3 py-3 font-medium">
                             {tab === "posted"
                               ? (data.series?.length ? "Funding destinations" : "Linked projects")
                               : "Project match"}
                           </th>
-                          {showConfidence ? (
-                            <th className="px-4 py-3 font-medium">
-                              Confidence
-                            </th>
-                          ) : null}
-                          <th
-                            className={cn(
-                              "px-4 py-3 font-medium",
-                              showConfidence && "hidden 2xl:table-cell"
-                            )}
-                          >
-                            Status
-                          </th>
-                          <th className="w-10 px-2 py-3">
-                            <span className="sr-only">Review</span>
-                          </th>
+                          <th className="w-28 px-2 py-3 font-medium">Status</th>
+                          <th aria-hidden="true" className="w-8" />
                         </tr>
                       </thead>
                       <tbody>
                         {visible.map((row) => (
                           <tr
                             key={row.id}
-                            className={cn(
-                              "border-b transition-colors last:border-b-0 hover:bg-muted/35",
-                              selected?.id === row.id && "bg-primary/6"
-                            )}
+                            data-viewing={selected?.id === row.id || undefined}
+                            onClick={(event) => chooseFromRow(event, row)}
+                            className="cursor-pointer border-b transition-colors last:border-b-0 hover:bg-muted/35 focus-within:bg-muted/35 data-viewing:bg-primary/12 data-viewing:hover:bg-primary/12 data-viewing:[&>td:first-child]:inset-shadow-[3px_0_var(--color-primary)]"
                           >
                             {selectable ? (
                               <td className="py-3 pr-0 pl-4">
@@ -698,32 +710,36 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                                 />
                               </td>
                             ) : null}
-                            <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted-foreground">
+                            <td className="whitespace-nowrap px-3 py-3 tabular-nums text-muted-foreground">
                               {row.donationDate}
                             </td>
-                            <td className="max-w-52 px-4 py-3">
-                              <button
-                                type="button"
-                                onClick={() => choose(row)}
-                                className="block w-full truncate text-left font-medium outline-none hover:text-primary focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring/50"
-                              >
-                                {row.donor}
-                              </button>
+                            <td className="px-3 py-3">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  aria-label={`Review donation from ${row.donor}`}
+                                  aria-current={selected?.id === row.id || undefined}
+                                  aria-controls={panelId}
+                                  title={row.donor}
+                                  onClick={() => choose(row)}
+                                  className="min-w-0 truncate rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:font-semibold"
+                                >
+                                  {row.donor}
+                                </button>
+                                {selected?.id === row.id ? (
+                                  <Badge aria-hidden="true" className="hidden @[52rem]/donation-list:inline-flex">Viewing</Badge>
+                                ) : null}
+                              </div>
                               {row.notes ? (
                                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                                   {row.notes}
                                 </p>
                               ) : null}
                             </td>
-                            <td className="px-4 py-3 text-right font-medium tabular-nums">
+                            <td className="px-3 py-3 text-right font-medium tabular-nums">
                               {money(row.amount, row.currency)}
                             </td>
-                            <td className="max-w-64 px-4 py-3">
-                              {row.reviewStatus === "possible_duplicate" ? (
-                                <p className="truncate font-medium text-destructive">
-                                  Possible duplicate
-                                </p>
-                              ) : null}
+                            <td className="px-3 py-3">
                               <p
                                 className={cn(
                                   "truncate",
@@ -738,59 +754,37 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                                   ? linkedProjects(row)
                                   : matchSummary(row)}
                               </p>
-                            </td>
-                            {showConfidence ? (
-                              <td className="px-4 py-3">
-                                {linkedProjectCount(row) ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    Saved links
-                                  </span>
-                                ) : row.reviewStatus === "possible_duplicate" ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    —
-                                  </span>
-                                ) : (
+                              {showConfidence && !linkedProjectCount(row) && row.reviewStatus !== "possible_duplicate" ? (
+                                <div className="mt-1">
                                   <ConfidenceBadge
                                     confidence={matchConfidence(row)}
                                   />
-                                )}
-                              </td>
-                            ) : null}
-                            <td
-                              className={cn(
-                                "px-4 py-3",
-                                showConfidence && "hidden 2xl:table-cell"
-                              )}
-                            >
-                              <StatusBadge status={row.reviewStatus} />
+                                </div>
+                              ) : null}
                             </td>
                             <td className="px-2 py-3">
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={`${linkedProjectCount(row) ? "View" : "Review"} donation from ${row.donor}`}
-                                onClick={() => choose(row)}
-                              >
-                                <ArrowRight className="size-4" />
-                              </Button>
+                              <StatusBadge status={row.reviewStatus} />
+                            </td>
+                            <td aria-hidden="true" className="py-3">
+                              <ArrowRight className="size-4 text-muted-foreground" />
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <ul className="divide-y md:hidden">
+                  <ul className="divide-y @[43rem]/donation-list:hidden">
                     {visible.map((row) => (
                       <li
                         key={row.id}
-                        className={cn(
-                          "flex items-center",
-                          selected?.id === row.id && "bg-primary/6"
-                        )}
+                        data-viewing={selected?.id === row.id || undefined}
+                        onClick={(event) => chooseFromRow(event, row)}
+                        className="flex cursor-pointer items-center data-viewing:bg-primary/12 data-viewing:inset-shadow-[3px_0_var(--color-primary)]"
                       >
                         {selectable ? (
-                          <span className="flex self-stretch items-center pl-4">
+                          <span className="flex w-11 shrink-0 items-center justify-center self-stretch">
                             <Checkbox
+                              className="after:-inset-3.5"
                               aria-label={`Select donation from ${row.donor}`}
                               checked={checkedIds.has(row.id)}
                               onCheckedChange={(checked) =>
@@ -801,42 +795,32 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                         ) : null}
                         <button
                           type="button"
+                          aria-label={`Review donation from ${row.donor}`}
+                          aria-current={selected?.id === row.id || undefined}
+                          aria-controls={panelId}
                           onClick={() => choose(row)}
-                          className="flex min-h-20 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-left"
+                          className="grid min-h-20 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-3 py-3 text-left outline-none hover:bg-muted/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         >
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium">
-                              {row.donor}
-                            </span>
-                            <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                              <span>{row.donationDate}</span>
-                              <StatusBadge status={row.reviewStatus} />
-                            </span>
-                            {linkedProjectCount(row) ? (
-                              <span className="mt-1 block truncate text-xs text-muted-foreground">
-                                {linkedProjects(row)}
-                              </span>
+                          <span className="line-clamp-2 wrap-anywhere text-sm font-medium">{row.donor}</span>
+                          <span className="text-right text-sm font-semibold tabular-nums">{money(row.amount, row.currency)}</span>
+                          <span className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span className="tabular-nums">{row.donationDate}</span>
+                            <StatusBadge status={row.reviewStatus} />
+                            {selected?.id === row.id ? (
+                              <Badge aria-hidden="true" className="hidden @[64rem]/donations:inline-flex">Viewing</Badge>
                             ) : null}
                           </span>
-                          <span className="shrink-0 text-right">
-                            <span className="block font-semibold tabular-nums">
-                              {money(row.amount, row.currency)}
+                          <span className="col-span-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <span className="min-w-0 truncate">
+                              {linkedProjects(row) || matchSummary(row)}
                             </span>
-                            <span className="mt-1 block text-xs text-muted-foreground">
-                              {linkedProjectCount(row)
-                                ? `${linkedProjectCount(row)} linked ${row.seriesAllocations?.length ? (linkedProjectCount(row) === 1 ? "destination" : "destinations") : (linkedProjectCount(row) === 1 ? "project" : "projects")}`
-                                : matchConfidence(row) === "none"
-                                  ? "No suggestion"
-                                  : matchConfidence(row) === "strong"
-                                    ? "Strong match"
-                                    : "Possible match"}
-                            </span>
+                            <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
                           </span>
                         </button>
                       </li>
                     ))}
                   </ul>
-                  <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3">
                     <p className="text-xs text-muted-foreground">
                       {currentPage * PAGE_SIZE + 1}–
                       {Math.min((currentPage + 1) * PAGE_SIZE, filtered.length)}{" "}
@@ -849,7 +833,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                         size="sm"
                         disabled={currentPage === 0}
                         onClick={() => {
-                          setPage((value) => Math.max(0, value - 1));
+                          setPage(currentPage - 1);
                           setSelectedId(null);
                         }}
                       >
@@ -864,9 +848,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                         size="sm"
                         disabled={currentPage >= pageCount - 1}
                         onClick={() => {
-                          setPage((value) =>
-                            Math.min(pageCount - 1, value + 1)
-                          );
+                          setPage(currentPage + 1);
                           setSelectedId(null);
                         }}
                       >
@@ -880,9 +862,16 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
           </Card>
 
           <div
+            id={panelId}
             ref={panelRef}
-            className="min-h-[calc(100svh-5rem)] scroll-mt-20 lg:order-2 lg:min-h-0"
+            className={cn("min-w-0 scroll-mt-20 self-start @[64rem]/donations:sticky @[64rem]/donations:top-20", reviewOpen && selected ? "block" : "hidden @[64rem]/donations:block")}
           >
+            {selected ? (
+              <Button ref={backRef} type="button" variant="ghost" onClick={returnToList}
+                className="mb-2 min-h-11 @[64rem]/donations:hidden">
+                <ArrowLeft className="size-4" /> Back to donations
+              </Button>
+            ) : null}
             {selected ? (
               <DonationReviewPanel
                 key={`${selected.id}-${selected.reviewedVersion ?? `${selected.reviewStatus}-${JSON.stringify(selected.allocations)}`}`}
@@ -899,7 +888,7 @@ export function DonationsWorkspace({ data, preferPosted }: { data: DonationWorks
                 onUndoDuplicate={(id) => void undoDuplicates([id])}
               />
             ) : (
-              <Card className="lg:sticky lg:top-20">
+              <Card>
                 <CardContent className="py-14 text-center text-sm text-muted-foreground">
                   Select a donation to review it.
                 </CardContent>
@@ -1125,7 +1114,7 @@ function DonationReviewPanel({
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const matched = donation.seriesSuggestion;
   const preferSeries = matched?.source === "campaign" && !matched.conflict ? matched : undefined;
-  const [allocations, setAllocations] = useState<DonationAllocationDraft[]>(() =>
+  const [allocations, setAllocations] = useState<ReviewAllocation[]>(() =>
     preferSeries || donation.seriesAllocations?.length ? donation.allocations : initialDonationAllocationDrafts(donation, projects, mouPayments)
   );
   const [seriesRows, setSeriesRows] = useState<DonationSeriesDraft[]>(() =>
@@ -1167,6 +1156,16 @@ function DonationReviewPanel({
     0
   );
   const remainingCents = totalCents - allocatedCents;
+  const matchingPayments = mouPayments.filter((payment) =>
+    donation.suggestion.expectedPaymentIds?.includes(payment.id)
+  );
+  const allocationRows = allocations.map((row) => ({
+    row,
+    paymentChoices: row.invoiceId || row.sharedMouGroupId ? [] : matchingPayments.filter((payment) =>
+      payment.projectId === row.projectId && payment.currency === donation.currency &&
+      toCents(payment.amount) === toCents(row.amount)
+    ),
+  }));
   const wrongSign = allRows.some((row) => {
     const rowCents = Math.round(Number(row.amount || 0) * 100);
     return rowCents !== 0 && Math.sign(rowCents) !== Math.sign(totalCents);
@@ -1190,6 +1189,10 @@ function DonationReviewPanel({
   const allocationValid =
     validRows.length + seriesDrafts.length > 0 &&
     validSeries &&
+    allocationRows.every(({ row, paymentChoices }) =>
+      paymentChoices.length === 0 || row.postToProjectOnly ||
+      paymentChoices.some((payment) => payment.id === row.mouPaymentId)
+    ) &&
     (!matched?.conflict || conflictReviewed) &&
     validRows.length ===
       allocations.filter((row) => row.amount !== "").length &&
@@ -1209,22 +1212,19 @@ function DonationReviewPanel({
     const project = projectById.get(projectId);
     if (projectId) setConflictReviewed(true);
     setAllocations((current) =>
-      current.map((row, rowIndex) =>
-        rowIndex === index
-          ? applyUniqueExactMouMatch(
-              {
-                ...row,
-                projectId,
-                projectTitle: project?.title ?? "Project",
-                mouPaymentId: null,
-                sharedMouGroupId: null,
-                evidence: [],
-              },
-              donation.currency,
-              mouPayments
-            )
-          : row
-      )
+      current.map((row, rowIndex) => {
+        if (rowIndex !== index) return row;
+        const next: ReviewAllocation = {
+          ...row,
+          projectId,
+          projectTitle: project?.title ?? "Project",
+          mouPaymentId: null,
+          postToProjectOnly: false,
+          sharedMouGroupId: null,
+          evidence: [],
+        };
+        return applyUniqueExactMouMatch(next, donation.currency, mouPayments);
+      })
     );
   }
 
@@ -1242,19 +1242,16 @@ function DonationReviewPanel({
             evidence: [],
           };
         }
-        return rowIndex === index
-          ? applyUniqueExactMouMatch(
-              {
-                ...row,
-                amount: value,
-                mouPaymentId: null,
-                sharedMouGroupId: null,
-                evidence: [],
-              },
-              donation.currency,
-              mouPayments
-            )
-          : row;
+        if (rowIndex !== index) return row;
+        const next: ReviewAllocation = {
+          ...row,
+          amount: value,
+          mouPaymentId: null,
+          postToProjectOnly: false,
+          sharedMouGroupId: null,
+          evidence: [],
+        };
+        return applyUniqueExactMouMatch(next, donation.currency, mouPayments);
       });
     });
   }
@@ -1443,11 +1440,11 @@ function DonationReviewPanel({
   }
 
   return (
-    <Card className="lg:sticky lg:top-20">
-      <CardHeader className="space-y-3 border-b">
+    <Card className="pt-0">
+      <CardHeader className="space-y-3 border-b bg-primary/12 pt-(--card-spacing) inset-shadow-[3px_0_var(--color-primary)]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="truncate font-semibold">{donation.donor}</h2>
+            <h2 className="text-base leading-snug font-semibold text-pretty">{donation.donor}</h2>
             <p className="text-sm text-muted-foreground">
               {donation.donationDate} ·{" "}
               {money(donation.amount, donation.currency)}
@@ -1594,7 +1591,9 @@ function DonationReviewPanel({
                   change the split.
                 </p>
               ) : null}
-              {allocations.map((row, index) => {
+              {allocationRows.map(({ row, paymentChoices }, index) => {
+                const paymentLabelId = `expected-payment-${row.key}`;
+                const hasPaymentChoices = paymentChoices.length > 0;
                 const availableAmount = remainingDonationAllocationAmount(
                   donation.amount,
                   allRows,
@@ -1716,7 +1715,46 @@ function DonationReviewPanel({
                         </p>
                       </div>
                     ) : null}
-                    {row.evidence.length > 0 ? (
+                    {hasPaymentChoices ? (
+                      <div className="space-y-2 border-t pt-3">
+                        <p id={paymentLabelId} className="text-sm font-medium">Choose an expected payment</p>
+                        <p id={`${paymentLabelId}-hint`} className="text-xs text-muted-foreground">
+                          Confirming marks the selected payment received.
+                        </p>
+                        <RadioGroup
+                          aria-labelledby={paymentLabelId}
+                          aria-describedby={`${paymentLabelId}-hint`}
+                          name={paymentLabelId}
+                          value={row.postToProjectOnly ? PROJECT_ONLY : row.mouPaymentId}
+                          disabled={pending}
+                          onValueChange={(value) => {
+                            const selected = paymentChoices.find((payment) => payment.id === value);
+                            setAllocations((current) => current.map((item) => item.key === row.key ? {
+                              ...item,
+                              mouPaymentId: selected?.id ?? null,
+                              postToProjectOnly: value === PROJECT_ONLY,
+                              evidence: selected ? [`Linked to ${selected.label}.`] : [],
+                            } : item));
+                          }}
+                        >
+                          {paymentChoices.map((payment) => (
+                            <label key={payment.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-background px-3 py-2 text-sm has-data-checked:border-primary">
+                              <RadioGroupItem className="mt-0.5" value={payment.id} />
+                              <span className="grid min-w-0 gap-0.5">
+                                <span className="font-semibold tabular-nums">
+                                  {money(payment.amount, payment.currency)}
+                                </span>
+                                <span>{payment.label}</span>
+                              </span>
+                            </label>
+                          ))}
+                          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border bg-background px-3 py-2 text-sm has-data-checked:border-primary">
+                            <RadioGroupItem value={PROJECT_ONLY} />
+                            Post to project only
+                          </label>
+                        </RadioGroup>
+                      </div>
+                    ) : row.evidence.length > 0 ? (
                       <p className="text-xs text-muted-foreground">
                         {row.evidence.join(" ")}
                       </p>
@@ -1731,7 +1769,7 @@ function DonationReviewPanel({
                         View invoice {row.invoiceNumber}
                       </Link>
                     ) : null}
-                    {row.mouPaymentId &&
+                    {!hasPaymentChoices && row.mouPaymentId &&
                     !row.sharedMouGroupId &&
                     !row.invoiceId &&
                     !donation.allocations.some(
@@ -1790,7 +1828,7 @@ function DonationReviewPanel({
 
             <section className="space-y-2 border-t pt-4 text-sm">
               <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Allocated</span>
+                <span className="text-muted-foreground">To allocate</span>
                 <span className="font-medium tabular-nums">
                   {money(allocatedCents / 100, donation.currency)}
                 </span>
@@ -1877,6 +1915,7 @@ function DonationReviewPanel({
               </Button>
               <Button
                 type="button"
+                data-agent-confirm="Posts funding and marks any linked expected payments received"
                 disabled={pending || !allocationValid}
                 onClick={confirmAllocation}
               >
@@ -1912,8 +1951,8 @@ function DuplicateReviewPanel({
   const [separate, setSeparate] = useState(false);
   const match = donation.duplicateOf;
   return (
-    <Card className="border-destructive/35 lg:sticky lg:top-20">
-      <CardHeader className="space-y-3 border-b">
+    <Card className="border-destructive/35 pt-0">
+      <CardHeader className="space-y-3 border-b bg-primary/12 pt-(--card-spacing) inset-shadow-[3px_0_var(--color-primary)]">
         <div className="flex items-start gap-3">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
           <div>

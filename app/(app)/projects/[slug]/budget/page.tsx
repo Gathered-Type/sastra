@@ -28,7 +28,8 @@ import {
   listReceipts,
   listRoyaltyPayments,
 } from "@/lib/budget/queries";
-import { partnerFeeCents, partnerFeeSchedule, partnerPerCopySubtotalCents, partnerQuotePrices, partnerShareFeeSchedule } from "@/lib/budget/print-options";
+import { budgetActions, fundingGap, hasOwnCosts, projectPrice } from "@/lib/budget/project-guidance";
+import { partnerShareFeeSchedule } from "@/lib/budget/print-options";
 import {
   copiesLabel,
   readPrintChoice,
@@ -360,11 +361,9 @@ export default async function ProjectBudgetPage({
   );
   // Printing options each proposal offered: as sent, or rebuilt for proposals
   // sent before Sastra saved them (then flagged when prices may differ).
-  const projectPrintOptions =
-    presentation?.mode === "itemized" ? presentation.printOptions ?? [] : [];
-  const fee = partnerFeeSchedule(items, presentation);
-  const projectPrices = partnerQuotePrices(items, projectPrintOptions, fee);
-  const projectPrintBaseCents = projectPrices.baseCents;
+  const { projectPrintOptions, projectPrintBaseCents, chosenProjectOption, targetCents } = projectPrice(items, presentation, proposals);
+  const partnerQuoteTotal = targetCents / 100;
+  const gapCents = fundingOverview ? fundingGap(fundingOverview, targetCents) : null;
   function proposalChoices(proposal: (typeof proposals)[number]) {
     const saved = readPrintChoices(proposal.printChoices);
     if (saved.length) return { choices: saved, choicesAsSent: true };
@@ -440,26 +439,6 @@ export default async function ProjectBudgetPage({
     }`,
     fundingPath: proposal.fundingPath,
   }));
-  // Once partners choose a printing option, the funding target is that
-  // option's price instead of the lowest one.
-  const chosenOptions = fundingProposals.flatMap((proposal) => {
-    const answer = proposalAnswer(proposal);
-    return proposal.chosen && answer !== "waiting" && answer !== "declined" ? [proposal.chosen] : [];
-  });
-  const chosenProjectOption =
-    new Set(chosenOptions.map((choice) => choice.quantity)).size === 1
-      ? projectPrintOptions.find((option) => option.sourceQuoteId === chosenOptions[0].sourceQuoteId) ??
-        projectPrintOptions.find((option) => option.quantity === chosenOptions[0].quantity) ??
-        null
-      : null;
-  const selectedSubtotal = projectPrintBaseCents + (chosenProjectOption?.partnerAmountCents ?? 0);
-  const partnerQuoteTotal = presentation
-    ? presentation.mode === "per_copy"
-      ? (partnerPerCopySubtotalCents(presentation) + (fee?.base.feeCents ?? 0)) / 100
-      : chosenProjectOption
-        ? (selectedSubtotal + partnerFeeCents(fee, selectedSubtotal, chosenProjectOption.sourceQuoteId)) / 100
-        : projectPrices.minimumCents / 100
-    : items.reduce((sum, item) => sum + Number(item.amount), 0);
   // Imports committed before funded licenses linked their payer to Budget can
   // still show the agreement party immediately. New imports persist this link;
   // this fallback is read-only and only applies when a real receivable exists.
@@ -615,12 +594,16 @@ export default async function ProjectBudgetPage({
   // Budget steps: where this project is on the path from costs to funding.
   const costCents = items.reduce((sum, item) => sum + toCents(item.amount), 0);
   const partnerQuoteCents = Math.round(partnerQuoteTotal * 100);
+  const proposalAction = fundingOverview && canEdit && !allHistory
+    ? budgetActions({ items, presentation, proposals, quotes: partnerQuotations, funding: fundingOverview })
+        .find(action => !["update-budget", "budget-setup"].includes(action.hash))
+    : undefined;
   const budgetSteps =
     canEdit && !scoped && !allHistory
       ? buildBudgetSteps({
           currency: settings.currency,
           printing:
-            project.kind === "podcast" || project.kind === "video_series"
+            project.kind === "podcast" || project.kind === "video_series" || project.printFundingStatus === "not_required"
               ? "none"
               : project.kind === "book"
                 ? "expected"
@@ -654,18 +637,20 @@ export default async function ProjectBudgetPage({
             return answer === "mou" || answer === "no_mou";
           }).length,
           invoiceDue,
-          hasFunding: payments.length > 0 || receipts.length > 0 || seriesTransfers.length > 0,
+          hasFunding: payments.length > 0 || receipts.length > 0 || seriesTransfers.length > 0 || !!fundingOverview?.sources.length || (partnerQuoteCents > 0 && gapCents === 0),
+          gapCents,
+          proposalAction,
           printHref: `/projects/${slug}/print`,
         })
       : null;
-  const budgetIsEmpty = items.every((item) => item.category === "print_ship" || item.category === "shipping_handling");
+  const budgetIsEmpty = !hasOwnCosts(items);
   const printEstimate =
     canEdit && !scoped && !allHistory && project.kind !== "podcast" ? (
       <PrintEstimateSection
         projectId={project.id}
         userId={session.user.id}
         shippingRates={canEstimateShipping ? shippingRates : undefined}
-        hasWorkingShipping={items.some(item => item.category === "shipping_handling" && Number(item.amount) > 0)}
+        workingShipping={items.find(item => item.category === "shipping_handling")}
       />
     ) : null;
   const budgetSections = [
@@ -738,6 +723,7 @@ export default async function ProjectBudgetPage({
           projectId={project.id}
           slug={slug}
           projectKind={project.kind}
+          printingPlanned={project.printFundingStatus !== "not_required"}
           printRunId={selectedRunId ?? null}
           scopeLabel={
             selectedRun
@@ -806,6 +792,7 @@ export default async function ProjectBudgetPage({
             amountSecured: i.amountSecured,
             amountSpent: i.amountSpent,
             isAutoQuantity: i.isAutoQuantity,
+            updatedAt: i.updatedAt,
           }))}
           receivedContributions={receivedContributions}
           scheduledFunding={promisedFunding}
@@ -902,6 +889,7 @@ export default async function ProjectBudgetPage({
           }))}
         />
         <PartnerQuotationsPanel
+          gapCents={gapCents}
           organizationName={workspaceSettings.orgName?.trim() || workspaceSettings.legalName}
           projectId={project.id}
           projectSlug={slug}

@@ -38,3 +38,54 @@ it("cannot execute after a failed preview, even with a model-supplied review tok
   expect(JSON.parse(await tool.run(ctx, args)).error).toContain("review");
   expect(mocks.create).not.toHaveBeenCalled();
 });
+
+it("pins reviewed shipping to its book and refuses changed shipping or a reused approval", async () => {
+  const review = await import("./project-review");
+  const actions = await import("@/lib/print/estimate-review-actions");
+  const quote = { projectId: ctx.currentProjectId!, title: "Sample", quoteId: "tier", copies: 800,
+    canApply: true, printingCents: 10000, shippingCents: 2000, handlingCents: 500,
+    existingBudgetShipping: null, savedOnQuote: false, currency: "USD", summary: "USD 120.00", url: "/projects/sample/print" };
+  const read = vi.spyOn(review, "mainShippingReview").mockResolvedValue(quote);
+  const save = vi.spyOn(actions, "savePrintEstimateShipping").mockResolvedValue({});
+  try {
+    const tool = getTool("apply_missing_shipping")!;
+    const args = {};
+    expect(await tool.preview!(ctx, args)).toContain("USD 120.00");
+    const approved = parseToolArgs(JSON.stringify(args), tool.parameters);
+    read.mockResolvedValueOnce({ ...quote, shippingCents: 3000 });
+    await expect(tool.run(ctx, approved)).rejects.toThrow("changed");
+    expect(save).not.toHaveBeenCalled();
+    await tool.run({ ...ctx, currentProjectId: "another" }, approved);
+    expect(save).toHaveBeenCalledWith("tier", expect.objectContaining({
+      shipping: expect.objectContaining({ expectedCents: 2000 }),
+    }), expect.objectContaining({ projectId: ctx.currentProjectId }));
+    read.mockResolvedValueOnce({ ...quote, canApply: false, savedOnQuote: true });
+    await expect(tool.run(ctx, approved)).rejects.toThrow();
+    expect(save).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("prevents approving a rate against changed costs or the wrong role", async () => {
+  const { isToolAllowed, riskLevelFor } = await import("./tools");
+  for (const name of ["apply_missing_shipping", "update_budget_rate"]) {
+    expect(isToolAllowed("member", name)).toBe(false);
+    expect(riskLevelFor(name)).toBe("high");
+  }
+  const review = await import("./project-review");
+  const actions = await import("@/lib/budget/actions");
+  const read = vi.spyOn(review, "prepareRate");
+  const save = vi.spyOn(actions, "updateBudgetLine").mockResolvedValue(undefined);
+  try {
+    const plan = { fingerprint: "before", preview: "New total", line: { id: "line" } } as Awaited<ReturnType<typeof review.prepareRate>>;
+    read.mockResolvedValueOnce(plan).mockResolvedValueOnce({ ...plan, fingerprint: "after" });
+    const tool = getTool("update_budget_rate")!;
+    const args = { lineId: "line", unitPrice: 7 };
+    await tool.preview!(ctx, args);
+    await expect(tool.run(ctx, parseToolArgs(JSON.stringify(args), tool.parameters))).rejects.toThrow("changed");
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

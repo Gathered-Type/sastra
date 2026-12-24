@@ -88,13 +88,14 @@ it("adds confirmed readers only through their saved cursor, with current members
       ["example-reader", "Example Reader", first], ["sample-reader", "Sample Reader", third],
     ] };
     if (query.includes('from "chat_messages"')) return { rows: [
-      [third, "me", "Sender", null, "New reply", null, "sent", "2037-06-17 11:12:00", null],
-      [second, "example-reader", "Example Reader", null, "Incoming", null, "sent", "2037-06-17 11:11:00", null],
+      [third, "me", "Sender", null, "New reply", null, "sent", "2037-06-17 11:12:00", null, "my-send"],
+      [second, "example-reader", "Example Reader", null, "Incoming", null, "sent", "2037-06-17 11:11:00", null, "their-send"],
       [first, "me", "Sender", null, "First reply", null, "sent", "2037-06-17 11:10:00", null],
     ] };
     return { rows: [] };
   });
   const messages = await getRecentMessages("private-channel", "me");
+  expect(messages.map(message => message.clientNonce)).toEqual([undefined, undefined, "my-send"]);
   expect(messages.map(message => message.seenBy)).toEqual([
     [{ id: "example-reader", name: "Example Reader" }, { id: "sample-reader", name: "Sample Reader" }],
     [],

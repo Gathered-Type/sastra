@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  date,
   index,
   pgTable,
   text,
@@ -10,6 +11,7 @@ import {
 
 import { user } from "./auth";
 import { projects } from "./projects";
+import { tasks } from "./tasks";
 import { channelKind, messageStatus } from "./enums";
 
 export const chatChannels = pgTable(
@@ -134,3 +136,48 @@ export const channelReads = pgTable(
   },
   (t) => [uniqueIndex("channel_reads_unique").on(t.channelId, t.userId)]
 );
+
+/**
+ * What a conversation still asks of one person: a question to answer, or work
+ * someone asked for or promised. Found by the assistant before the morning
+ * summary (`lib/chat/follow-through.ts`). Only the owner ever sees a row, and
+ * only while they can read the conversation and the message still exists.
+ */
+export const chatFollowThroughItems = pgTable(
+  "chat_follow_through_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: "cascade" }),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"reply" | "todo">().notNull(),
+    title: text("title").notNull(),
+    dueDate: date("due_date"),
+    // open: still waiting. settled: later messages finished it. done: the
+    // owner said so, or added a task for it.
+    status: text("status").$type<"open" | "settled" | "done">().notNull().default("open"),
+    // The owner's task that covers it. An item with a task is not suggested.
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    closedAt: timestamp("closed_at"),
+  },
+  (t) => [
+    index("chat_follow_through_owner_idx").on(t.ownerUserId, t.status),
+    index("chat_follow_through_channel_idx").on(t.channelId, t.status),
+  ]
+);
+
+/** How far the assistant has read each conversation. */
+export const chatFollowThroughReads = pgTable("chat_follow_through_reads", {
+  channelId: uuid("channel_id")
+    .primaryKey()
+    .references(() => chatChannels.id, { onDelete: "cascade" }),
+  throughMessageId: uuid("through_message_id").notNull(),
+  readAt: timestamp("read_at").defaultNow().notNull(),
+});

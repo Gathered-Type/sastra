@@ -44,10 +44,20 @@ export type AssistantLessonScope = "global" | "tool" | "workflow";
 export type AssistantMorningSummaryItem = {
   /** Stable identity across days, e.g. "reply:<id>" or "task:<id>". */
   key: string;
-  kind: "reply" | "follow_up" | "task";
+  kind: "reply" | "follow_up" | "chat" | "task" | "teammate" | "weekly";
+  /** Undated requests refer to a specific assignment, including after reassignment. */
+  taskId?: string;
+  assignedAt?: string;
+  project?: string | null;
+  examples?: { label: string; title: string; href: string; context: string | null }[];
+  related?: { taskId: string; href: string; project: string | null }[];
   title: string;
   detail: string | null;
   href: string;
-  /** True when this line was not in the person's previous summary. */
+  /** First time listed, or it came due or was asked again since then. */
   isNew: boolean;
+  /** Shown in full not long ago, so the card folds it under "Still open". */
+  earlier?: boolean;
+  /** Chat only: work with no task yet, so the card offers to add one. */
+  canAddTask?: boolean;
 };

@@ -4,7 +4,7 @@ import { addDefaultProjectPeople } from "./people";
 import { revalidatePath } from "next/cache";
 import { and, eq, ilike, isNull, sql } from "drizzle-orm";
 
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { lineAmount } from "@/lib/budget/compute";
 import { defaultProjectChannelRows } from "@/lib/chat/project-channels";
 import { db } from "@/lib/db";
@@ -70,19 +70,21 @@ async function matchingPartnerId(name: string | undefined): Promise<string | nul
  * partial project shell behind.
  */
 export async function createProjectFromBlueprint(
-  raw: ProjectBlueprint
+  raw: ProjectBlueprint,
+  reviewed?: { partnerId: string | null; currency: string }
 ): Promise<CreatedProjectBlueprint> {
   const { user } = await requireRole("manager");
   const blueprint = projectBlueprintSchema.parse(raw);
   const [workspace, partnerId, existing] = await Promise.all([
     getWorkspaceSettings(),
-    matchingPartnerId(blueprint.partnerName),
+    reviewed ? reviewed.partnerId : matchingPartnerId(blueprint.partnerName),
     db
       .select({ id: projects.id })
       .from(projects)
       .where(sql`lower(${projects.title}) = lower(${blueprint.title})`)
       .limit(1),
   ]);
+  if (reviewed && workspace.defaultCurrency !== reviewed.currency) throw new Error("Currency changed.");
   if (existing[0]) {
     throw new Error(
       `A project named “${blueprint.title}” already exists. Open that project or choose a different title.`

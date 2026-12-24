@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { lineAmount } from "@/lib/budget/compute";
 import { defaultProjectChannelRows } from "@/lib/chat/project-channels";
 import { db, type Db } from "@/lib/db";

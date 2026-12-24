@@ -16,7 +16,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { NavigationLink } from "@/components/navigation-link";
+import { NotificationRow } from "./notification-row";
 import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications/client-events";
 import { useUserActive } from "@/hooks/use-user-active";
 import { createNotificationFeed, type BellItem } from "@/lib/notifications/client-feed";
@@ -72,10 +73,10 @@ export function NotificationBell() {
     setAppBadge(unread);
   }, [unread]);
 
-  const openItem = async (it: BellItem) => {
+  const openItem = async (it: BellItem, navigate = true) => {
     const resume = !it.readAt ? feed.pause() : null;
-    // Opening work must not wait for the read-receipt request or refresh the old route.
-    if (it.link) {
+    // Open the work immediately while the read receipt saves.
+    if (navigate && it.link) {
       setOpen(false);
       router.push(it.link);
     }
@@ -92,7 +93,7 @@ export function NotificationBell() {
         toast.error("Could not mark the notification as read.");
       } finally {
         resume?.();
-        void feed.load(false, true);
+        void feed.load(!navigate || !it.link, true);
       }
     }
   };
@@ -114,13 +115,11 @@ export function NotificationBell() {
           </span>
         ) : null}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0" aria-busy={detailsStatus === "loading" || undefined}>
+      <PopoverContent align="end" className="max-h-(--available-height) w-[min(23rem,calc(100vw-1.5rem))] gap-0 overflow-hidden p-0" aria-busy={detailsStatus === "loading" || undefined}>
         <div className="flex items-center justify-between border-b px-3 py-2">
           <span className="text-sm font-semibold">Notifications</span>
           {unread > 0 ? (
-            <button
-              type="button"
-              className="text-xs text-muted-foreground hover:text-foreground"
+            <Button variant="ghost" size="xs"
               onClick={async () => {
                 const resume = feed.pause();
                 const previousUnread = unread;
@@ -142,10 +141,10 @@ export function NotificationBell() {
               }}
             >
               Mark all read
-            </button>
+            </Button>
           ) : null}
         </div>
-        <div className="max-h-80 overflow-y-auto">
+        <div className="min-h-0 max-h-80 divide-y overflow-y-auto overscroll-contain">
           {items.length === 0 ? (
             detailsStatus === "error" ? <div className="space-y-2 px-3 py-6 text-center text-sm" role="alert">
               <p>Could not load notifications.</p>
@@ -154,42 +153,17 @@ export function NotificationBell() {
               {detailsStatus === "loading" ? "Loading notifications…" : "You're all caught up."}
             </p>
           ) : (
-            items.map((it) => (
-              <button
-                key={it.id}
-                type="button"
-                onClick={() => openItem(it)}
-                className={cn(
-                  "flex w-full items-start gap-2 border-b px-3 py-2.5 text-left last:border-0 hover:bg-muted/50",
-                  !it.readAt && "bg-primary/5"
-                )}
-              >
-                <span
-                  className={cn(
-                    "mt-1.5 size-1.5 shrink-0 rounded-full",
-                    it.readAt ? "bg-transparent" : "bg-primary"
-                  )}
-                  aria-hidden
-                />
-                <span className="min-w-0 flex-1">
-                  {it.project ? (
-                    <span className="block truncate text-[11px] font-medium text-muted-foreground">
-                      {it.project}
-                    </span>
-                  ) : null}
-                  <span className="block text-sm font-medium">{it.title}</span>
-                  {it.body ? (
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {it.body}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {timeAgo(it.createdAt)}
-                </span>
-              </button>
+            items.map(it => (
+              <NotificationRow key={it.id} item={it} compact date={timeAgo(it.createdAt)}
+                onOpen={() => openItem(it)} onRead={() => openItem(it, false)} />
             ))
           )}
+        </div>
+        <div className="flex items-center justify-between border-t px-3">
+          <NavigationLink href="/notifications" onClick={() => setOpen(false)}
+            className="inline-flex min-h-11 items-center text-sm font-medium hover:underline">View notifications</NavigationLink>
+          <NavigationLink href="/settings/notifications" onClick={() => setOpen(false)}
+            className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">Settings</NavigationLink>
         </div>
       </PopoverContent>
     </Popover>

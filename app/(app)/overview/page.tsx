@@ -47,6 +47,7 @@ const CRON_LABEL: Record<string, string> = {
   "wiki-search-index": "Wiki search index",
   "agreement-index": "Agreement search index",
   "follow-through": "Replies & morning summaries",
+  "personal-reminders": "Personal reminders",
 };
 // The cron tick runs each job only when it has work, so the "stale" windows
 // allow for the idle cadence: hourly index backstops, hourly mailbox polling
@@ -61,6 +62,8 @@ const CRON_STALE_MS: Record<string, number> = {
   "wiki-search-index": 2 * 3_600_000,
   "agreement-index": 2 * 3_600_000,
   "follow-through": 4 * 24 * 3_600_000,
+  // May sleep indefinitely between individually scheduled reminders.
+  "personal-reminders": Infinity,
 };
 import { HealthDot } from "@/components/badges";
 import { Card, CardContent } from "@/components/ui/card";

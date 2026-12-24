@@ -19,17 +19,23 @@ import { markChannelRead } from "./actions";
 
 const channel = "01923f4e-7b2a-7c3d-8e4f-5a6b7c8d9e00";
 const message = "01923f4e-7b2a-7c3d-8e4f-5a6b7c8d9e01";
+const notification = "01923f4e-7b2a-7c3d-8e4f-5a6b7c8d9e02";
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireUser.mockResolvedValue({ user: { id: "reader" } });
   mocks.access.mockResolvedValue(undefined);
-  mocks.execute.mockImplementation(async (query: string) => ({ rows: query.startsWith("select") ? [[message]] : [] }));
+  mocks.execute.mockImplementation(async (query: string) => {
+    if (query.startsWith('insert into "channel_reads"')) return { rows: [[message, "2026-01-01 00:00:00"]] };
+    if (query.startsWith("select count")) return { rows: [{ count: 2 }] };
+    if (query.startsWith('update "notifications"')) return { rows: [[notification]] };
+    return { rows: [[message]] };
+  });
 });
 
 describe("chat read notification boundary", () => {
   it("saves the viewed cursor and scopes acknowledgement to this reader's viewed chat alerts", async () => {
-    await markChannelRead(channel, message);
+    const receipt = await markChannelRead(channel, message);
     expect(mocks.access).toHaveBeenCalledWith(channel, "reader");
     const update = mocks.execute.mock.calls.find(([query]) => query.startsWith('update "notifications"'))!;
     const [query, params] = update;
@@ -43,12 +49,18 @@ describe("chat read notification boundary", () => {
     expect(query).toContain('"chat_messages"."id" <=');
     expect(query).toContain('not exists');
     expect(params).toEqual(expect.arrayContaining(["reader", channel, message, "direct_message", "mention"]));
-    expect(mocks.revalidate).toHaveBeenCalledWith("/notifications");
+    expect(receipt).toMatchObject({
+      userId: "reader",
+      channel: { unread: 2, lastMessageId: message },
+      notificationIds: [notification],
+    });
+    expect(mocks.revalidate).not.toHaveBeenCalled();
   });
 
   it("does not clear any notifications for an empty conversation", async () => {
-    await markChannelRead(channel, null);
-    expect(mocks.execute).toHaveBeenCalledOnce();
+    const receipt = await markChannelRead(channel, null);
+    expect(receipt.notificationIds).toEqual([]);
+    expect(mocks.execute.mock.calls.some(([query]) => query.startsWith('update "notifications"'))).toBe(false);
     expect(mocks.execute.mock.calls[0][0]).toContain('insert into "channel_reads"');
   });
 

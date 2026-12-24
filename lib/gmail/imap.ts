@@ -51,36 +51,44 @@ export async function fetchNewMessages(
 ): Promise<ImapFetchResult> {
   const client = await makeClient();
   await client.connect();
-  const lock = await client.getMailboxLock("INBOX");
   try {
-    const box = client.mailbox;
-    const uidValidity = box ? String(box.uidValidity) : "0";
-    const sameValidity = cursor.uidValidity === uidValidity;
-    const startUid = sameValidity && cursor.lastUid > 0 ? cursor.lastUid + 1 : 1;
-
-    const messages: RawImapMessage[] = [];
-    let lastUid = sameValidity ? cursor.lastUid : 0;
-
-    for await (const msg of client.fetch(
-      `${startUid}:*`,
-      { uid: true, source: true, threadId: true },
-      { uid: true }
-    )) {
-      // `n:*` always returns the last message even when none are ≥ n — skip it.
-      if (msg.uid < startUid) continue;
-      if (msg.source) {
-        messages.push({
-          uid: msg.uid,
-          source: msg.source,
-          providerThreadId: msg.threadId?.trim() || null,
-        });
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    try {
+      const box = client.mailbox;
+      if (!box || !box.uidValidity || !Number.isSafeInteger(box.uidNext) || box.uidNext < 1) {
+        throw new Error("Gmail did not return a valid inbox cursor.");
       }
-      if (msg.uid > lastUid) lastUid = msg.uid;
-      if (messages.length >= MAX_PER_POLL) break;
+      const uidValidity = String(box.uidValidity);
+      const lastUid = cursor.uidValidity === uidValidity ? cursor.lastUid : 0;
+      const startUid = lastUid + 1;
+      const messages: RawImapMessage[] = [];
+      // IMAP n:* is a reversible range. Asking for source with n above the
+      // highest UID would download the last message on every idle poll.
+      if (!box.exists || box.uidNext <= startUid) return { messages, uidValidity, lastUid };
+
+      // Freeze the upper bound at SELECT. For a large backlog, get just IDs
+      // first so the server never streams more than one batch of raw mail.
+      const endUid = box.uidNext - 1;
+      let range = `${startUid}:${endUid}`;
+      if (endUid - lastUid > MAX_PER_POLL) {
+        const ids = await client.search({ uid: range }, { uid: true });
+        if (!ids) throw new Error("Could not list new Gmail messages.");
+        const batch = ids.filter(id => id >= startUid && id <= endUid).sort((a, b) => a - b).slice(0, MAX_PER_POLL);
+        if (!batch.length) return { messages, uidValidity, lastUid };
+        range = batch.join(",");
+      }
+
+      for await (const msg of client.fetch(range, { uid: true, source: true, threadId: true }, { uid: true })) {
+        if (msg.uid < startUid || msg.uid > endUid) continue;
+        if (!msg.source) throw new Error("Missing message source for Gmail UID " + msg.uid);
+        messages.push({ uid: msg.uid, source: msg.source, providerThreadId: msg.threadId?.trim() || null });
+      }
+      messages.sort((a, b) => a.uid - b.uid);
+      return { messages, uidValidity, lastUid: messages.at(-1)?.uid ?? lastUid };
+    } finally {
+      lock.release();
     }
-    return { messages, uidValidity, lastUid };
   } finally {
-    lock.release();
     await client.logout().catch(() => {});
   }
 }

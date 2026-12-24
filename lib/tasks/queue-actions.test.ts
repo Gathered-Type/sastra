@@ -31,7 +31,7 @@ beforeEach(() => {
   state.lock.mockResolvedValue(new Map([[owner, { userId: owner, revision: 4 }]]));
   state.touch.mockResolvedValue({ userId: owner, revision: 5 });
   state.nextRank.mockResolvedValue(12);
-  state.set.mockImplementation(() => ({ where: vi.fn().mockResolvedValue([]) }));
+  state.set.mockImplementation(() => ({ from: vi.fn().mockReturnThis(), where: vi.fn().mockResolvedValue([]) }));
   state.update.mockImplementation(() => ({ set: state.set }));
   state.transaction.mockImplementation(async (run) => run({
     update: state.update,
@@ -61,7 +61,7 @@ describe("manager queue actions", () => {
   it("saves a complete order without changing activity timestamps or selection", async () => {
     state.rows = [[{ id: firstId }, { id: secondId }]];
     await expect(reorderUserTasks(owner, [secondId, firstId], 4)).resolves.toEqual({ userId: owner, revision: 5 });
-    expect(state.set.mock.calls.map(call => call[0])).toEqual([{ rank: 0 }, { rank: 1 }]);
+    expect(state.set.mock.calls.map(call => Object.keys(call[0]))).toEqual([["rank"]]);
     expect(state.touch).toHaveBeenCalledWith(expect.anything(), owner, "manager");
   });
   it("selects work at the end of the shared selection, without touching dates/status/activity", async () => {

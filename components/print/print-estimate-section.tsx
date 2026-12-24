@@ -29,12 +29,12 @@ export async function PrintEstimateSection({
   projectId,
   userId,
   shippingRates,
-  hasWorkingShipping,
+  workingShipping,
 }: {
   projectId: string;
   userId: string;
   shippingRates?: ShippingRates;
-  hasWorkingShipping?: boolean;
+  workingShipping?: { amount: string; currency: string; shippingQuoteId: string | null };
 }) {
   const [
     runs,
@@ -151,7 +151,11 @@ export async function PrintEstimateSection({
     <PrintEstimatePanel
       projectId={projectId}
       shippingRates={shippingRates}
-      hasWorkingShipping={hasWorkingShipping}
+      workingShipping={shippingRates && workingShipping ? {
+        amountCents: Math.round(Number(workingShipping.amount) * 100),
+        currency: workingShipping.currency,
+        quoteId: workingShipping.shippingQuoteId,
+      } : undefined}
       contacts={contacts.map((c) => ({
         id: c.id,
         name: c.company || c.name,

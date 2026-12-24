@@ -12,6 +12,7 @@ export type ProjectDraft = {
 };
 export const ProjectDraftContext = createContext<{
   state: ProjectFormState; action: () => void; pending: boolean;
+  reviewLectio: boolean;
   onSubmit?: FormEventHandler<HTMLFormElement>;
   draft: ProjectDraft; setDraft: Dispatch<SetStateAction<ProjectDraft>>;
 } | null>(null);

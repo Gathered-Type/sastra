@@ -6,7 +6,7 @@ import { CalendarRange, ChevronDown } from "lucide-react";
 
 import type { MyTaskRow } from "@/lib/tasks/queries";
 import { MyTasksList } from "@/components/tasks/my-tasks-list";
-import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
+import { TaskDetailDialog } from "@/components/tasks/task-detail";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";

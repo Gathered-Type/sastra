@@ -276,7 +276,7 @@ function PublisherCard({
                   });
                 }}
               >
-                Save changes
+                Save publisher
               </Button>
               <Button
                 size="sm"

@@ -4,7 +4,7 @@ import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/actions/result";
-import { requireUser } from "@/lib/auth/guards";
+import { requireUser } from "@/lib/auth/operation-actor";
 import { canAccessMessage } from "@/lib/chat/access";
 import type { ChatPinnedMessage } from "@/lib/chat/pin-state";
 import { getMessagePin } from "@/lib/chat/pins";

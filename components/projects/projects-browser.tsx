@@ -15,11 +15,13 @@ import {
 } from "lucide-react";
 
 import { ProjectStatusBadge } from "@/components/badges";
+import { projectToolbar } from "@/components/projects/project-toolbar-layout";
 import { ProjectCard } from "@/components/projects/project-card";
 import { PrintFundingBadge } from "@/components/projects/print-funding-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   Select,
   SelectContent,
@@ -57,7 +59,6 @@ import {
   type PrintFundingFilter,
 } from "@/lib/projects/print-funding";
 import { bookFormatBadgeInfo } from "@/lib/projects/book-format";
-import { cn } from "@/lib/utils";
 
 const ALL = "all";
 
@@ -88,7 +89,7 @@ const SORT_LABELS: Record<string, string> = {
 const COMPACT_SORT_LABELS: Record<string, string> = {
   due_asc: "Due soonest",
   due_desc: "Due latest",
-  print_funding: "Funding needs first",
+  print_funding: "Funding needs",
   recent: "Newest first",
 };
 
@@ -193,38 +194,16 @@ type FilterSelectProps = {
   id?: string;
 };
 
-function ProjectSearch({
-  value,
-  onValueChange,
-  clearable = false,
-}: {
-  value: string;
-  onValueChange: (value: string) => void;
-  clearable?: boolean;
-}) {
+function ProjectSearch({ value, onValueChange }: Pick<FilterSelectProps, "value" | "onValueChange">) {
   return (
-    <div className="relative">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-        className={clearable ? "h-11 pr-10 pl-9" : "h-10 pl-9"}
-        placeholder="Search projects, reprints, or priority"
-        aria-label="Search projects"
-      />
-      {clearable && value ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="absolute top-1/2 right-0.5 size-11 -translate-y-1/2"
-          onClick={() => onValueChange("")}
-          aria-label="Clear search"
-        >
-          <X className="size-4" />
-        </Button>
-      ) : null}
-    </div>
+    <SearchInput
+      value={value}
+      onValueChange={onValueChange}
+      placeholder="Search projects"
+      aria-label="Search projects"
+      aria-description="Search by title, reprint, status, type, funding, or priority."
+      className="@[76rem]/projects:h-10"
+    />
   );
 }
 
@@ -247,7 +226,7 @@ function StatusSelect({
           }
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false}>
         <SelectItem className={itemClassName} value={ALL}>
           All statuses
         </SelectItem>
@@ -280,7 +259,7 @@ function ProjectKindSelect({
           }
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false}>
         <SelectItem className={itemClassName} value={ALL}>
           All types
         </SelectItem>
@@ -309,7 +288,7 @@ function NeedSelect({
           {(next: string | null) => NEED_LABELS[next ?? ALL] ?? "All projects"}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false}>
         {Object.entries(NEED_LABELS).map(([need, label]) => (
           <SelectItem key={need} className={itemClassName} value={need}>
             {label}
@@ -346,7 +325,7 @@ function PrintFundingSelect({
           }
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false}>
         {PRINT_FUNDING_FILTERS.map((filter) => (
           <SelectItem key={filter} className={itemClassName} value={filter}>
             {PRINT_FUNDING_FILTER_LABELS[filter]}
@@ -375,7 +354,7 @@ function SortSelect({
         className={compact ? "h-11 w-full" : "h-10 w-full"}
         aria-label="Sort projects"
       >
-        <ArrowUpDown className="size-4 text-muted-foreground" />
+        <ArrowUpDown className="hidden size-4 text-muted-foreground @[22rem]/projects:block" />
         <SelectValue>
           {(next: string | null) =>
             (compact ? COMPACT_SORT_LABELS : SORT_LABELS)[next ?? "due_asc"] ??
@@ -383,9 +362,9 @@ function SortSelect({
           }
         </SelectValue>
       </SelectTrigger>
-      <SelectContent align={compact ? "end" : "center"}>
+      <SelectContent alignItemWithTrigger={false} align="end">
         {Object.entries(SORT_LABELS).map(([sort, label]) => (
-          <SelectItem key={sort} value={sort}>
+          <SelectItem key={sort} value={sort} className={compact ? "min-h-11" : undefined}>
             {label}
           </SelectItem>
         ))}
@@ -557,16 +536,12 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
 
   return (
     <div className="@container/projects min-w-0 space-y-4">
-      <Card className="surface-shadow">
+      <Card className="surface-shadow border py-0">
         <CardContent className="space-y-3 p-3 sm:p-4">
-          <div className="space-y-3 @[76rem]/projects:hidden">
-            <ProjectSearch
-              value={query}
-              onValueChange={setQuery}
-              clearable
-            />
+          <div className={projectToolbar.compact}>
+            <ProjectSearch value={query} onValueChange={setQuery} />
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_minmax(14rem,18rem)]">
+            <div className={projectToolbar.actions}>
               <Sheet open={filtersOpen} onOpenChange={handleFiltersOpenChange}>
                 <SheetTrigger
                   render={
@@ -574,7 +549,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
                       type="button"
                       variant="outline"
                       size="lg"
-                      className="w-full justify-center"
+                      className="w-full justify-center px-2"
                     />
                   }
                 >
@@ -589,7 +564,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
                 <SheetContent
                   side="bottom"
                   showCloseButton={false}
-                  className="max-h-[85dvh] gap-0 rounded-t-xl p-0"
+                  className="mx-auto max-h-[85dvh] max-w-lg gap-0 rounded-t-xl p-0"
                 >
                   <SheetHeader className="relative border-b px-4 py-4 pr-14">
                     <SheetTitle>Filter projects</SheetTitle>
@@ -608,60 +583,52 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
                     </Button>
                   </SheetHeader>
 
-                  <div className="space-y-5 overflow-y-auto px-4 py-5">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium" htmlFor="mobile-project-status">
-                        Status
-                      </label>
+                  <div className="space-y-4 overflow-y-auto overscroll-contain px-4 py-5">
+                    <Field>
+                      <FieldLabel>Status</FieldLabel>
                       <StatusSelect
                         id="mobile-project-status"
                         value={draftStatus}
                         onValueChange={setDraftStatus}
                         statuses={statuses}
                         className="h-11 w-full"
-                        itemClassName="min-h-11 px-3"
+                        itemClassName="min-h-11 pl-3"
                       />
-                    </div>
+                    </Field>
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium" htmlFor="mobile-project-type">
-                        Project type
-                      </label>
+                    <Field>
+                      <FieldLabel>Project type</FieldLabel>
                       <ProjectKindSelect
                         id="mobile-project-type"
                         value={draftProjectKind}
                         onValueChange={setDraftProjectKind}
                         kinds={kinds}
                         className="h-11 w-full"
-                        itemClassName="min-h-11 px-3"
+                        itemClassName="min-h-11 pl-3"
                       />
-                    </div>
+                    </Field>
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium" htmlFor="mobile-print-funding">
-                        Print funding
-                      </label>
+                    <Field>
+                      <FieldLabel>Print funding</FieldLabel>
                       <PrintFundingSelect
                         id="mobile-print-funding"
                         value={draftPrintFunding}
                         onValueChange={setDraftPrintFunding}
                         className="h-11 w-full"
-                        itemClassName="min-h-11 px-3"
+                        itemClassName="min-h-11 pl-3"
                       />
-                    </div>
+                    </Field>
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium" htmlFor="mobile-project-need">
-                        Needs attention
-                      </label>
+                    <Field>
+                      <FieldLabel>Needs attention</FieldLabel>
                       <NeedSelect
                         id="mobile-project-need"
                         value={draftNeed}
                         onValueChange={setDraftNeed}
                         className="h-11 w-full"
-                        itemClassName="min-h-11 px-3"
+                        itemClassName="min-h-11 pl-3"
                       />
-                    </div>
+                    </Field>
                   </div>
 
                   <SheetFooter className="grid grid-cols-[auto_1fr] gap-2 border-t bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -694,7 +661,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
 
             {activeFilters.length > 0 ? (
               <div
-                className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+                className="col-span-full flex flex-wrap items-center gap-2"
                 aria-label="Active project filters"
               >
                 {activeFilters.map((filter) => (
@@ -724,7 +691,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
             ) : null}
           </div>
 
-          <div className="hidden gap-3 @[76rem]/projects:grid @[76rem]/projects:grid-cols-[minmax(12.5rem,1fr)_7.75rem_8rem_11.25rem_9.25rem_13.75rem_auto]">
+          <div className={projectToolbar.expanded}>
             <ProjectSearch value={query} onValueChange={setQuery} />
             <StatusSelect
               value={status}
@@ -758,24 +725,11 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm text-muted-foreground">
-            <span aria-live="polite">
+          <div className="border-t pt-3 text-sm text-muted-foreground">
+            <span aria-live="polite" className="tabular-nums">
               {currentProjects.length} current · {archivedProjects.length} archived
               {filtered.length !== projects.length ? ` · ${filtered.length} matching` : ""}
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={cn(
-                "hidden h-8 sm:inline-flex @[76rem]/projects:hidden",
-                !hasFilters && "invisible"
-              )}
-              disabled={!hasFilters}
-              onClick={clearFilters}
-            >
-              Clear all
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -783,7 +737,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
       {currentProjects.length > 0 ? (
         <section className="space-y-3" aria-labelledby="current-projects-heading">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="current-projects-heading" className="font-heading text-lg font-semibold">
+            <h2 id="current-projects-heading" className="text-lg font-semibold">
               Current work
             </h2>
             <span className="text-xs tabular-nums text-muted-foreground">
@@ -829,7 +783,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
               <Archive className="size-4.5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-heading font-semibold">Project archive</span>
+              <span className="block font-semibold">Project archive</span>
               <span className="block text-xs text-muted-foreground">
                 Completed and cancelled projects stay available for history and reprints.
               </span>
@@ -837,7 +791,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
             <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground">
               {archivedProjects.length}
             </span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-settle group-open:rotate-180" />
           </summary>
 
           <div className="overflow-hidden border-t">
@@ -849,11 +803,11 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
                   transitionTypes={["project-detail"]}
                   className="group/archive-row flex min-h-16 items-center gap-3 border-b border-r px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/8 font-heading text-sm font-semibold text-primary/80">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent font-heading text-sm font-semibold text-accent-foreground">
                     {project.title.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium group-hover/archive-row:text-primary">
+                    <span className="block truncate text-sm font-medium transition-colors group-hover/archive-row:text-accent-foreground">
                       {project.title}
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -877,7 +831,7 @@ export function ProjectsBrowser({ projects }: { projects: ProjectListItem[] }) {
                     project.kind !== "video_series"
                       ? "Details & reprints"
                       : "View details"}
-                    <ArrowRight className="size-3.5" />
+                    <ArrowRight className="size-3.5 transition-transform duration-150 ease-settle motion-safe:group-hover/archive-row:translate-x-0.5" />
                   </span>
                 </Link>
               ))}

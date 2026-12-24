@@ -26,6 +26,7 @@ the browser remembers those choices while you move through the Wiki and opens
 the subject containing the current page. This adapts to the space beside the
 main app sidebar, so collapsing that sidebar may restore the persistent Wiki
 browser. Search matches subject names, page titles, summaries, and page text.
+Select **×** to clear the search field and press Enter to show all subjects.
 Managers can also find unpublished drafts; members only see published material.
 
 You can also ask the **Sastra Assistant** about an internal tutorial or process.

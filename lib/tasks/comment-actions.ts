@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireUser } from "@/lib/auth/guards";
+import { requireUser } from "@/lib/auth/operation-actor";
 import { hasProjectCapability } from "@/lib/auth/project-access";
 import { db } from "@/lib/db";
 import { projects, taskComments, tasks } from "@/lib/db/schema";

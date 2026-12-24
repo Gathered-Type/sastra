@@ -2,7 +2,7 @@
 title: "Settings"
 category: "Settings"
 roles: [member, manager, admin]
-keywords: [morning summary setting, reply reminder interval, reply owed reminder, ai assistant connector, connect chatgpt, external assistant, document colors, invoice colors, table header color, quotation colors, default project team, default people, project membership, add to existing projects, google drive, reconnect google drive, drive permission, project manager, assigned project management, modules, sponsorships, sponsorship funds, enable module, disable module, without AI, missing AI key, self-hosted AI, search settings, find a setting, email assistant preferences, active email preferences, personal, publishing, AI usage, document learning, pause learning, reviewed examples, voice dictionary, project roles, IANA, pending invitations, file space, storage, storage full, out of space, upload limit, your plan, manage plan, people limit, billing address, partner address, invoice description, settings, setup, profile, timezone, languages, currency, shipping rate, freight rate, handling fee, shipping defaults, invoice issuer, payment instructions, invoice numbering, organization donation fee, organization fee, admin fee, donation deduction, net available, templates, avatar, team, invite, roles, super admin, publishers, printers, email, default cc, cc recipients, outbound email defaults, dictionary, voice, ai, model, model routing, fallback models, Haiku, Sonnet, GPT, Gemini, DeepSeek, budget, costs, usage, cloudflare, r2, openrouter, ai key, api key, openrouter key, credits, ai credits, credits used up, buy credits, branding, logo, workspace, organization identity, aliases, internal domains, mobile settings, planning capacity, projects at once, project duration, completion date planner, work path, work paths, creative path, project type capacity, books at once, articles podcasts and video, guidance, show helpful guidance, guided setup, tips, hide tips, expert mode, security, passkey, fingerprint, trusted browser, two factor, dependency audit, security updates, check again, run security check, GitHub Actions, fast AI pre-checks, pre-check, typesafe, jev, skip AI calls, backup, backups, database backup, backup storage]
+keywords: [older teammate requests, weekly review, assistant reads chat, chat and direct messages, from chat, chat privacy, morning summary setting, reply reminder interval, reply owed reminder, ai assistant connector, connect chatgpt, external assistant, document colors, invoice colors, table header color, quotation colors, default project team, default people, project membership, add to existing projects, google drive, reconnect google drive, drive permission, project manager, assigned project management, modules, sponsorships, sponsorship funds, enable module, disable module, without AI, missing AI key, self-hosted AI, search settings, find a setting, email assistant preferences, active email preferences, personal, publishing, AI usage, document learning, pause learning, reviewed examples, voice dictionary, project roles, IANA, pending invitations, file space, storage, storage full, out of space, upload limit, your plan, manage plan, people limit, billing address, partner address, invoice description, settings, setup, profile, timezone, languages, currency, shipping rate, freight rate, handling fee, shipping defaults, invoice issuer, payment instructions, invoice numbering, organization donation fee, organization fee, admin fee, donation deduction, net available, templates, avatar, team, invite, roles, super admin, publishers, printers, email, default cc, cc recipients, outbound email defaults, dictionary, voice, ai, model, model routing, fallback models, Haiku, Sonnet, GPT, Gemini, DeepSeek, budget, costs, usage, cloudflare, r2, openrouter, ai key, api key, openrouter key, credits, ai credits, credits used up, buy credits, branding, logo, workspace, organization identity, aliases, internal domains, mobile settings, planning capacity, projects at once, project duration, completion date planner, work path, work paths, creative path, project type capacity, books at once, articles podcasts and video, guidance, show helpful guidance, guided setup, tips, hide tips, expert mode, security, passkey, fingerprint, trusted browser, two factor, dependency audit, security updates, check again, run security check, GitHub Actions, fast AI pre-checks, pre-check, typesafe, jev, skip AI calls, backup, backups, database backup, backup storage]
 order: 140
 summary: "Search personal and shared settings, reconnect Google Drive, manage Profile email preferences, the default project team, workspace defaults, publishing, AI availability, and model routing."
 ---
@@ -10,8 +10,8 @@ summary: "Search personal and shared settings, reconnect Google Drive, manage Pr
 **Settings** holds your personal preferences and the workspace's shared
 configuration. It opens a searchable **Find a setting** directory, grouped as
 **Personal**, **Workspace**, **Publishing**, and **AI & email**. Search labels or
-descriptions, such as printer, timezone, or notifications. Only permitted
-settings appear; existing section links still work.
+descriptions, such as printer, timezone, or notifications. Select **×** in the
+search field to show all settings you can access. Existing section links still work.
 
 Managers can review and disable document intake examples under **Document
 learning**. Admins can also pause workspace learning and, on Sastra Cloud,
@@ -23,10 +23,16 @@ From anywhere in the app, open the account menu from your avatar and name in the
 top bar to reach Profile or Notification settings, change your presence status,
 or sign out. On a phone or tablet, tap the avatar to open the same account menu.
 
-Toggles, roles, team status, dictionary terms, and branding update immediately
-while saving. A failed save restores the prior setting. Device push setup,
-uploads, invitations, and sign-in show progress until their external result is
-confirmed.
+Your name, timezone, morning summary, email, and push preferences save
+automatically. Select an option, or finish typing and leave the field. Wait for
+**Saved** in that section before leaving the page. If a profile or push change
+fails, your edits stay on screen. Correct any highlighted field or choose
+**Retry**. A failed toggle that returns to its previous position can be tried again.
+
+A button such as **Save workspace settings** or **Save limits** applies only to
+the form it belongs to. Review those changes before saving. Logo changes apply
+immediately. Device setup, photo changes, invitations, and sign-in have their
+own actions.
 
 A super admin can open **Backups** to save a copy of the whole database and
 choose how often to keep copies. Workspace admins do not see that setting.
@@ -62,7 +68,8 @@ the default team. Manage removals under **Project → People**.
 - **Profile** — your **name**, **timezone** (drives standup timing and due
   dates), **avatar**, the **Show helpful guidance** toggle, the **Morning
   summary** settings for the assistant's start-of-day message (on or off, the
-  workspace timezone or your own, and the time), and the
+  workspace timezone or your own, the time, optional older teammate requests
+  and a weekly review), and the
   **auto-start time-tracking** toggle. When Drive is set up for the workspace,
   **Google Drive** lets you connect or reconnect your own Google account.
   Reconnect if Drive shows an access error, choose the correct Google account,
@@ -93,6 +100,10 @@ the default team. Manage removals under **Project → People**.
   one path, both, or neither, at different capacities. That per-path staffing
   drives each path's Team capacity / bottleneck view on the Schedule and makes
   due-date estimates account for who's available on that path.
+  Search members by name or email. Press **Enter** or leave a number field
+  to save. A check shows that Sastra saved the change. Press **Esc** while
+  editing to cancel. Enter **0** for no weekly hours. Clearing a role capacity
+  removes that person’s capacity for that role and work path.
 - **Roles** — the **project role labels** (job-function labels with colors like
   translator or editor) used when assigning members to a project. These describe
   *who does what work*, not who may edit — that's the workspace role. Each role
@@ -168,12 +179,19 @@ the default team. Manage removals under **Project → People**.
   characters are shown afterwards, and it is used instead of any key set on the
   server. **Remove key** goes back to the server key, or turns AI off when there
   is none. On Sastra Cloud this card is not shown: AI runs on the plan's
-  credits. Model routing stays in the collapsed **Advanced** section because it
+  credits. The **Chat and direct messages** card lets the assistant read chat
+  each morning and list unanswered questions and forgotten work under **From
+  chat** in each person's morning summary. It is off until you turn it on. It
+  includes direct messages, and their text is sent to outside AI services, so
+  tell your team first. Nobody, including admins, gets to see someone else's
+  direct messages this way. People with nothing else due may start getting a
+  morning summary. Turning it off hides these lines at once.
+  Model routing stays in the collapsed **Advanced** section because it
   rarely needs changing. Cost reports and usage limits are in
   **Settings → Costs**.
 
 The model picker includes Claude Haiku, Sonnet, and Opus 5.5, GPT-5.4 Mini,
-GPT-5.6 Sol, Gemini 3.5 Flash Lite and 3.8 Flash, Gemini 3.1 Pro (Preview), and
+GPT-5.6 Sol, GPT-6 Luna, Gemini 3.5 Flash Lite and 3.8 Flash, Gemini 3.1 Pro (Preview), and
 DeepSeek V4.1 Flash. Claude Sonnet 5 remains available as an intentional
 email-drafting fallback. Model updates refresh shipped defaults; task models
 and fallback lists saved by an admin are kept. Prices are estimates and can
@@ -194,8 +212,10 @@ or manage another super admin. **Settings → AI** shows super admins one extra
 card, **Fast AI pre-checks**. When it is on, a small, fast AI model first checks
 incoming email and assistant questions and decides whether the main AI needs to
 run at all. Email that plainly needs no review, such as a newsletter or a
-security alert from a software company, is skipped, which lowers cost. The
-pre-check never accepts a suggestion on its own: everything a manager reviews
+security alert from a software company, is skipped, which lowers cost. It also
+skips emailed files that are plainly not a printer quote, such as a whole book,
+and removes lines the assistant misread in chat before they reach a morning
+summary. The pre-check never accepts a suggestion on its own: everything a manager reviews
 today is still reviewed. Turn the card off to go back to the standard behavior.
 Its spending appears in **Settings → Costs** with the other AI providers. Ordinary admins cannot change or deactivate
 admins or super admins. Sastra's

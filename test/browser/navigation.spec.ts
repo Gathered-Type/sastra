@@ -3,6 +3,35 @@ import { randomUUID } from "node:crypto";
 import { expect, expectNoHorizontalOverflow, test, usefulWorkMeasures } from "./fixtures";
 
 test.describe("navigation", () => {
+  // A cold route can take a round trip even to show its skeleton. Keep
+  // feedback visible through that gap, including after the phone menu closes.
+  test("a menu click shows feedback before the route responds", async ({ page, isMobile }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await page.route((url) => url.pathname === "/help", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto("/dashboard");
+    await expect.poll(async () => (await usefulWorkMeasures(page))["dashboard-tasks-ready"]).toBeGreaterThan(0);
+    const menu = page.getByRole("button", { name: /^Open menu/ });
+    const help = page.locator('nav a[href="/help"]:visible');
+    const feedback = page.locator("[data-navigation-pending]");
+    try {
+      if (isMobile) await menu.click();
+      await help.click();
+      if (isMobile) await expect(help).toBeHidden();
+      else await expect(help.locator("[data-pending]")).toBeVisible();
+      await expect(feedback).toBeVisible();
+      await expect(page).toHaveURL(/\/dashboard$/);
+    } finally {
+      release();
+    }
+    await expect(page).toHaveURL(/\/help$/);
+    await expect(feedback).toHaveCount(0);
+    if (!isMobile) await expect(help).toHaveAttribute("aria-current", "page");
+  });
+
   // Protects RouteScrollManager: a normal link starts at the top of the new
   // screen, and Back returns to where the person was reading.
   test("a link starts at the top and Back restores the previous position", async ({ page, fixtures }) => {

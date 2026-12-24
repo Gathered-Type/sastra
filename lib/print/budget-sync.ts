@@ -130,7 +130,7 @@ async function writePrintEstimateToBudget(
 }
 
 /** A quote-driven budget keeps one working shipping line and any recorded spend. */
-async function syncWorkingShipping(
+export async function syncWorkingShipping(
   projectId: string,
   quote: typeof printQuotes.$inferSelect | null,
   executor: Pick<typeof db, "select" | "update" | "insert">,

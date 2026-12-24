@@ -89,17 +89,17 @@ export function selectPersonalWork<T extends Pick<MyTaskRow, "id" | "dueDate" | 
   const waiting: T[] = [];
   const followUpDue: T[] = [];
   const ordinary: T[] = [];
+  const followUpDates = new Map<T, string>();
   for (const task of open) {
     const followUp = printPaymentFollowUp(task, todayIso, timeZone);
+    if (followUp) followUpDates.set(task, followUp.date);
     if (followUp?.state === "waiting") waiting.push(task);
     else if ((followUp?.date ?? task.dueDate) === todayIso) dueToday.push(task);
     else if (followUp?.state === "due") followUpDue.push(task);
     else ordinary.push(task);
   }
   const byFollowUpDate = (a: T, b: T) =>
-    (printPaymentFollowUp(a, todayIso, timeZone)?.date ?? "").localeCompare(
-      printPaymentFollowUp(b, todayIso, timeZone)?.date ?? ""
-    );
+    followUpDates.get(a)!.localeCompare(followUpDates.get(b)!);
   waiting.sort(byFollowUpDate);
   followUpDue.sort(byFollowUpDate);
   const waitingSet = new Set(waiting.map(task => task.id));

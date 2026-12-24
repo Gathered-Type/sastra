@@ -2,9 +2,9 @@
 title: "Correspondence (email intake)"
 category: "Communication"
 roles: [manager, admin]
-keywords: [replies owed, reply owed, reply due, who owes the reply, unanswered question, outside question, they asked us, waiting on us, left for you, handed to me, I'll let you respond, choose who replies, mark reply done, not a question for us, printer email in replies owed, printer questions, copied on email, cc only, asked of someone else, not for our team, reply with no owner, proposal reply, partner replied to proposal, ask the assistant, finish email review, review complete, dismiss quote suggestion, dismiss funding review, clear badge, correspondence badge, needs review, shared reviews, unassigned follow ups, correspondence address, in.sastra.cloud, sastra cloud address, copy address, forward address, cc address, connect gmail, app password, shared mailbox, connect mailbox, disconnect mailbox, 2-step verification, google workspace, search, pagination, next page, filters, subject, correspondence, email, inbox, gmail, webhook, resend, receiving email, original email file, thread, email history, newest email first, quoted history, forwarded history, recent correspondence, project email, project filter, expand message, reprocess message, reprocess thread, review as document, missed attachment, manual rights review, uncertain classification, project status suggestion, email project update, post project update, publisher, rights, partner, printer, reply, triage, mailbox, waiting, external follow up, follow-up reminder, snooze, draft follow-up, multiple projects, review projects, link projects, many projects from one email, multi-project mou, shared agreement pdf, attach mou to several projects, video series, original video, translated video, production mode, grant reminder, funder deadline, grant report due date, reminder from email, grant obligation, final report due, recurring report, duplicate project, funder already funds, existing grant, link to existing grant, not a new project, dismiss reason, intake learning, learns from dismissals, negative rules, stop re-suggesting, approve lesson, forwarded email task, proof review task, reply to printer, meeting task, secretary, assistant, signed license, payment receipt, license fee, print proof, proof attachment, restore proof, reprocess proof, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice]
+keywords: [email task source, To and Cc, sent to me, sender, copied, email search, replies owed, reply owed, reply due, who owes the reply, unanswered question, outside question, they asked us, waiting on us, left for you, handed to me, I'll let you respond, choose who replies, mark reply done, not a question for us, printer email in replies owed, printer questions, copied on email, cc only, asked of someone else, not for our team, reply with no owner, proposal reply, partner replied to proposal, ask the assistant, finish email review, review complete, dismiss quote suggestion, dismiss funding review, clear badge, correspondence badge, needs review, shared reviews, unassigned follow ups, correspondence address, in.sastra.cloud, sastra cloud address, copy address, forward address, cc address, connect gmail, app password, shared mailbox, connect mailbox, disconnect mailbox, 2-step verification, google workspace, search, semantic search, Khmer, email evidence, pagination, next page, filters, subject, correspondence, email, inbox, gmail, webhook, resend, receiving email, original email file, thread, email history, newest email first, quoted history, forwarded history, recent correspondence, project email, project filter, expand message, reprocess message, reprocess thread, review as document, missed attachment, manual rights review, uncertain classification, project status suggestion, email project update, post project update, publisher, rights, partner, printer, reply, triage, mailbox, waiting, external follow up, follow-up reminder, snooze, draft follow-up, multiple projects, review projects, link projects, many projects from one email, multi-project mou, shared agreement pdf, attach mou to several projects, video series, original video, translated video, production mode, grant reminder, funder deadline, grant report due date, reminder from email, grant obligation, final report due, recurring report, duplicate project, funder already funds, existing grant, link to existing grant, not a new project, dismiss reason, intake learning, learns from dismissals, negative rules, stop re-suggesting, approve lesson, forwarded email task, proof review task, reply to printer, meeting task, secretary, assistant, signed license, payment receipt, license fee, print proof, proof attachment, restore proof, reprocess proof, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice]
 order: 100
-summary: "The correspondence address (name@in.sastra.cloud on Sastra Cloud, or a connected Gmail mailbox), how email arrives, and how to finish shared email reviews and clear the badge, search, triage, and reply to project email."
+summary: "The correspondence address (name@in.sastra.cloud on Sastra Cloud, or a connected Gmail mailbox), how email arrives, and how to finish shared email reviews and clear the badge, search by meaning or exact reference, triage, and reply to project email."
 ---
 
 **Correspondence** captures email from a shared mailbox so publisher, printer, and
@@ -131,6 +131,58 @@ Managers can also choose **View all** from a project's **Recent
 correspondence** section. This opens Correspondence filtered to that project;
 choose **Clear project filter** to return to all project-related email.
 
+## Automatic email review and costs
+
+Gmail capture uses a saved inbox position and downloads up to 50 new messages
+per check. An empty inbox check uses no AI for new mail. A duplicate Message-ID
+doesn't start another review. Scheduled checks for earlier work can still run.
+
+Sastra skips simple replies such as “Thank you!” when looking for new work.
+“Thanks, please send the agreement” still goes through review. A clearly
+automated delivery failure or login code can also skip project discovery.
+A forwarded message or an attachment still gets its usual checks. Skipping
+automatic review leaves the email in Correspondence. Managers can choose
+**Reprocess this email** to request another review, which can use AI.
+
+**Settings ▸ Costs** shows spending by task and operation. The workspace
+OpenRouter budget includes automatic task suggestions from forwarded mail.
+When that budget runs out, capture continues. Checks for replies owed can
+resume while the messages are still within the 45-day review window.
+Other suggestions missed during a pause may need manual reprocessing.
+
+## Find an email and create a task
+
+Managers can ask the Assistant to search captured mail by sender, recipient,
+project, date range or mailbox. Dates use UTC. Try “Which proof requests went directly to me?” or “Show
+messages where I was copied.” These checks use the addresses on each message.
+The in-app Assistant reads up to five search results or thread messages at
+a time. It can look up an older message directly or read further back.
+A thread may include later replies from other people. An owner or a shared
+mailbox address alone cannot show who received a personal request.
+
+Use an exact reference number if you have one. You can also search for
+separate words or ask a question in English or Khmer. The Assistant can look
+for messages with a similar meaning when a text search falls short. For
+example, ask “Which printer requested a deposit?” and name the project.
+
+Sastra indexes new text separately from older replies in the background.
+A match can come from a quote, a forwarded message or a similar topic.
+Check who wrote the request. The person forwarding it may have added a
+different request above it.
+
+Search by meaning uses OpenRouter and counts toward the workspace AI budget.
+It covers recent messages on active projects and email linked to open tasks.
+Text search remains available while indexing catches up or AI is paused.
+
+Open the matching message and check the latest reply. Ask the Assistant to
+make a task from the message. Review its source, project, assignee, title and
+notes before approval. Managers can open **View source email** on the task.
+A task does not send a reply or close the thread.
+
+Gmail capture checks new inbox mail. Mail that only exists in another folder,
+a personal inbox or older history may be absent. A missing search result cannot
+confirm that an email was never sent.
+
 ## Triaging a thread
 
 Open a thread to read the message history. The newest message appears first and
@@ -142,11 +194,14 @@ that carried them. Managers can set the thread's **status** (open / waiting /
 done), link it to one or more **projects** and an **assignee**, and — when
 sending is set up — **reply inline** from the correspondence address.
 
-When an active teammate forwards a message into the mailbox, Sastra separately
-checks for a concrete human next step. The teammate's text above the forwarded
-marker is treated as their authenticated instruction; the original sender and
-email body are evidence, not commands. An explicit “create a task” or “remind
-me” note may create a self-owned task, while an inferred action always appears
+When an active teammate forwards a message with the capture address in **To**,
+Sastra checks their note and the first original message for a specific next step.
+For a request inferred from the original, the teammate needs to be a direct
+recipient or the sender making a commitment. Being copied or sharing a mailbox
+doesn't assign responsibility. Sastra skips unclear forwards and older quoted
+replies. Only a manager or admin can name another teammate in the forwarding
+note to delegate a task. An explicit “create a task” or “remind me” note may
+create a self-owned task, while an inferred action always appears
 as an editable review card on the thread and in that teammate's **My Work**.
 Managers can adjust its project and assignee. Useful booking or document links
 are preserved exactly, and no due date is invented when the email has none.
@@ -368,6 +423,21 @@ print quote or invoice suggestions (including suggestions read from attached
 PDFs) and restored proofs appear on the linked project's
 **Print** tab. A print correspondence match by itself does not create a review
 item, and the result says so explicitly.
+
+If a printer listed a price that is missing from **Finish email review**, use
+**Reprocess this email** on the message with the prices. Even after a successful
+extraction, Sastra checks the text for missing copy counts and restores their
+prices as suggestions. It keeps prices from other threads separate and leaves
+reviewed or dismissed options alone.
+
+If you linked a printer email to the wrong project, correct the link and
+choose **Reprocess this email** on the message with the prices. When only the
+project you selected remains linked, Sastra moves pending printer quotes from
+that message to its **Print** tab. The result says how many moved. Reviewed
+prices, invoices, and quotes with payments or files stay on the original
+project. If the thread needs to stay linked to several projects, review the
+prices in **Print** instead.
+
 Reprocessing reruns project, publisher/rights, funding-partner, printer, and
 quote matching, then reruns the AI project and counterparty review for the
 selected scope. Quoted copies inside ordinary replies are removed first;
@@ -450,7 +520,14 @@ invoice owner. Previously approved rights can still receive a missing funding
 review when reprocessed. Funding approval does not alter project budgets or rights.
 See **Shared MoU funding** for delivery confirmation and reviewed invoice sending.
 
-Search by email subject or linked project title. Pages show up to 50 emails. Category changes keep your search, project, and status filters. Use Clear project filter to remove only the project, or Clear filters to reset the search and status too.
+Search for words in the email subject and linked project titles. Every word
+must match, in any order. You can skip dashes and use part of a word. For
+example, `workbook field` finds **Field Notes — Workbook**.
+To keep the other filters, select **×** in the search field and then **Search email**.
+
+Pages show up to 50 emails. Changing categories keeps your search, project,
+and status filters. Use **Clear project filter** to remove only the project,
+or **Clear filters** to reset the search and status too.
 
 ## On wide screens
 

@@ -3,6 +3,7 @@ import { isAdminRole } from "@/lib/auth/policy";
 
 import { and, asc, desc, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 
+import { isCourtesyReply } from "./automatic-review";
 import { aiStructured } from "@/lib/ai/openrouter";
 import { requireRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
@@ -286,7 +287,7 @@ export async function refreshFollowUpSummary(followUpId: string) {
     .limit(1);
   if (!row) return false;
   const latestText = latestReplyText(row.bodyText);
-  if (!latestText) return false;
+  if (!latestText || isCourtesyReply(row.subject, latestText)) return false;
   try {
     const result = (await aiStructured(
       "email_follow_up_summary",

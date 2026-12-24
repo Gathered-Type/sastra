@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { scanClientActions } from "./client-action-discovery";
+import { scanClientActions, scanClientSource } from "./client-action-discovery";
 import { interactionModeFor } from "./interaction-policy";
 
 it("keeps project permission grants immediate after confirmation and removal confirmed", () => {
@@ -95,7 +95,14 @@ describe("client action interaction policy", () => {
             visit(file);
           } else if (/\.[jt]sx?$/.test(entry.name)) {
             const source = fs.readFileSync(file, "utf8");
-            if (/\buseOptimistic\b/.test(source)) offenders.push(file);
+            if (!/\buseOptimistic\b/.test(source)) continue;
+            // Only the transient route indicator may follow React's transition
+            // directly. Keep it free of server actions and uploads.
+            if (file === path.join(process.cwd(), "components/navigation-feedback.tsx")) {
+              expect(scanClientSource(file, source)).toEqual({ actions: [], diagnostics: [] });
+            } else {
+              offenders.push(file);
+            }
           }
         }
       };
@@ -294,6 +301,7 @@ describe("client action interaction policy", () => {
     expect(interactionModeFor("postMessage")).toBe("optimistic");
     expect(interactionModeFor("toggleReaction")).toBe("optimistic");
     expect(interactionModeFor("markChannelRead")).toBe("read");
+    expect(interactionModeFor("markAssistantRead")).toBe("read");
     expect(interactionModeFor("uploadToMessage")).toBe("progress");
     expect(interactionModeFor("sendAssistantMessage")).toBe("progress");
     expect(interactionModeFor("clearAssistantThread")).toBe("confirmed-destructive");

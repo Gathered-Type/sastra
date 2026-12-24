@@ -45,8 +45,28 @@ it("rechecks creation consent before committing the native project and queues an
   mocks.matches.mockResolvedValueOnce({ projects: [], allowNew: false });
   expect(await createProject({}, data)).toHaveProperty("error"); expect(mocks.create).not.toHaveBeenCalled();
   mocks.select.mockReturnValue({ from: () => ({ where: async () => [{ id: "con", profile: { version: 1, kind: "book", planTemplateId: "template", teamWorkflowId: "workflow", stageMap: [{ stepKey: "step", phaseId: "phase" }], handoffPhaseTemplateId: null, deliverFiles: false } }] }) });
-  mocks.matches.mockResolvedValue({ projects: [], allowNew: true });
+  mocks.matches.mockResolvedValue({ projects: [], allowNew: true, mappings: [{version: 1}] });
   await expect(createProject({}, data)).resolves.toEqual({ createdHref: "/projects/new-book?created=1" });
   expect(mocks.create).toHaveBeenCalledWith("tx", expect.objectContaining({ data: expect.objectContaining({ planTemplateId: "template" }) }));
-  expect(mocks.queue).toHaveBeenCalledWith("tx", "con", "native-project");
+  expect(mocks.queue).toHaveBeenCalledWith("tx", "con", "native-project", "1");
+});
+
+it("uses the reviewed article mapping in both systems and rejects unavailable or mismatched choices before creation", async () => {
+  const profile = { version: 1, kind: "book", planTemplateId: "book", teamWorkflowId: "books",
+    stageMap: [{ stepKey: "step", phaseId: "phase" }], handoffPhaseTemplateId: null, deliverFiles: false };
+  const article = { ...profile, version: 2, kind: "article", planTemplateId: "article", teamWorkflowId: "articles" };
+  mocks.select.mockReturnValue({ from: () => ({ where: async () => [{ id: "con", profile: { ...profile, alternatives: [article] } }] }) });
+  mocks.matches.mockResolvedValue({ projects: [], allowNew: true, mappings: [profile, article] });
+  const data = form("new");
+  data.set("kind", "article");
+  data.set("planTemplateId", "article");
+  for (const version of ["1", "removed"]) {
+    data.set("lectioMappingVersion", version);
+    expect(await createProject({}, data)).toHaveProperty("error");
+  }
+  expect(mocks.create).not.toHaveBeenCalled();
+  data.set("lectioMappingVersion", "2");
+  await expect(createProject({}, data)).resolves.toHaveProperty("createdHref");
+  expect(mocks.create).toHaveBeenCalledWith("tx", expect.objectContaining({ data: expect.objectContaining({ planTemplateId: "article" }) }));
+  expect(mocks.queue).toHaveBeenCalledWith("tx", "con", "native-project", "2");
 });

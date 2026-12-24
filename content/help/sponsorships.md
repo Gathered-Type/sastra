@@ -16,6 +16,9 @@ enabled. Members cannot open sponsorship records or their invoice files.
 Disabling the module hides its screens and blocks its actions. It keeps all
 invoices, payments, and use history. Enable it again to continue.
 
+On the **Sponsorships** page, search by title, partner, or invoice number.
+Select **×** in the search field to see the full list again.
+
 ## Create a sponsorship
 
 Open **Sponsorships → Create sponsorship**. Choose a saved partner or enter an

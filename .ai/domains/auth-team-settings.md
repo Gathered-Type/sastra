@@ -51,6 +51,7 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/ai-key-card.tsx`
 - `components/settings/ai-models-manager.tsx`
 - `components/settings/ai-usage-report.tsx`
+- `components/settings/assistant-chat-toggle.tsx`
 - `components/settings/assistant-learning-manager.tsx`
 - `components/settings/auto-timer-toggle.tsx`
 - `components/settings/avatar-crop-dialog.tsx`
@@ -73,16 +74,19 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/hosted-plan-card.tsx`
 - `components/settings/invoice-sequence-card.tsx`
 - `components/settings/modules-settings.tsx`
+- `components/settings/morning-summary-settings.test.tsx`
 - `components/settings/morning-summary-settings.tsx`
 - `components/settings/notification-prefs.tsx`
 - `components/settings/partners-manager.test.tsx`
 - `components/settings/partners-manager.tsx`
+- `components/settings/profile-form.test.tsx`
 - `components/settings/profile-form.tsx`
 - `components/settings/publishers-manager.tsx`
 - `components/settings/push-devices.tsx`
 - `components/settings/push-settings.tsx`
 - `components/settings/role-capacity-matrix.tsx`
 - `components/settings/roles-manager.tsx`
+- `components/settings/save-status.tsx`
 - `components/settings/security-manager.tsx`
 - `components/settings/security-monitor-status.tsx`
 - `components/settings/settings-directory.tsx`
@@ -91,9 +95,5 @@ Read this when the task touches this domain. Use the file list as a starting map
 - `components/settings/standup-create-form.tsx`
 - `components/settings/standup-editor.tsx`
 - `components/settings/team-manager.tsx`
-- `components/settings/templates-manager.tsx`
-- `components/settings/test-push-button.tsx`
-- `components/settings/timezone-control.test.tsx`
-- `components/settings/timezone-control.tsx`
-- `components/settings/typesafe-toggle.tsx`
-... 29 more
+- `components/settings/team-number-input.test.tsx`
+... 38 more

@@ -14,6 +14,7 @@ import { thrownMutationMessage } from "@/lib/actions/result";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { TeamNumberInput } from "./team-number-input";
 import { Input } from "@/components/ui/input";
 import { usePropState } from "@/hooks/use-prop-state";
 
@@ -46,21 +47,6 @@ export function RolesManager({ roles }: { roles: Role[] }) {
       router.refresh();
     }
   }, [state, router]);
-
-  function saveDuration(role: Role, raw: string) {
-    const trimmed = raw.trim();
-    const next = trimmed === "" ? null : Math.max(0, Math.min(3650, Math.floor(Number(trimmed) || 0)));
-    if (next === (role.defaultDurationDays ?? null)) return;
-    start(async () => {
-      try {
-        const res = await updateProjectRoleDuration({ roleId: role.id, defaultDurationDays: next });
-        if (res.ok) router.refresh();
-        else toast.error(res.error.message);
-      } catch (error) {
-        toast.error(thrownMutationMessage(error, "Could not save the duration. Keep your changes and try again."));
-      }
-    });
-  }
 
   function toggle(role: Role) {
     const previous = visibleRoles;
@@ -108,6 +94,9 @@ export function RolesManager({ roles }: { roles: Role[] }) {
         </CardContent>
       </Card>
 
+      <p className="text-sm text-muted-foreground">
+        Durations save when you leave the field. Clear a field to remove its default.
+      </p>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))] gap-2" aria-busy={pending}>
         {visibleRoles.map((r) => (
           <div
@@ -127,15 +116,12 @@ export function RolesManager({ roles }: { roles: Role[] }) {
             </div>
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <input
-                  type="number"
-                  min={0}
+                <TeamNumberInput
+                  nullable
+                  label={`${r.label} typical stage duration in days`}
                   max={3650}
-                  defaultValue={r.defaultDurationDays ?? ""}
-                  placeholder="—"
-                  aria-label={`${r.label} typical stage duration in days`}
-                  onBlur={(e) => saveDuration(r, e.target.value)}
-                  className="h-8 w-16 rounded-md border border-input bg-transparent px-2 text-center text-sm tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                  value={r.defaultDurationDays}
+                  onSave={defaultDurationDays => updateProjectRoleDuration({ roleId: r.id, defaultDurationDays })}
                 />
                 days
               </label>

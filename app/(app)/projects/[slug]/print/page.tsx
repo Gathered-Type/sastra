@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/policy";
 import { getProjectHeader } from "@/lib/projects/queries";
+import { isBookProjectKind } from "@/lib/projects/print-funding";
+import { shippingRatesFromWorkspace } from "@/lib/budget/shipping-estimate";
+import { getWorkspaceSettings } from "@/lib/workspace/queries";
 import { getPrintData } from "@/lib/print/queries";
 import { listAttachmentsByTargets } from "@/lib/files/queries";
 import { PrintManager } from "@/components/print/print-manager";
@@ -29,7 +32,12 @@ export default async function ProjectPrintPage({
   const guidanceDismissals = canEdit && session.user.guidanceLevel !== "off"
     ? listGuidanceDismissals(session.user.id).catch(() => undefined)
     : undefined;
-  const data = await getPrintData(project.id);
+  const [data, shippingRates] = await Promise.all([
+    getPrintData(project.id),
+    canEdit && can(role, "budget.edit") && isBookProjectKind(project.kind)
+      ? getWorkspaceSettings().then(shippingRatesFromWorkspace)
+      : undefined,
+  ]);
   const quoteIds = data.quotes.map((quote) => quote.id);
   const paymentIds = data.payments.map((payment) => payment.id);
   const [quoteAttachments, paymentAttachments, emailDrafts, specPresets, dismissedKeys] = await Promise.all([
@@ -188,7 +196,12 @@ export default async function ProjectPrintPage({
       specPresets={specPresets}
       estimateSection={
         canEdit ? (
-          <PrintEstimateSection projectId={project.id} userId={session.user.id} />
+          <PrintEstimateSection
+            projectId={project.id}
+            userId={session.user.id}
+            shippingRates={shippingRates}
+            workingShipping={data.workingShipping}
+          />
         ) : null
       }
       initialEmailDrafts={emailDrafts.filter(

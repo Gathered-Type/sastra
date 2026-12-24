@@ -140,7 +140,7 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
     // Keep this in the gesture so touch keyboards can open as well.
     getComposerInput()?.focus({ preventScroll: true });
   }
-  const itemClass = "flex min-h-11 w-full cursor-default items-center gap-2 rounded-xl px-3 text-sm outline-none data-highlighted:bg-muted data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
+  const itemClass = "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm outline-none data-highlighted:bg-muted data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
   return <>
     <TooltipProvider delay={450}>
     <DropdownMenu open={open} modal={false} onOpenChange={(next, details) => {
@@ -169,9 +169,9 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
         }}
         className={cn("relative flex min-h-11 w-fit max-w-full flex-col gap-2 rounded-xl", isOwn && "self-end")}>
         {children}
-        <div data-message-tools="" className={cn("conversation-message-tools absolute top-1/2 flex -translate-y-1/2 items-center", isOwn ? "right-full flex-row-reverse pr-2" : "left-full pl-2")}>
+        {available && <div data-message-tools="" className={cn("conversation-message-tools absolute top-1/2 flex -translate-y-1/2 items-center", isOwn ? "right-full flex-row-reverse pr-2" : "left-full pl-2")}>
           <Tooltip>
-            <DropdownMenuTrigger id={`message-actions-${m.id}`} render={<TooltipTrigger render={<Button ref={trigger} type="button" variant="ghost" size="icon" />} />} disabled={!available}
+            <DropdownMenuTrigger id={`message-actions-${m.id}`} render={<TooltipTrigger render={<Button ref={trigger} type="button" variant="ghost" size="icon" />} />}
               aria-label={`Message actions: ${m.content?.slice(0, 60) || "Attachment"}, ${m.authorName ?? "Teammate"}, ${time}`}
               className="conversation-message-more size-11 rounded-full text-muted-foreground">
               <MoreHorizontal className="size-4" />
@@ -180,7 +180,7 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
           </Tooltip>
           {onReply ? <Tooltip>
             <TooltipTrigger render={<Button type="button" variant="ghost" size="icon" />} aria-label="Reply to message"
-              disabled={!available || replyDisabled} onClick={replyToMessage} className="conversation-message-quick size-8 rounded-full text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+              disabled={replyDisabled} onClick={replyToMessage} className="conversation-message-quick size-8 rounded-full text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
               <Reply className="size-4" />
             </TooltipTrigger>
             <TooltipContent className="motion-reduce:animate-none">Reply</TooltipContent>
@@ -188,12 +188,12 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
           <Tooltip>
             <DropdownMenuTrigger id={`message-reactions-${m.id}`} data-message-react-trigger=""
               render={<TooltipTrigger render={<Button ref={reactionTrigger} type="button" variant="ghost" size="icon" />} />} aria-label="React to message"
-              disabled={!available || reactionPending} className="conversation-message-quick size-8 rounded-full text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+              disabled={reactionPending} className="conversation-message-quick size-8 rounded-full text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11">
               <SmilePlus className="size-4" />
             </DropdownMenuTrigger>
             <TooltipContent className="motion-reduce:animate-none">React</TooltipContent>
           </Tooltip>
-        </div>
+        </div>}
       </div>
       <DropdownMenuContent
         ref={setMenu}
@@ -222,8 +222,8 @@ export function MessageActions({ m, isOwn, pin, time, reactionPending, pinPendin
           }}>
           {frequentEmojis.slice(0, 5).map(emoji => <DropdownMenuCheckboxItem unstyled key={emoji} value={emoji} disabled={reactionPending} onCheckedChange={() => react(emoji)}
             aria-label={`React ${emoji}`} checked={selected(emoji)} closeOnSelect
-            className="flex size-11 cursor-default items-center justify-center rounded-xl text-2xl outline-none data-highlighted:bg-muted data-checked:bg-primary/15 data-checked:ring-1 data-checked:ring-primary/50 data-disabled:opacity-50">{emoji}</DropdownMenuCheckboxItem>)}
-          <DropdownMenuItem unstyled className="flex size-11 cursor-default items-center justify-center rounded-xl outline-none data-highlighted:bg-muted data-disabled:opacity-50" aria-label="More reactions"
+            className="flex size-11 items-center justify-center rounded-xl text-2xl outline-none data-highlighted:bg-muted data-checked:bg-primary/15 data-checked:ring-1 data-checked:ring-primary/50 data-disabled:opacity-50">{emoji}</DropdownMenuCheckboxItem>)}
+          <DropdownMenuItem unstyled className="flex size-11 items-center justify-center rounded-xl outline-none data-highlighted:bg-muted data-disabled:opacity-50" aria-label="More reactions"
             disabled={reactionPending} closeOnClick={false} onClick={() => { setOpen(false); setPicker(true); }}><Plus className="size-5" /></DropdownMenuItem>
         </DropdownMenuGroup>
         {!reactionsOnly ? <DropdownMenuGroup ref={commands} aria-label="Actions" className="conversation-message-commands min-h-0 overflow-y-auto overscroll-contain p-2">

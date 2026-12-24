@@ -74,11 +74,12 @@ function DialogContent({
   }, [element])
   return (
     <>
-      <DialogBackdrop className="fixed inset-0 bg-black/10 transition-opacity duration-100 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs low-power:bg-black/30 low-power:backdrop-filter-none" />
+      <DialogBackdrop className="fixed inset-0 bg-black/10 transition-opacity duration-150 data-ending-style:duration-100 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs low-power:bg-black/30 low-power:backdrop-filter-none" />
       <DialogContentPrimitive
         ref={contentRef}
         className={cn(
-          "fixed inset-auto top-(--dialog-center,50%) left-1/2 m-0 grid min-h-0 max-h-[calc(var(--dialog-viewport-height,100dvh)-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 sm:max-w-sm",
+          "fixed inset-auto top-(--dialog-center,50%) left-1/2 m-0 grid min-h-0 max-h-[calc(var(--dialog-viewport-height,100dvh)-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none shadow-lg transition-[opacity,scale] duration-200 data-ending-style:duration-150 ease-settle data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-[0.98] motion-safe:data-ending-style:scale-[0.98] sm:max-w-sm",
+          showCloseButton && "*:data-[slot=dialog-header]:pr-10",
           className
         )}
         initialFocus={resolveDialogFocus(initialFocus)}
@@ -146,7 +147,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogTitlePrimitive
       className={cn(
-        "text-base leading-none font-semibold",
+        "text-base leading-snug font-semibold",
         className
       )}
       {...props}

@@ -74,3 +74,13 @@ it("keeps a typed quantity and counts costs that wait for the book size", () => 
   expect(rows.map((row) => row.amount)).toEqual(["0.00", "300.00"]);
   expect(rows[1].group).toBe("book_publishing");
 });
+
+it("does not preselect book production costs for other project types", () => {
+  for (const kind of ["article", "podcast", "video_series", "other"]) {
+    const selected = setupStandardCosts(rates, kind).filter(cost => cost.included).map(cost => cost.category);
+    expect(selected).toContain("project_management");
+    expect(selected).not.toContain("cover_design");
+    expect(selected).not.toContain("typesetting");
+    expect(selected.includes("video_series")).toBe(kind === "video_series");
+  }
+});

@@ -3,7 +3,7 @@ import { fromZonedTime } from "date-fns-tz";
 import { requireUser } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/policy";
 import { agendaToday, getAgendaItems } from "@/lib/agenda/queries";
-import { listAssignableUsers, listProjects } from "@/lib/projects/queries";
+import { listAssignableUsers, listProjectOptions } from "@/lib/projects/queries";
 import { getMyWorkTasks, getOpenTaskBlockers } from "@/lib/tasks/queries";
 import { normalizeMyWorkView } from "@/lib/tasks/my-work";
 import { getActiveTimer, getUserTrackedSeconds } from "@/lib/tasks/time-queries";
@@ -13,7 +13,6 @@ import { MyWorkHub } from "@/components/tasks/my-work-hub";
 import { PageShell } from "@/components/cockpit";
 import { listPendingEmailTaskSuggestionsForUser } from "@/lib/email/task-suggestions";
 import { listEmailTaskRulesForUser } from "@/lib/email/task-rule-queries";
-import { projectOptionLabel } from "@/lib/projects/visibility";
 import {
   externalFollowUpEffectiveDueAt,
   listMyExternalFollowUps,
@@ -29,6 +28,7 @@ export default async function TasksPage({
   searchParams: Promise<{
     view?: string | string[] | undefined;
     task?: string | string[] | undefined;
+    q?: string | string[] | undefined;
     emailSuggestion?: string | string[] | undefined;
   }>;
 }) {
@@ -59,9 +59,9 @@ export default async function TasksPage({
   ] = await Promise.all([
     getMyWorkTasks(user.id),
     listAssignableUsers(),
-    listProjects(),
+    listProjectOptions(),
     getAgendaItems({ userId: user.id, role: user.role as string }),
-    getOpenTaskBlockers(),
+    getOpenTaskBlockers(user.id),
     getActiveTimer(user.id),
     workspacePromise,
     trackedTodayPromise,
@@ -106,15 +106,13 @@ export default async function TasksPage({
         initialActiveTimer={activeTimer}
         autoStartTimer={autoStartTimer}
         assignees={users.map((item) => ({ id: item.id, name: item.name }))}
-        projects={projects.map((project) => ({
-          id: project.id,
-          name: projectOptionLabel(project),
-        }))}
+        projects={projects}
         currentUserId={user.id}
         canManage={canManage}
         blockedByTaskId={blockedByTaskId}
         initialView={initialView}
         initialTaskId={initialTaskId}
+        initialSearch={typeof query.q === "string" ? query.q : ""}
         initialEmailSuggestions={emailTaskSuggestions}
         initialEmailSuggestionId={initialEmailSuggestionId}
         initialEmailTaskRules={emailTaskRules}

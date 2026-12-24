@@ -124,6 +124,7 @@ export function FloatingAssistant({
         // or a shortcut) is enough: the person now knows where it is.
         if (showTip) dismiss(ASSISTANT_TIP_KEY);
       }
+      if (!next) setSeeded(null);
       setOpen(next);
     },
     [dismiss, projectSlug, refresh, showTip]
@@ -239,6 +240,7 @@ export function FloatingAssistant({
               <AssistantWorkspace
                 variant="embedded"
                 userName={userName}
+                canAttach={snapshot.canAttach}
                 timeZone={snapshot.timeZone}
                 messages={snapshot.messages}
                 pending={snapshot.pending}

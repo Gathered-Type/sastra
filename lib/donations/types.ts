@@ -23,6 +23,7 @@ export type DonationSuggestion = {
   evidence: string[];
   allocations: DonationAllocationDraft[];
   candidateProjectIds: string[];
+  expectedPaymentIds?: string[];
 };
 
 export type DonationSeriesSuggestion = {

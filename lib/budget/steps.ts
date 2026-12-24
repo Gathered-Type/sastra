@@ -39,6 +39,8 @@ export type BudgetStepsInput = {
   agreedWithoutPaymentsCount: number;
   /** Expected payments or received money already exist for this scope. */
   hasFunding: boolean;
+  gapCents?: number | null;
+  proposalAction?: { label: string; hash: string };
   /** Proposals the partner agreed to pay, with or without an MoU. */
   agreedToPayCount?: number;
   /** Payments due on signing or agreement whose invoice is not sent yet. */
@@ -102,7 +104,7 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
         : `${plural(ownItems.length, "cost")} · ${money(costCents)}`,
     action: !hasItems
       ? { label: "Start guided setup", href: "#budget-setup" }
-      : { label: zeroCount > 0 ? "Review costs" : "Change", href: "#budget-costs" },
+      : { label: "Update budget", href: "#update-budget" },
   });
 
   if (input.printing !== "none") {
@@ -153,13 +155,19 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
   });
 
   const sent = input.sentProposalCount > 0;
+  const proposalAction = input.proposalAction;
+  const gapCents = input.gapCents ?? 0;
+  const askAgain = gapCents > 0 && proposalAction?.hash === "new-proposal" &&
+    !input.waitingCount && !input.agreedWithoutPaymentsCount;
   const approvalBlocks =
     input.approval.required && !input.approval.canSend;
   steps.push({
     key: "proposal",
     label: "Proposal",
-    done: sent || input.hasFunding,
-    fact: sent
+    done: (sent || input.hasFunding) && !askAgain,
+    fact: askAgain && (sent || input.hasFunding)
+      ? `${money(gapCents)} still needs funding. Choose the costs to include in a proposal.`
+      : sent
       ? `${plural(input.sentProposalCount, "proposal")} sent.`
       : input.hasFunding
         ? "Funding is already recorded for this project."
@@ -176,8 +184,10 @@ export function buildBudgetSteps(input: BudgetStepsInput): GuideSteps {
               : "No proposal yet.",
     action: !hasItems
       ? undefined
+      : proposalAction && (!approvalBlocks || sent || input.hasFunding)
+        ? { label: proposalAction.label, href: `#${proposalAction.hash}` }
       : sent || input.hasFunding
-        ? { label: "Start another proposal", href: "#proposal-setup" }
+        ? { label: "Review proposals", href: "#partner-proposals" }
         : approvalBlocks
           ? { label: "Open approvals", href: "#decisions" }
           : input.unsentQuotationCount > 0

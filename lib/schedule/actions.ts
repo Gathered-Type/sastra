@@ -5,7 +5,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireRole } from "@/lib/auth/guards";
-import { requireProjectCapability } from "@/lib/auth/project-access";
+import { requireProjectCapability } from "@/lib/auth/operation-project";
 import { db } from "@/lib/db";
 import { projects, tasks } from "@/lib/db/schema";
 import { logActivity } from "@/lib/activity/log";

@@ -219,3 +219,11 @@ describe("task mutation authorization", () => {
     expectNoEffects();
   });
 });
+
+it("rejects a member attaching a guessed correspondence message to a task before any write", async () => {
+  const form = new FormData();
+  form.set("title", "Review artwork");
+  form.set("sourceMessageId", taskId);
+  await expect(createTask({}, form)).rejects.toThrow("Manager required");
+  expect(state.insert).not.toHaveBeenCalled();
+});

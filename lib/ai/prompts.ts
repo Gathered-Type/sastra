@@ -5,6 +5,8 @@
  * edit a prompt, and the eval report (`pnpm eval`) prints the versions it ran
  * against. Pure module — safe to import from scripts.
  */
+import { CHAT_FOLLOW_THROUGH_PROMPT_VERSION } from "@/lib/chat/follow-through-policy";
+import { PROJECT_UPDATE_REVIEW_PROMPT_VERSION } from "@/lib/projects/update-review-schema";
 
 export {
   INTERVIEW_SYSTEM_PROMPT,
@@ -107,9 +109,15 @@ export const PROMPT_MANIFEST: PromptManifestEntry[] = [
   },
   {
     taskKey: "project_update_review",
-    promptName: "daily project update review prompt",
-    version: 1,
-    file: "lib/projects/update-review.ts",
+    promptName: "project update review prompt",
+    version: PROJECT_UPDATE_REVIEW_PROMPT_VERSION,
+    file: "lib/projects/update-review-schema.ts",
+  },
+  {
+    taskKey: "chat_follow_through",
+    promptName: "open questions and promises in chat",
+    version: CHAT_FOLLOW_THROUGH_PROMPT_VERSION,
+    file: "lib/chat/follow-through-policy.ts",
   },
   {
     taskKey: "email_project_signal",

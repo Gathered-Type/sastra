@@ -67,6 +67,7 @@ export function BudgetSetupGuide({
   savedPartner,
   deductionBps,
   showPrintingNote,
+  projectKind,
   onSkip,
 }: {
   projectId: string;
@@ -82,6 +83,7 @@ export function BudgetSetupGuide({
   /** Organization fee for the partner quote, when one is set up. */
   deductionBps: number | null;
   showPrintingNote: boolean;
+  projectKind?: string | null;
   onSkip: () => void;
 }) {
   const router = useRouter();
@@ -92,7 +94,9 @@ export function BudgetSetupGuide({
 
   const [words, setWords] = useState(savedWordCount > 0 ? String(savedWordCount) : "");
   const [pages, setPages] = useState(savedSourcePages > 0 ? String(savedSourcePages) : "");
-  const [lines, setLines] = useState<SetupCostDraft[]>(() => setupStandardCosts(rates));
+  const book = projectKind == null || projectKind === "book";
+  const sizeLabel = book ? "Book size" : "Project size";
+  const [lines, setLines] = useState<SetupCostDraft[]>(() => setupStandardCosts(rates, projectKind));
 
   const [partnerChoice, setPartnerChoice] = useState(
     savedPartner ? (savedPartner.partnerId ?? NEW_PARTNER) : ""
@@ -194,15 +198,14 @@ export function BudgetSetupGuide({
   const steps: GuidedStep[] = [
     {
       key: "size",
-      label: "Book size",
+      label: sizeLabel,
       hint: "Words and pages",
       content: (
         <div className="space-y-4">
           <div>
-            <h4 className="font-medium">How big is the book?</h4>
+            <h4 className="font-medium">{book ? "How big is the book?" : "How much text do you expect?"}</h4>
             <p className="text-sm text-muted-foreground">
-              Sastra uses this to calculate translation, editing, and
-              typesetting costs. You can change it later.
+              Sastra uses these numbers for costs priced by word or page. You can change them later.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -224,7 +227,7 @@ export function BudgetSetupGuide({
               ) : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="setup-pages">Pages in the original book</Label>
+              <Label htmlFor="setup-pages">{book ? "Pages in the original book" : "Original pages"}</Label>
               <Input
                 id="setup-pages"
                 type="number"
@@ -237,14 +240,14 @@ export function BudgetSetupGuide({
                 placeholder="If you know it"
               />
               {savedSourcePages > 0 ? (
-                <p className="text-xs text-muted-foreground">From book details.</p>
+                <p className="text-xs text-muted-foreground">Already saved for this project.</p>
               ) : null}
             </div>
           </div>
           <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground" aria-live="polite">
             {printedPages > 0
               ? `Estimated pages after translation: ${printedPages.toLocaleString()}.`
-              : "Not sure yet? Leave both empty. Costs that need the book size will wait."}
+              : "You can leave both empty and add them later."}
           </p>
         </div>
       ),
@@ -301,7 +304,7 @@ export function BudgetSetupGuide({
                     ) : (
                       <p className="pl-6 text-xs text-muted-foreground">
                         {automatic && line.included && row.quantity === 0
-                          ? "Waits for the book size."
+                          ? "Enter the size to calculate this cost."
                           : UNIT_HINTS[line.unit]}
                       </p>
                     )}
@@ -393,8 +396,7 @@ export function BudgetSetupGuide({
           ) : null}
           {showPrintingNote ? (
             <p className="rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-              Printing is not in this list. After setup, the next step asks a
-              printer for an estimate and adds it to the budget.
+              You can request a printer quote or add an existing price after setup.
             </p>
           ) : null}
         </div>
@@ -524,7 +526,7 @@ export function BudgetSetupGuide({
           </div>
           <dl className="divide-y rounded-lg border text-sm">
             <ReviewRow
-              label="Book size"
+              label={sizeLabel}
               value={
                 basis.wordCount || basis.sourcePageCount
                   ? [
@@ -566,7 +568,7 @@ export function BudgetSetupGuide({
           {waitingCount > 0 ? (
             <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-text">
               {waitingCount} {waitingCount === 1 ? "cost shows" : "costs show"} 0
-              until you enter the book size. Budget steps will remind you.
+              until you enter the word or page count. Budget steps will remind you.
             </p>
           ) : null}
           {error ? (
@@ -591,6 +593,7 @@ export function BudgetSetupGuide({
         steps={steps}
         current={current}
         onCurrentChange={setCurrent}
+        confirmLabel="Creates the reviewed project budget"
         onFinish={save}
         finishing={pending}
         onSkip={onSkip}

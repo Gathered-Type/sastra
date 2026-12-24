@@ -1,13 +1,13 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { recordManualCorrespondence, type ManualCorrespondence } from "./manual";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { addDefaultProjectPeople } from "@/lib/projects/people";
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { db } from "@/lib/db";
 import {
   chatChannels,
@@ -43,7 +43,6 @@ import {
 import { reviewPossibleNewProject } from "@/lib/email/project-signal";
 import {
   canSendAsCorrespondenceAddress,
-  getCaptureMailbox,
   sendEmail,
   syncStoredMessageAttachments,
 } from "@/lib/gmail";
@@ -98,7 +97,7 @@ import {
 import { postProjectUpdate } from "@/lib/projects/status-actions";
 
 /** Revalidate the inbox + the rights/print tab of every linked project. */
-async function revalidateThread(threadId: string) {
+async function revalidateThread(threadId: string, options?: { budget?: boolean }) {
   revalidatePath("/correspondence", "layout");
   revalidatePath(`/correspondence/${threadId}`);
   revalidatePath("/tasks");
@@ -111,6 +110,7 @@ async function revalidateThread(threadId: string) {
     revalidatePath(`/projects/${p.slug}`);
     revalidatePath(`/projects/${p.slug}/rights`);
     revalidatePath(`/projects/${p.slug}/print`);
+    if (options?.budget) revalidatePath(`/projects/${p.slug}/budget`);
   }
 }
 
@@ -1054,6 +1054,8 @@ export async function getThreadForModal(threadId: string) {
 export type ReprocessEmailResult = {
   error?: string;
   quotesCreated?: number;
+  quotesMoved?: number;
+  quoteRelinkBlocked?: boolean;
   printLinked?: boolean;
   aiSuggestionCreated?: boolean;
   taskSuggestionsCreated?: number;
@@ -1107,6 +1109,8 @@ async function reprocessCorrespondence(
   let bestProjectId = data.thread.projectId;
   let printLinked = false;
   let quotesCreated = 0;
+  let quotesMoved = 0;
+  let quoteRelinkBlocked = false;
   let taskSuggestionsCreated = 0;
   let proofFilesStored = 0;
   let projectUpdateSuggestionsCreated = 0;
@@ -1237,8 +1241,9 @@ async function reprocessCorrespondence(
         proofFilesStored += repaired.proofsStored;
       }
 
-      // AI-first (cross-checked) text extraction, idempotent via the jobs table.
+      // A previously successful extraction can still have lost tiers to another thread.
       const res = await runTextQuoteExtraction({
+        restoreMissingTiers: true,
         bodyText: message.bodyText,
         includeQuotedHistory: forwarded.isForwarded,
         projectId: printProjectId,
@@ -1248,6 +1253,12 @@ async function reprocessCorrespondence(
         actorUserId: user.id,
       });
       quotesCreated += res.created;
+      quotesMoved += res.moved ?? 0;
+      if (res.relinkBlocked) quoteRelinkBlocked = true;
+      if (res.previousProjectSlug) {
+        revalidatePath(`/projects/${res.previousProjectSlug}/print`);
+        revalidatePath(`/projects/${res.previousProjectSlug}/budget`);
+      }
 
       // Re-run AI extraction on stored PDF invoice attachments too — the initial
       // ingest may have missed the forwarded context. Skip PDFs that look like
@@ -1427,9 +1438,11 @@ async function reprocessCorrespondence(
     undefined,
     targetMessageId ? { messageIds: [targetMessageId] } : undefined
   );
-  await revalidateThread(threadId);
+  await revalidateThread(threadId, { budget: quotesMoved > 0 });
   return {
     quotesCreated,
+    quotesMoved,
+    quoteRelinkBlocked,
     printLinked,
     aiSuggestionCreated,
     taskSuggestionsCreated,
@@ -1590,56 +1603,7 @@ export async function sendThreadReply(
   return {};
 }
 
-const logSchema = z.object({
-  projectId: z.string().uuid().nullable().optional(),
-  holderId: z.string().uuid().nullable().optional(),
-  from: z.string().max(320).optional(),
-  subject: z.string().min(1).max(500),
-  body: z.string().max(20000).optional(),
-  direction: z.enum(["inbound", "outbound"]).default("inbound"),
-});
-
-/**
- * Manually record a piece of correspondence that happened outside the capture
- * mailbox (paste it in). Creates a synthetic thread + one message. Returns the
- * new threadId.
- */
-export async function logManualCorrespondence(
-  input: z.infer<typeof logSchema>
-): Promise<string> {
-  const session = await requireRole("manager");
-  const data = logSchema.parse(input);
-  const now = new Date();
-  const synthetic = `manual:${randomUUID()}`;
-
-  const [thread] = await db
-    .insert(emailThreads)
-    .values({
-      gmailThreadId: synthetic,
-      mailbox: (await getCaptureMailbox()) ?? "manual",
-      subject: data.subject,
-      status: "open",
-      lastMessageAt: now,
-      lastDirection: data.direction,
-      ownerUserId: session.user.id,
-      projectId: data.projectId ?? null,
-      holderId: data.holderId ?? null,
-      linkedManually: !!data.projectId,
-    })
-    .returning({ id: emailThreads.id });
-
-  await db.insert(emailMessages).values({
-    threadId: thread.id,
-    gmailMessageId: synthetic,
-    direction: data.direction,
-    fromAddr: data.from ?? null,
-    subject: data.subject,
-    bodyText: data.body ?? null,
-    snippet: (data.body ?? "").slice(0, 200) || null,
-    attributedUserId: session.user.id,
-    sentAt: now,
-  });
-
-  revalidatePath("/correspondence", "layout");
-  return thread.id;
+export async function logManualCorrespondence(input: ManualCorrespondence): Promise<string> {
+  const { user } = await requireRole("manager");
+  return recordManualCorrespondence(user.id, input);
 }

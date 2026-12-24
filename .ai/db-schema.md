@@ -45,6 +45,7 @@ Table and enum exports parsed from `lib/db/schema/`.
 - `assistantMessages` (pgTable)
 - `assistantMorningSummaries` (pgTable)
 - `assistantPendingActions` (pgTable)
+- `assistantReads` (pgTable)
 - `assistantReflectionRuns` (pgTable)
 - `assistantSettings` (pgTable)
 - `assistantTraceEvents` (pgTable)
@@ -109,6 +110,8 @@ Table and enum exports parsed from `lib/db/schema/`.
 - `channelReads` (pgTable)
 - `chatChannelMembers` (pgTable)
 - `chatChannels` (pgTable)
+- `chatFollowThroughItems` (pgTable)
+- `chatFollowThroughReads` (pgTable)
 - `chatMessages` (pgTable)
 - `messageReactions` (pgTable)
 - `projectChatPins` (pgTable)
@@ -152,6 +155,7 @@ Table and enum exports parsed from `lib/db/schema/`.
 - `emailProjectUpdateSuggestions` (pgTable)
 - `emailReplyItems` (pgTable)
 - `emailRightsReviews` (pgTable)
+- `emailSearch` (pgTable)
 - `emailSignalLessons` (pgTable)
 - `emailTaskFeedback` (pgTable)
 - `emailTaskRules` (pgTable)
@@ -159,6 +163,7 @@ Table and enum exports parsed from `lib/db/schema/`.
 - `emailThreadProjects` (pgTable)
 - `emailThreads` (pgTable)
 - `gmailAccounts` (pgTable)
+- `taskEmailSources` (pgTable)
 
 ## `lib/db/schema/enums.ts`
 
@@ -254,6 +259,10 @@ Table and enum exports parsed from `lib/db/schema/`.
 
 - `partnerContacts` (pgTable)
 - `partners` (pgTable)
+
+## `lib/db/schema/personal-reminders.ts`
+
+- `assistantPersonalReminders` (pgTable)
 
 ## `lib/db/schema/presence.ts`
 

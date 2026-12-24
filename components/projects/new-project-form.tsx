@@ -41,7 +41,7 @@ export function NewProjectForm({
   defaultTargetLanguage: string | null;
   defaultPlanTemplateKey: string | null;
 }) {
-  const { draft, setDraft, state, action, pending, onSubmit } = useProjectDraft();
+  const { draft, setDraft, state, action, pending, onSubmit, reviewLectio } = useProjectDraft();
   const [kind, setKind] = useDraftField("kind");
   const [planTemplateId, setPlanTemplateId] = useDraftField("planTemplateId");
   const units = projectUnitTerms(kind);
@@ -254,7 +254,7 @@ export function NewProjectForm({
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Creating…" : "Create project"}
+          {pending ? "Creating…" : reviewLectio ? "Review Lectio projects" : "Create project"}
         </Button>
       </div>
     </form>

@@ -74,27 +74,37 @@ export async function getUnreadCount(userId: string): Promise<number> {
 }
 
 /** High-signal work alerts for the bell; routine correspondence has its own inbox. */
-export async function listBellNotifications(userId: string, limit = 30) {
+function workAlerts(userId: string, limit: number, view: "bell" | "recent" | "unread") {
   return db
     .select()
     .from(notifications)
     .where(
       and(
         eq(notifications.userId, userId),
-        ne(notifications.type, "email_received")
+        ne(notifications.type, "email_received"),
+        view === "unread" ? isNull(notifications.readAt) : undefined
       )
     )
-    .orderBy(desc(notifications.createdAt))
+    .orderBy(
+      ...(view === "bell" ? [desc(isNull(notifications.readAt))] : []),
+      desc(notifications.createdAt),
+      desc(notifications.id),
+    )
     .limit(limit);
 }
 
+export async function listBellNotifications(userId: string, limit = 30) {
+  return workAlerts(userId, limit, "bell");
+}
+
+// An older unread alert should still be reachable after newer alerts are read.
 export async function listNotifications(userId: string, limit = 30) {
-  return db
-    .select()
-    .from(notifications)
-    .where(eq(notifications.userId, userId))
-    .orderBy(desc(notifications.createdAt))
-    .limit(limit);
+  const [recent, unread] = await Promise.all([
+    workAlerts(userId, limit, "recent"),
+    workAlerts(userId, limit + 1, "unread"),
+  ]);
+  const seen = new Set(recent.map(item => item.id));
+  return [...recent, ...unread.filter(item => !seen.has(item.id))];
 }
 
 export async function listUnreadNotificationsByType(

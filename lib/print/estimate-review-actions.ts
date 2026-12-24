@@ -1,22 +1,24 @@
 "use server";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { printQuotes, printRuns, projects } from "@/lib/db/schema";
-import { syncPrintEstimateToBudget } from "./budget-sync";
+import { budgetItems, printQuotes, printRuns, projects } from "@/lib/db/schema";
+import { syncBudgetApprovalState } from "@/lib/budget/approval-service";
+import { syncPrintEstimateToBudget, syncWorkingShipping } from "./budget-sync";
 import {
   BUDGET_ESTIMATE_KIND,
   BUDGET_ESTIMATE_SOURCE_RUN_KINDS,
   canUseAsBudgetEstimate,
 } from "./estimate-policy";
+import { quoteThreadCondition } from "./suggested-quote-values";
 import { getPrintQuoteTotal } from "./quote-economics";
 import { logActivity } from "@/lib/activity/log";
 import { seedDefaultBudget } from "@/lib/budget/actions";
 import { getOrCreateBudgetSettings } from "@/lib/budget/queries";
-import { shippingSpecsFromPrint } from "@/lib/budget/shipping-estimate-queries";
+import { getMainShippingPrintSource, shippingSpecsFromPrint } from "@/lib/budget/shipping-estimate-queries";
 import { shippingRatesFromWorkspace } from "@/lib/budget/shipping-estimate";
 import { getWorkspaceSettings } from "@/lib/workspace/queries";
 import { isBookProjectKind } from "@/lib/projects/print-funding";
@@ -32,7 +34,7 @@ async function releasedEstimateStatus(
   executor: Pick<typeof db, "select">,
   quote: Pick<
     typeof printQuotes.$inferSelect,
-    "id" | "runId" | "quantityCps"
+    "id" | "runId" | "quantityCps" | "sourceThreadId"
   >,
   runKind: string | undefined,
 ): Promise<"active" | "suggested" | "rejected"> {
@@ -45,6 +47,7 @@ async function releasedEstimateStatus(
       and(
         eq(printQuotes.runId, quote.runId),
         eq(printQuotes.reviewStatus, "suggested"),
+        quoteThreadCondition(quote.sourceThreadId),
         eq(printQuotes.quantityCps, quote.quantityCps),
       ),
     );
@@ -61,9 +64,10 @@ async function recordEstimateChange(input: {
   projectId: string;
   quoteId: string;
   summary: string;
-  refreshShipping?: boolean;
+  refreshShipping?: boolean | "alreadyApplied";
 }) {
-  if (input.refreshShipping) await syncPrintEstimateToBudget(input.projectId, input.quoteId);
+  if (input.refreshShipping === "alreadyApplied") await syncBudgetApprovalState(input.projectId);
+  else if (input.refreshShipping) await syncPrintEstimateToBudget(input.projectId, input.quoteId);
   else await syncPrintEstimateToBudget(input.projectId);
   await logActivity({
     actorId: input.actorId,
@@ -102,6 +106,7 @@ async function reviewTierShipping(
 export async function savePrintEstimateShipping(
   quoteId: string,
   input: { quantityCps: number; currency: string; shipping: QuoteShippingDraft },
+  missingOnly?: { projectId: string; printingCents: number; handlingCents: number },
 ): Promise<{ error?: string }> {
   const { user } = await requireRole("manager");
   const [quote] = await db.select().from(printQuotes).where(eq(printQuotes.id, quoteId)).limit(1);
@@ -120,11 +125,27 @@ export async function savePrintEstimateShipping(
     }
     const shippingEstimate = await reviewTierShipping(current, run, draft.data);
     if (!shippingEstimate) return { error: "Shipping details changed. Refresh and review the amount again." };
+    if (missingOnly) {
+      const source = await getMainShippingPrintSource(current.projectId, tx);
+      const [existing] = await tx.select({ id: budgetItems.id }).from(budgetItems).where(and(
+        eq(budgetItems.projectId, current.projectId), eq(budgetItems.category, "shipping_handling"),
+        isNull(budgetItems.printRunId),
+      )).limit(1);
+      if (existing || current.shippingEstimate || source.quote?.id !== current.id ||
+        current.reviewStatus !== "estimated" || current.projectId !== missingOnly.projectId ||
+        Math.round((getPrintQuoteTotal(current)?.totalCost ?? 0) * 100) !== missingOnly.printingCents ||
+        shippingEstimate.handlingCents !== missingOnly.handlingCents) {
+        return { error: "The selected quote or shipping changed. Review the current estimate again." };
+      }
+    }
     await tx.update(printQuotes).set({ shippingEstimate }).where(eq(printQuotes.id, quoteId));
+    // Keep the missing-line check and insert under the same project lock as manual
+    // shipping edits. An assistant approval never authorizes replacing a manual line.
+    if (missingOnly) await syncWorkingShipping(current.projectId, { ...current, shippingEstimate }, tx);
     return {};
   });
   if (result.error) return result;
-  await recordEstimateChange({ actorId: user.id, projectId: quote.projectId, quoteId, refreshShipping: true, summary: "Reviewed shipping for a printer quantity" });
+  await recordEstimateChange({ actorId: user.id, projectId: quote.projectId, quoteId, refreshShipping: missingOnly ? "alreadyApplied" : true, summary: "Reviewed shipping for a printer quantity" });
   return {};
 }
 
@@ -206,6 +227,7 @@ export async function selectPrintEstimateQuote(
       .select({
         id: printQuotes.id,
         runId: printQuotes.runId,
+        sourceThreadId: printQuotes.sourceThreadId,
         quantityCps: printQuotes.quantityCps,
       })
       .from(printQuotes)

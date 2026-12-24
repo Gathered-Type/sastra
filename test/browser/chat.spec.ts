@@ -36,6 +36,42 @@ function isSendOf(request: Request, text: string) {
 }
 
 test.describe("chat conversation", () => {
+  // Opening the phone menu must not enter (and acknowledge) a private
+  // conversation until the reader chooses it. Desktop keeps both panes.
+  test("Chat offers a choice on phones and resumes alongside the desktop list", async ({ page, fixtures, isMobile }) => {
+    const href = `/chat/${fixtures.generalChannelId}`;
+    const visit = page.waitForResponse(response =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === href && response.ok()
+    );
+    await openGeneral(page, fixtures.generalChannelId);
+    await visit;
+    await page.goto("/dashboard");
+    await expect.poll(async () => (await usefulWorkMeasures(page))["dashboard-tasks-ready"]).toBeGreaterThan(0);
+    if (isMobile) await page.getByRole("button", { name: /^Open menu/ }).click();
+    await page.locator('nav a[href^="/chat"]:visible').first().click();
+
+    const list = page.getByRole("navigation", { name: "Conversations" });
+    const composer = page.locator("[data-chat-composer] textarea:visible");
+    await expect(list).toBeVisible();
+    if (isMobile) {
+      await expect(page).toHaveURL(/\/chat$/);
+      await expect(composer).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+      const resume = list.getByRole("link", { name: /^Resume/ });
+      await expect(resume).toHaveAttribute("href", href);
+      await resume.click();
+    }
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(composer).toBeVisible();
+    if (isMobile) {
+      await page.getByRole("link", { name: "Back", exact: true }).click();
+      await expect(list).toBeVisible();
+      await expect(page).toHaveURL(/\/chat$/);
+    } else {
+      await expect(list).toBeVisible();
+    }
+  });
+
   // Protects the reported regression: a reopened chat landing mid-history or
   // drifting off the newest message after the keyboard or toolbar resized the page.
   test("a reopened conversation shows the newest message and keeps it through layout changes", async ({ page, fixtures }) => {
@@ -63,6 +99,50 @@ test.describe("chat conversation", () => {
     await expect(composer).toHaveValue("Typing in a short window");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 0.9 });
+  });
+
+  test("reading a chat clears its unread indicators while preserving an active draft", async ({ page, fixtures, isMobile }, testInfo) => {
+    const { channelId, notificationTitle } = fixtures.chatReads[testInfo.project.name];
+    const href = `/chat/${channelId}`;
+    const channelName = `Receipt ${testInfo.project.name}`;
+    const markAlertRead = page.getByRole("button", { name: `Mark as read: ${notificationTitle}` });
+    await page.goto("/notifications");
+    await expect(markAlertRead).toBeVisible();
+
+    // Visit the chat from the list, so the layout and inbox can reuse cached data.
+    if (isMobile) await page.getByRole("button", { name: /^Open menu/ }).click();
+    await page.locator('nav a[href^="/chat"]:visible').first().click();
+    const sidebar = page.getByRole("navigation", { name: "Conversations" });
+    const channelLink = sidebar.getByRole("link", { name: new RegExp(`^${channelName}(?: 1)?$`) });
+    await expect(channelLink).toHaveText(`${channelName}1`);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**${href}`, async route => {
+      if (route.request().method() === "POST") await gate;
+      await route.continue();
+    });
+    const receipt = page.waitForResponse(response =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === href && response.ok()
+    );
+    try {
+      await channelLink.click();
+      const composer = page.locator("[data-chat-composer] textarea:visible");
+      await expect(composer).toBeVisible();
+      await expect.poll(async () => (await usefulWorkMeasures(page))["chat-composer-ready"]).toBeGreaterThan(0);
+      await composer.fill("I’ll check the draft");
+      release();
+      await receipt;
+      await expect(composer).toBeFocused();
+      await expect(composer).toHaveValue("I’ll check the draft");
+    } finally {
+      release();
+    }
+
+    await page.goBack();
+    await expect(channelLink).toHaveText(channelName);
+    await page.goBack();
+    await expect(page.getByText(notificationTitle, { exact: true })).toBeVisible();
+    await expect(markAlertRead).toHaveCount(0);
   });
 
   test("sending shows the message at once, then keeps exactly one canonical copy", async ({ page, fixtures }) => {

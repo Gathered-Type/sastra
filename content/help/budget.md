@@ -2,9 +2,9 @@
 title: "Budget & quotation"
 category: "Publishing"
 roles: [member, manager, admin]
-keywords: [invoice filename, organization filename, download filename, link received funding, match recorded donation, payment actions menu, more payment actions, edit expected payment, invoice due date, invoice date, edit invoice description, unsent invoice, save and refresh invoice, refresh invoice, saved partner address, document colors, invoice colors, percentage payment, calculate installment, installment total, remaining installment, save and generate invoice, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, planning note, unpriced quantities, copy counts, budget steps, guided setup, guided budget setup, set up the budget, start a proposal, guided proposal, what to do next budget, hide steps, show steps, partner answer, record answer, proposals and answers, what did the partner decide, waiting for answer, expected payment, expected payments, agreed without mou, no mou, invoice only, promised donation, donation answer, partner declined, link to proposal, link received money, track mou signing, partner needed, unassigned proposal, proposal approval, printing proposal, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, multiple partners, split project funding, partner quotations, partner shares, partners and proposals, printing per copy export, project costs before printing, shared project costs subtotal, project total, quote summary, add all print quantities, print quantity fee coverage, printing options, print quantity alternatives, partner printing price, quantity tiers, shared costs subtotal, same specs as, reuse book specs, print estimate size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, proposal budget builder, shipping estimate, handling fee, freight, packed volume, CBM, cubic meter, working estimate, proposed book, available now, funding overview, promised funding, grants, net funding, continue to partner email, share quote, email quote to partner, download quote, blank download window, save partner quote, quote save after update, apply fee coverage, one fee coverage button, undo fee coverage, undo funding target, restore partner rates, partner visibility, optimistic partner quote, uncheck budget line, selected budget lines, audiobook invoice, partial invoice, invoice budget lines, assistant invoice, add budget line, publishing, content tabs, budget tabs, retained drafts, quotation tab, approvals tab, cash flow tab, payments tab, notes tab, committed funding, funding gap, budget, quotation, quote, internal costs, partner quote, partner safe, assistant project blueprint, create project with budget, conversational project setup, price per copy, per copy invoice, organization donation fee, organization fee, administration fee, admin fee, donation deduction, fee coverage, funding target, expected net, actual net, available funding, budget attention, next action, section navigation, budget in four steps, what do i do next, walk me through the budget, budget steps, getting started with budget, reprint budget, accepted print quote, add print cost, custom reprint cost, edit budget line, optimistic budget line, unit price, word count, typesetting, funding assigned, raised, to raise, spent, funding, royalties, excel, pdf, export, reconciliation, cashflow, donation mou match, apply donation to mou, shared mou, allocated funding, shared receipt, funding partner, sponsor, funding contact, proposal, funding proposal subject, proposal sign-off, mou proposal, send proposal, proposal history, email attachment, attachment preview, preview quotation, proposed completion date, completion date, suggest a date, completion planner, planning capacity, projects at once, project duration, timeline, deadline, budget approval, approver, approve, request changes, unanimous approval, stale approval, override approval, super admin override, approve without approver, approval reset after description change, logo, branding, accent color, partners directory, saved partner, paid invoice, upload invoice, past invoice, invoice received, immutable invoice, void invoice, replacement invoice, split payment, edit payment schedule, change mou payment, payment date, invoice owner, royalty payment task, mark royalty paid, link payment, amount difference, overpayment, different amount, no funding partner, save as funding partner, add partner to invoice, invoice bill to empty, invoice email recipient missing]
+keywords: [update budget, guided budget changes, create another proposal, amount still needed, project guide, prepare a quotation, assistant rate change, invoice filename, organization filename, download filename, link received funding, match recorded donation, payment actions menu, more payment actions, edit expected payment, invoice due date, invoice date, edit invoice description, unsent invoice, save and refresh invoice, refresh invoice, saved partner address, document colors, invoice colors, percentage payment, calculate installment, installment total, remaining installment, save and generate invoice, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, planning note, unpriced quantities, copy counts, budget steps, guided setup, guided budget setup, set up the budget, start a proposal, guided proposal, what to do next budget, hide steps, show steps, partner answer, record answer, proposals and answers, what did the partner decide, waiting for answer, expected payment, expected payments, agreed without mou, no mou, invoice only, promised donation, donation answer, partner declined, link to proposal, link received money, track mou signing, partner needed, unassigned proposal, proposal approval, printing proposal, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, multiple partners, split project funding, partner quotations, partner shares, partners and proposals, printing per copy export, project costs before printing, shared project costs subtotal, project total, quote summary, add all print quantities, print quantity fee coverage, printing options, print quantity alternatives, partner printing price, quantity tiers, shared costs subtotal, same specs as, reuse book specs, print estimate size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, proposal budget builder, shipping estimate, handling fee, freight, packed volume, CBM, cubic meter, working estimate, proposed book, available now, funding overview, promised funding, grants, net funding, continue to partner email, share quote, email quote to partner, download quote, blank download window, save partner quote, quote save after update, apply fee coverage, one fee coverage button, undo fee coverage, undo funding target, restore partner rates, partner visibility, optimistic partner quote, uncheck budget line, selected budget lines, audiobook invoice, partial invoice, invoice budget lines, assistant invoice, add budget line, publishing, content tabs, budget tabs, retained drafts, quotation tab, approvals tab, cash flow tab, payments tab, notes tab, committed funding, funding gap, budget, quotation, quote, internal costs, partner quote, partner safe, assistant project blueprint, create project with budget, conversational project setup, price per copy, per copy invoice, organization donation fee, organization fee, administration fee, admin fee, donation deduction, fee coverage, funding target, expected net, actual net, available funding, budget attention, next action, section navigation, budget in four steps, what do i do next, walk me through the budget, budget steps, getting started with budget, reprint budget, accepted print quote, add print cost, custom reprint cost, edit budget line, optimistic budget line, unit price, word count, typesetting, funding assigned, raised, to raise, spent, funding, royalties, excel, pdf, export, reconciliation, cashflow, donation mou match, apply donation to mou, shared mou, allocated funding, shared receipt, funding partner, sponsor, funding contact, proposal, funding proposal subject, proposal sign-off, mou proposal, send proposal, proposal history, email attachment, attachment preview, preview quotation, proposed completion date, completion date, suggest a date, completion planner, planning capacity, projects at once, project duration, timeline, deadline, budget approval, approver, approve, request changes, unanimous approval, stale approval, override approval, super admin override, approve without approver, approval reset after description change, logo, branding, accent color, partners directory, saved partner, paid invoice, upload invoice, past invoice, invoice received, immutable invoice, void invoice, replacement invoice, split payment, edit payment schedule, change mou payment, payment date, invoice owner, royalty payment task, mark royalty paid, link payment, amount difference, overpayment, different amount, no funding partner, save as funding partner, add partner to invoice, invoice bill to empty, invoice email recipient missing]
 order: 60
-summary: "Paste or reuse printing prices with AI for review before building a partner proposal. Choose whether to show the Administration Fee on partner quotes. Plan funding needs, send partner proposals, record each partner’s answer (MoU, no MoU, invoice only, donation, or declined), and track expected payments, funding, and spend."
+summary: "Create or update a budget, review printing and shipping, ask partners for remaining funding and track payments and spend."
 ---
 
 Open the project’s **Budget** tab. The current scope's quotation, committed funding,
@@ -154,16 +154,31 @@ Choose **Hide steps** if you do not need the list. **Show steps** brings it
 back. The list also follows **Settings ▸ Profile ▸ Show helpful guidance**.
 Steps never send, approve, or change anything by themselves.
 
+## Update a budget
+
+Choose **Update budget** under **Project funding** on Overview or next to
+**Main budget plan** in Budget.
+
+1. Choose the cost to change.
+2. Enter a new price or quantity. If the project sets the quantity, adjust the
+   word or page count in **Quotation settings** instead.
+3. Compare the old and new cost and budget total. Choose **Back** to make a
+   correction or **Save change** to apply it. Check the partner price afterward.
+
+If a teammate changed the cost, select it again to see the latest amount.
+Use **Estimated printing cost** for printing and shipping. Use the full cost
+table to add or remove costs.
+
 ## Guided budget setup
 
 A main project budget with no costs opens **Set up the budget**. It has four
 short steps:
 
-1. **Book size.** Enter the word count and the pages of the original book. Leave
+1. **Book size** or **Project size**. Enter the word count and the pages of the original book. Leave
    them empty if you do not know yet; costs that need them wait.
 2. **Costs.** Tick the costs this project has. Rates come from your workspace
-   settings. Each row shows quantity, rate, and amount as you type. Audiobook
-   and video start unticked. Choose **Add custom cost** for anything else.
+   settings. Each row shows quantity, rate, and amount as you type. The starting
+   selection depends on the project type. Choose **Add custom cost** for anything else.
    Printing is not in this list: it comes from a printer estimate.
 3. **Funding partner.** Choose a saved partner, type a new one, or choose
    **Decide later**. Add the contact email here, because you need it to send a
@@ -203,19 +218,28 @@ chart space when a project has only one recorded month.
 
 ## Estimate shipping and handling
 
-For a book with a printer estimate, open **Budget → Quotation → Estimated
-printing cost**. Each copy quantity shows its own shipping and handling
-estimate and combined total. Open **Shipping details** for that quantity to
-enter the printer's packed volume in cubic meters (m³), enter quoted freight,
-or mark freight as included in the printer's price or left out. Enter the
+Choose **Project guide** → **Prepare a quotation** to check costs, printing
+estimates, partner prices, approvals and cash flow. To change one main cost
+rate, tell the assistant the line and new unit price. Check the total and
+partner pricing in the approval preview. For a book with a selected printing
+estimate and no saved shipping, the assistant can also prepare the calculated
+shipping amount for approval.
+
+Open **Estimated printing cost** on the book’s **Print** tab or under
+**Budget → Quotation**. Both show the same estimates. Each quantity shows
+printing, freight, office handling and the estimated total. **Shipping preview**
+shows an amount you can review before saving. Open **Shipping details** for
+that quantity to enter the printer's packed volume in cubic meters (m³),
+enter quoted freight, or mark freight as included or left out. Enter the
 **Office handling fee** separately for costs such as truck rental. A blank
 field uses the workspace default in the same currency. Enter zero to waive it.
 The fee applies once, including when the printer covers freight.
 **Save shipping for this quantity** keeps the freight and fee on that
 row. **Use for budget estimate** updates the working printing and shipping
 lines together. For a quantity already selected, choose **Use shipping in
-budget** to update its shipping amount. Open **Shipping details** and choose
-**Recalculate estimate** to review a previously saved estimate at current rates.
+budget** to update its shipping amount. This replaces the current shipping
+and handling amount in the working budget. Open **Shipping details** and
+choose **Recalculate estimate** to review a saved estimate at current rates.
 
 Sastra estimates thickness from one sheet per two inside pages, plus the cover
 or hardcover boards. It estimates sheet thickness from paper weight and type
@@ -577,9 +601,11 @@ that partner’s share; it does not create another project or duplicate costs.
 
 1. **Partner.** The project’s funding partner is already filled in. Change it,
    or choose another saved partner. Add the contact email here.
-2. **What to ask for.** Every cost with an amount left to assign is already selected.
-   Untick a cost, or lower an amount, to ask this partner for less. Sastra
-   writes the title for you; you can change it.
+2. **What to ask for.** Check the costs and amounts. Sastra leaves out shares
+   reserved by other quotations. For a partially funded project, it suggests
+   a share of the remaining costs, including any administration fee. If print
+   options exceed the amount needed, choose the costs yourself. You can change
+   the amounts and title.
 3. **Review.** Choose **Save and write the email**. Sastra saves the partner
    quotation and opens the proposal email for you to check. Nothing is sent
    until you review it and choose **Send proposal**.

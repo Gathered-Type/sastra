@@ -2,7 +2,7 @@
 title: "Tasks & the board"
 category: "Work"
 roles: [member, manager, admin]
-keywords: [pinned tasks, pin task, unpin task, docked tasks, task side panel, keep tasks visible, proposal tasks, new task missing, recently assigned, assistant task refresh, from teammates, teammate request, assigned by, move to later, bring back, task permissions, private task, project manager, assigned project management, confirm printer paid, confirm payment in my work, badge breakdown, actions for you, due tasks, search tasks, find task, search my tasks, assigned to me filter, filter search results, missing task, lost task, old task, done task, reopen task, next up, shared queue, undated task, due today, today tasks, overdue tasks, your next tasks, suggestions to review, next task, handoff, more options, create task, laptop task form, task, kanban, board, column, to do, in progress, review, done, drag, move, assign, priority, due date, earliest due first, task order, reschedule, edit task, move task to project, milestone, recurring, recurring schedule, google drive, reconnect google drive, drive permission, drive loading, cancel drive, small screen, task form scrolling, task attachment, attachments, Illustrator, InDesign, Photoshop, ai, indd, idml, psd, upload files, spreadsheet, retry upload, download task file, R2, upload file, attach file, working folder, license obligation, printer payment, printing coordinator, proof review, approve proof, reply to printer, budget approval, approve, request changes, wip, time tracking, comment, mention, email task, forwarded email, meeting reminder, booking link, email assistant, task suggestion, learn from email, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice, waiting for payment, follow up due, source linked task]
+keywords: [view source email, older teammate requests, pinned tasks, pin task, unpin task, docked tasks, task side panel, keep tasks visible, proposal tasks, new task missing, recently assigned, assistant task refresh, from teammates, teammate request, assigned by, move to later, bring back, task permissions, private task, project manager, assigned project management, confirm printer paid, confirm payment in my work, badge breakdown, actions for you, due tasks, search tasks, find task, search my tasks, assigned to me filter, filter search results, missing task, lost task, old task, done task, reopen task, next up, shared queue, undated task, due today, today tasks, overdue tasks, your next tasks, suggestions to review, next task, handoff, more options, create task, laptop task form, task, kanban, board, column, to do, in progress, review, done, drag, move, assign, priority, due date, earliest due first, task order, reschedule, edit task, move task to project, milestone, recurring, recurring schedule, google drive, reconnect google drive, drive permission, drive loading, cancel drive, small screen, task form scrolling, task attachment, attachments, Illustrator, InDesign, Photoshop, ai, indd, idml, psd, upload files, spreadsheet, retry upload, download task file, R2, upload file, attach file, working folder, license obligation, printer payment, printing coordinator, proof review, approve proof, reply to printer, budget approval, approve, request changes, wip, time tracking, comment, mention, email task, forwarded email, meeting reminder, booking link, email assistant, task suggestion, learn from email, shared mou funding, invoice owner, delivery evidence, signing invoice, final invoice, waiting for payment, follow up due, source linked task]
 order: 30
 summary: "Pin tasks, including My Work search results, to keep them visible on larger screens. Search your assigned tasks by default or switch to All tasks. Upload task attachments including Illustrator, InDesign, and Photoshop files, link Google Drive files, or reconnect when Drive permission is missing. See undated teammate tasks and save requests for later. Understand task permissions, follow a shared Next up order without due dates, see real deadlines, review email suggestions, confirm printer payments, and use Board and Agenda."
 ---
@@ -59,6 +59,8 @@ closing Assistant restores it when space allows.
   Choose **Move to Later** to save a request for later without adding a deadline.
   Open **Later** and choose **Bring back** to return it. This is personal planning;
   it does not change the task's status or the manager's **Next up** order.
+  In **Settings ▸ Profile ▸ Morning summary**, choose one or two older requests
+  per workday to review in Assistant. Move to Later works there too.
   Starting a request moves it to **Working now**. Adding a due date moves it to
   the matching dated section. Completing it removes it from unfinished work.
   When a task changes assignee, its previous **Later** choice is cleared.
@@ -107,7 +109,9 @@ of the preview.
 Use the search field at the top of My Work when a task seems to be missing.
 Type at least two letters from the task title, its project name, or its
 description. Results replace the current view until you clear the search, press
-**Esc**, or choose **Focus**, **Board**, or **Agenda**.
+**Esc**, or choose **Focus**, **Board**, or **Agenda**. If nothing matches,
+**Clear search** returns you to the search field. If older tasks fail to load,
+**Try again** repeats the search and keeps your current matches visible.
 
 - **In My Work** lists your matching tasks and shows where each one is, such as
   **In From teammates**, **In Later**, or **In Other assigned work**. This finds tasks hidden in a closed
@@ -203,6 +207,10 @@ reviewed by an admin under **Settings ▸ AI** before becoming workspace rules.
 Manage approved personal preferences and turn task suggestions or learning off
 under **Settings ▸ Profile ▸ Email assistant preferences**. Notification settings
 link to this section. Suggestion notification links open the review section.
+
+When a manager approves an Assistant task linked to a message, managers can
+choose **View source email** in task details. This opens the original message
+in Correspondence. Check the shared title and notes before approving.
 
 ## Creating and finishing tasks
 

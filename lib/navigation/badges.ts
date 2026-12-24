@@ -7,6 +7,7 @@ export type NavigationBadgeCounts = {
   correspondence: number;
   chat: number;
   standups: number;
+  assistant: number;
 };
 
 export type NavigationBadge = { count: number; description: string; href?: string };
@@ -18,6 +19,7 @@ export const EMPTY_NAVIGATION_BADGES: NavigationBadgeCounts = {
   correspondence: 0,
   chat: 0,
   standups: 0,
+  assistant: 0,
 };
 
 type AttentionTask = Parameters<typeof printPaymentFollowUp>[0] & {
@@ -67,6 +69,8 @@ export function navigationBadgeFor(
     };
   } else if (href === "/chat") {
     badge = { count: counts.chat, description: quantity(counts.chat, "unread message") };
+  } else if (href === "/assistant") {
+    badge = { count: counts.assistant, description: quantity(counts.assistant, "unread message") };
   } else if (href === "/standups") {
     badge = { count: counts.standups, description: `${quantity(counts.standups, "check-in")} waiting for you` };
   } else if (href === "/correspondence") {

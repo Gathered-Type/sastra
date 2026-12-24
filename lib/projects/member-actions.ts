@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 
-import { requireUser } from "@/lib/auth/guards";
-import { requireProjectCapability } from "@/lib/auth/project-access";
+import { requireUser } from "@/lib/auth/operation-actor";
+import { requireProjectCapability } from "@/lib/auth/operation-project";
 import { db } from "@/lib/db";
 import { projectMembers, projectPeople, projects } from "@/lib/db/schema";
 

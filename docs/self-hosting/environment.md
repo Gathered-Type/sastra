@@ -25,9 +25,11 @@ repository root carries the same list with comments.
 | `R2_ENDPOINT` | ✅ | `https://<account-id>.r2.cloudflarestorage.com`, or any S3-compatible endpoint. Alias: `S3_ENDPOINT` |
 | `R2_REGION` | ➖ | S3 signing region; defaults to `auto` (R2, MinIO). Alias: `S3_REGION`. `R2_*` wins over `S3_*` when both are set |
 | `OPENROUTER_API_KEY` | ⚠️ | needed for the assistant, AI planning, document extraction, drafting, and summaries. An admin can also save the key in Settings → AI. Manual planning and tracking work without AI |
-| `TYPESAFEAI_API_KEY` | ➖ | optional — fast typed pre-checks (TypeSafe Jev) that skip unnecessary AI calls in email intake and assistant routing. Also needs a super admin to enable **Fast AI pre-checks** in Settings → AI; unset or disabled = previous behavior |
+| `EMAIL_SEARCH_EMBEDDINGS_ENABLED` | Optional | Set to `false` to disable semantic mail indexing and search. With OpenRouter configured and workspace AI available, the default uses Qwen for recent active-project mail, messages tied to open tasks, and search questions. Text search continues either way. |
+| `TYPESAFEAI_API_KEY` | ➖ | optional — fast typed pre-checks (TypeSafe Jev) that skip unnecessary AI calls in email intake, printer quote files and assistant routing, and double-check what the assistant finds in chat. Also needs a super admin to enable **Fast AI pre-checks** in Settings → AI; unset or disabled = previous behavior |
 | `CRON_SECRET` | ✅ | `openssl rand -base64 32` — shared bearer for `/api/cron/*` |
 | `MIGRATE_ON_START` | ➖ | default `true`: the container migrates and bootstraps before serving. Set `false` when a pre-deploy command runs `node scripts/migrate.mjs && node scripts/bootstrap-workspace.mjs` instead |
+| `SHUTDOWN_DRAIN_SECONDS` | ➖ | default `0`. Seconds a stopped container keeps serving while `/api/health` answers 503, so a proxy that checks health can switch to the new version first. See [Coolify](./coolify.md#releases-without-downtime) |
 | `DATABASE_MIGRATION_URL` | ➖ | direct (unpooled) connection for migrations and database backups; defaults to `DATABASE_URL`. Required when `DATABASE_URL` goes through a transaction-mode pooler. Backups need this direct session. A best-effort check refuses the run when the session cannot hold the lock. Operators behind a pooler must set the direct URL |
 | `DB_MAX_CONNECTIONS` | ➖ | pool size, default `10` |
 | `DB_IDLE_TIMEOUT` | ➖ | seconds before an idle connection closes, default `120`; `0` keeps connections open |
@@ -89,16 +91,34 @@ it is off the endpoint and its OAuth sign-in routes answer `404`.
   PostgreSQL `READ ONLY` transaction, so the database refuses any write. If
   `ASSISTANT_DATABASE_RO_URL` is set, it reads through that grant-restricted
   role instead, which adds a second barrier. That role needs `SELECT` on the
-  project, budget, agreement, sponsorship, rights, print, and task tables. It
+  project, budget, agreement, sponsorship, rights, print and task tables.
+  Project setup also reads file metadata, attachment links, rights contacts,
+  obligations, fee and royalty schedules and shared MoU memberships. It
   never needs the donation tables.
 - Connections start with read access. Managers and admins can choose
   [additional permissions](../../content/help/ai-assistant-connector.md)
   for each of their assistants in **Settings → AI connector → Your assistants**.
   Optional lookups, request records and approved actions use the normal
   application database. Each message, email and file upload needs approval.
-  By default you review requests in Sastra. For supported assistants you can
-  enable in-chat review separately for channel posts, private messages and
-  uploads. Automatic personal task creation has its own permission.
+  Access is grouped by projects and tasks, agreements and finances, messages
+  and email, and files and knowledge. Existing grants expand to their groups
+  at authorization time. This can include reading captured correspondence,
+  attachment text, wiki drafts and channel history. A connection with no
+  optional grants retains its initial read access. One review setting covers
+  all enabled groups. If an older connection allowed buttons for any action,
+  buttons are available across its enabled groups.
+  A review can use a
+  [native form](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation)
+  when the client declares form support on the request. Other clients can show
+  an [MCP Apps card](https://developers.openai.com/plugins/build/chatgpt-ui)
+  or the Sastra review link. Project setup can show a form with a staged
+  agreement on the first call. For general uploads and private messages,
+  reopen the staged file to use a form without downloading it again.
+  Only enable buttons for hosts that keep private
+  tool metadata and form responses separate from the model.
+- Optional approval by reply applies only to simple project and task creation.
+  Sastra cannot independently verify a chat reply. Existing automatic personal
+  task grants can be removed. Group access never enables this exception.
   Disconnecting removes the grant and request details. Activity entries retain
   the action type and outcome.
 - A reverse proxy must pass `/api/mcp`, `/api/auth/*`, and the
@@ -109,7 +129,9 @@ it is off the endpoint and its OAuth sign-in routes answer `404`.
   the database-backed limits.
 
 `node scripts/verify-assistant-connector.mjs` runs the whole sign-in and tool
-flow against a throwaway local database; see the header of that file.
+flow against a throwaway local database. Add `--reviews` to exercise native
+forms, sandboxed approval cards and typed decisions. See the script header
+for setup instructions.
 
 ## Optional performance monitoring
 

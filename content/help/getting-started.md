@@ -2,9 +2,9 @@
 title: "Getting started & roles"
 category: "Getting started"
 roles: [member, manager, admin]
-keywords: [scrolling, sidebar, short window, daily work, ask the assistant, assistant tip, team planning, publishing, home, your next tasks, onboarding outcomes, next step, hidden tips, invite, invitation, seven days, sign in, login, magic link, 5 minutes, one-time link, password, password reset, one hour, roles, member, manager, admin, super admin, timezone, profile, account, save, saving, sync, retry, page error, page not found, spinner, mobile menu, navigation, today, work, management, workspace, pull to refresh, refresh, loads slowly, appears later, couldn't load, try again, review list, guidance, guided setup, tips, dismiss tip, coaching, checklist, across browsers, show helpful guidance, learn the app, passkey, fingerprint, two factor, security code]
+keywords: [start here, plan my day, project guide, scrolling, sidebar, short window, daily work, ask the assistant, assistant tip, team planning, publishing, home, your next tasks, onboarding outcomes, next step, hidden tips, invite, invitation, seven days, sign in, login, magic link, 5 minutes, one-time link, password, password reset, one hour, roles, member, manager, admin, super admin, timezone, profile, account, save, saving, sync, retry, page error, page not found, spinner, mobile menu, navigation, today, work, management, workspace, pull to refresh, refresh, loads slowly, appears later, couldn't load, try again, review list, guidance, guided setup, tips, dismiss tip, coaching, checklist, across browsers, show helpful guidance, learn the app, passkey, fingerprint, two factor, security code]
 order: 10
-summary: "Start with Home, complete role-appropriate setup, find assigned work, and restore your personal guidance."
+summary: "Use Start here on Home to plan your day, find projects, complete setup and restore personal guidance."
 ---
 
 Sastra is an **invite-only** workspace for planning publishing and translation
@@ -116,10 +116,10 @@ confirmation before disappearing.
 
 The left sidebar is grouped by the kind of work you are doing:
 
-- **Daily work** — Home, My Work, and Projects.
+- **Daily work** — Home, My Work, Projects, and Assistant.
 - **Team** — Chat and Standups.
 - **Management** — Team planning and Correspondence for managers, plus Donations for admins.
-- **Workspace** — Wiki, Assistant, Settings, and Help.
+- **Workspace** — Wiki, Settings, and Help.
 
 **Team planning** opens Overview; its **Schedule** and **Workload** views remain one
 click away. Home shows every task **Due today**, then previews three other tasks
@@ -137,6 +137,12 @@ persistent topic list on desktop or the **Topics** button on mobile to move
 between guides without scrolling back to the top.
 
 ## Guidance and guided setup
+
+On **Home**, choose **Start here**. **Plan my day** takes you through deadlines,
+your next task and work that needs a follow-up. **Find my way around a project**
+helps you find the project, your assignments and team instructions in the Wiki.
+Managers and admins can also start a project or proposal and clear email reviews.
+Choose **Ask what to do next** to open a question you can edit before sending.
 
 While you are learning, Sastra shows extra help: short **tips** on a screen and
 **guided setup** steps that walk you through big tasks like starting a project,
@@ -165,12 +171,16 @@ message list. Scrolling through history does not reload the page.
 The Assistant keeps its own controls.
 Dialogs, menus, forms, and other scrollable panels also keep their own scrolling.
 
-Quickly switching back to a recent screen reuses it for up to 30 seconds.
-Sastra also loads daily-use sections ahead of time when their navigation links
-are visible. Other section links start loading when you hover, focus, or touch
-them. These temporary copies stay in the open app's memory. You still need an
-internet connection; private pages are not saved for offline use. Pull to refresh
-or reload the page when you need the latest changes from a teammate immediately.
+When a page takes time to open, a line at the top shows that Sastra
+received your click. The sidebar icon also changes to a loading circle.
+On a phone, the menu closes and the line stays visible until the next page
+or its loading screen appears. You can choose another page while you wait.
+
+Sastra can start loading a section when you hover over, focus, or touch its link.
+Switching back to a recent screen can reuse it for up to 30 seconds.
+These temporary copies stay in the open app's memory. You still need an
+internet connection. Private pages are not saved for offline use. Pull to refresh
+or reload the page to see the latest changes from a teammate right away.
 
 ## Where the code comes from
 

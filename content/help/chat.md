@@ -2,9 +2,9 @@
 title: "Chat"
 category: "Communication"
 roles: [member, manager, admin]
-keywords: [image height, wide screenshot, image frame, empty space around image, project people, add people, project membership, default project team, restricted project chat, seen, seen by, read receipt, read status, sent check, double check, attachment failed, file type not allowed, Illustrator, InDesign, Photoshop, ai, indd, idml, psd, TIFF, HEIC, ZIP, 7z, RAR, calendar invite, ics file, pull to refresh, refresh messages, unsent draft, image grid, multiple photos, small image preview, image caption, @channel, notify everyone, channel-wide mention, links, hyperlinks, URLs, website preview, link preview, sharing links, scrolling, short window, project manager, scoped project manager, project members, project chat mentions, chat, video, video upload, video compression, already compressed, skip compression, preserve video quality, MP4, MOV, screen recording, video quality, cancel preparation, playback, channel, message, reply, reply to message, quoted reply, original message, edit message, edited, correct typo, delete message, cancel edit, save changes, mention, general, react, reactions, reaction summary, reaction counts, emoji, emoji picker, frequent emoji, frequently used, praying hands, skin tone, right click, context menu, selected text, highlighted text, PWA, quick actions, desktop, Shift F10, long press, touch and hold, haptic feedback, vibration, copy image, copy text, pin, pin message, pinned, pinned messages, unpin, unpin message, pin project, attachment, file, drag and drop, drop files, PowerPoint, ppt, pptx, image, screenshot, paste image, clipboard, inline image, image viewer, zoom, pinch to zoom, lightbox, swipe images, audio, voice message, microphone, recording, transcript, direct message, dm, private message, loading, unread, search, recent projects, members, add member, remove member, private channel, standup conversation, landscape, short screen, composer hidden, mobile, conversation details, message actions, keyboard, newline, grouped messages, last conversation, reopen chat, resume chat, latest messages, scroll to latest, scroll to bottom]
+keywords: [assistant reads chat, chat privacy, who can read direct messages, from chat, upload progress, attachment preview, image height, wide screenshot, image frame, empty space around image, project people, add people, project membership, default project team, restricted project chat, seen, seen by, read receipt, read status, sent check, double check, attachment failed, file type not allowed, Illustrator, InDesign, Photoshop, ai, indd, idml, psd, TIFF, HEIC, ZIP, 7z, RAR, calendar invite, ics file, pull to refresh, refresh messages, unsent draft, image grid, multiple photos, small image preview, image caption, @channel, notify everyone, channel-wide mention, links, hyperlinks, URLs, website preview, link preview, sharing links, scrolling, short window, project manager, scoped project manager, project members, project chat mentions, chat, video, video upload, video compression, already compressed, skip compression, preserve video quality, MP4, MOV, screen recording, video quality, cancel preparation, playback, channel, message, reply, reply to message, quoted reply, original message, edit message, edited, correct typo, delete message, cancel edit, save changes, mention, general, react, reactions, reaction summary, reaction counts, emoji, emoji picker, frequent emoji, frequently used, praying hands, skin tone, right click, context menu, selected text, highlighted text, PWA, quick actions, desktop, Shift F10, long press, touch and hold, haptic feedback, vibration, copy image, copy text, pin, pin message, pinned, pinned messages, unpin, unpin message, pin project, attachment, file, drag and drop, drop files, PowerPoint, ppt, pptx, image, screenshot, paste image, clipboard, inline image, image viewer, zoom, pinch to zoom, lightbox, swipe images, audio, voice message, voice memo, playback speed, speed up, microphone, recording, transcript, direct message, dm, private message, loading, unread, search, recent projects, members, add member, remove member, private channel, standup conversation, landscape, short screen, composer hidden, mobile, conversation details, message actions, keyboard, newline, grouped messages, last conversation, conversation list, unread filter, all chats, reopen chat, resume chat, latest messages, scroll to latest, scroll to bottom]
 order: 80
-summary: "Sent and Seen indicators show when teammates view your messages. Chat reopens your last conversation at its newest messages on desktop and mobile. Project chat, team channels, direct messages, clickable links and website previews, voice recordings, video uploads with local compression and playback, replies to specific messages, personal mentions and confirmed @channel alerts, desktop quick actions and right-click menus, mobile reaction gestures, optional haptic feedback, personal emoji suggestions, message editing and deletion, emoji search, pinned messages, drag-and-drop attachments including Illustrator, InDesign, and Photoshop files, and a zoomable image viewer with native image copying."
+summary: "Sent and Seen indicators show when teammates view your messages. The Chat menu opens the conversation list on phones with Resume and Unread. On desktop it reopens your last conversation. Project chat, team channels, direct messages, clickable links and website previews, voice recordings with adjustable playback speed, attachment previews and upload progress in the message, video compression and playback, replies to specific messages, personal mentions and confirmed @channel alerts, desktop quick actions and right-click menus, mobile reaction gestures, optional haptic feedback, personal emoji suggestions, message editing and deletion, emoji search, pinned messages, drag-and-drop attachments including Illustrator, InDesign, and Photoshop files, and a zoomable image viewer with native image copying."
 ---
 
 Chat is real-time messaging for the team. Every project has focused channels for its people,
@@ -12,9 +12,14 @@ Chat is real-time messaging for the team. Every project has focused channels for
 collaborate in private team channels, and two people can talk privately in a
 one-to-one direct message.
 
-Sent messages appear in the thread immediately with a **sending** or
-**uploading** state. If delivery fails, the composer text and selected files are
-restored so you can retry. Reactions, message pins, project pins, and confirmed
+When you select **Send**, your text and attachments appear together in one
+message. You can type your next message while the files upload. Wait for the
+check mark before sending again. If Sastra cannot create the message, it
+restores your draft. If a file fails after the message is created, only the
+failed files return to the message box. You can resend them without repeating
+the text or other attachments.
+
+Reactions, message pins, project pins, and confirmed
 message deletes also update immediately and roll back if saving fails. Unread
 counts clear after your read position saves. Reading a conversation also marks
 its direct-message and chat-mention notifications as read through that position.
@@ -54,14 +59,23 @@ only current active members appear in the reader list.
 
 ## Getting around
 
-Opening **Chat** returns to your last conversation that you can still access.
-This includes direct messages, team channels, and project channels. Reopening a
-conversation shows its newest messages on desktop and mobile, including after
-images load or the window changes size. Scroll up to read earlier messages
-without being pulled back down. Use the down-arrow button to return to the
-latest messages and follow new replies again. If you have no saved conversation,
-Chat shows the conversation list. On a phone, use
-**Back** to choose another conversation, or **Conversation details → All chats**.
+On a phone, select **Chat** in the menu to see your conversations. Opening
+the list leaves messages unread. Use **Resume** to return to the last conversation
+still in your list. Select **Unread** to see individual channels and direct
+messages with new messages, most recent first. The number beside **Unread**
+counts conversations. Select **Unread** again to see the full list.
+
+Use **Back** or **Conversation details → All chats** to return to the list.
+Your search and filter stay in place while you switch conversations.
+A link to a specific conversation takes you straight there.
+
+On desktop, **Chat** in the menu reopens your last accessible conversation
+beside the list. If you have no saved conversation, choose one from the list.
+
+Reopening a conversation shows its newest messages on desktop and mobile,
+including after images load or the window changes size. Scroll up to read
+earlier messages without being pulled back down. Use the down-arrow button
+to return to the latest messages and follow new replies again.
 
 The chat sidebar lists **direct messages**, **team channels**, and active
 projects. Completed and cancelled projects are kept out of this working list.
@@ -277,12 +291,12 @@ mention the original author. Use **@mention** when you need to notify them.
   (`.ics`), archives such as ZIP, 7z, and RAR, and audio and video files.
   Design source files and images such as TIFF and HEIC appear as downloads.
   Sastra checks each file when you add it and shows a message if it cannot
-  accept that file. If an upload fails after you send, your own message shows
-  **Attachment failed** and other people do not see an empty failed message.
+  accept that file. If all uploads fail, your own message shows
+  **Attachment failed**. Other people do not see an empty failed message.
 - **Paste an image or screenshot** into the message box, or select **Attach
   files**. Common images such as PNG and JPEG appear as previews before sending.
   You can add text or remove an image, then select **Send** to upload it.
-  Sending shows progress. Failed uploads stay in the composer for retry.
+  The image stays with its caption while the message shows upload progress.
   Sent images with previews appear directly in the
   message bubble, with any accompanying text beneath the image. Small images
   have a usable preview area. A single image is shown whole, without cropping,
@@ -301,6 +315,9 @@ mention the original author. Use **@mention** when you need to notify them.
   to retry. Sent voice messages use a simple play button, waveform scrubber,
   and elapsed time directly in the conversation. The waveform fills as the
   message plays; select a position on it to jump forward or back.
+  Select **1×** to speed up playback to **1.5×**. Select it again for **2×**,
+  then once more to return to **1×**. This speed applies to all voice messages
+  until you change it or refresh the page.
   Audio loads when you press **Play**. While it loads, press the same button
   to cancel. If playback fails, press **Retry**. If the timer moves but you
   cannot hear sound, select **Reload voice message** (the circular arrow).
@@ -313,6 +330,12 @@ Direct messages use the same composer, attachments, voice recordings,
 reactions, and read tracking as channels. Only the two participants can open
 the thread or its attached files; add/remove member controls apply to private
 team channels rather than turning a direct message into a group conversation.
+
+An admin can let the assistant read chat and direct messages, so questions
+nobody answered reach your **morning summary**. The text is then sent to outside
+AI services to be read. Teammates, including admins, still cannot open your
+direct messages, and the assistant does not show them to anyone else. See
+[The Sastra Assistant](/help/assistant).
 
 Voice recordings are stored as private workspace file attachments. Sastra
 serves playback and downloads through authenticated links rather than exposing
@@ -356,7 +379,7 @@ videos may use a lower resolution to fit the 50 MB upload limit. Your original
 file is not changed. Preparation speed depends on your device and browser.
 Keep this tab open while the video is being prepared and uploaded.
 
-You see preparation progress followed by upload progress. **Cancel preparation**
+The message shows preparation progress, then upload progress. **Cancel preparation**
 stops local processing and restores your message and selected files. No message
 is sent if preparation fails or is cancelled. Failed uploads keep their files
 in the composer for retry. If the video is still too large, shorten it or share

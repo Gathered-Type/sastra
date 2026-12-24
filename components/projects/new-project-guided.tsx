@@ -62,7 +62,7 @@ export function NewProjectGuided({
   defaultPlanTemplateKey: string | null;
   onUseForm: () => void;
 }) {
-  const { state, action, pending, onSubmit } = useProjectDraft();
+  const { state, action, pending, onSubmit, reviewLectio } = useProjectDraft();
   const formRef = useRef<HTMLFormElement>(null);
 
   const [title, setTitle] = useDraftField("title");
@@ -350,12 +350,11 @@ export function NewProjectGuided({
       key: "review",
       label: "Review",
       hint: "Check and create",
-      nextLabel: "Create project",
+      nextLabel: reviewLectio ? "Review Lectio projects" : "Create project",
       content: (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Check your answers, then create the project. You can edit everything
-            afterward.
+            {reviewLectio ? "Check your answers, then choose a Lectio project or a saved mapping." : "Check your answers, then create the project. You can edit everything afterward."}
           </p>
           <dl className="divide-y rounded-lg border text-sm">
             <ReviewRow label="Name" value={title || "—"} />

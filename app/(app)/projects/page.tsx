@@ -32,7 +32,7 @@ export default async function ProjectsPage() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 sm:justify-end">
+        <div className="grid grid-cols-2 gap-2 empty:hidden max-sm:*:h-auto max-sm:*:min-h-11 max-sm:*:px-2 max-sm:*:py-1 max-sm:*:text-center max-sm:*:whitespace-normal sm:flex sm:flex-wrap sm:justify-end">
           {isManager ? <Link href="/book-series" className={buttonVariants({ variant: "outline" })}><BookOpen className="size-4" />Book series</Link> : null}
           {isManager ? (
             <Link

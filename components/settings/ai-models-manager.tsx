@@ -210,7 +210,7 @@ function ModelRow({ row, hosted }: { row: Row; hosted: boolean }) {
             })
           }
         >
-          {pending ? "Saving…" : "Save"}
+          {pending ? "Saving…" : "Save model"}
         </Button>
       </CardContent>
     </Card>

@@ -14,7 +14,7 @@ import { moduleEnabled } from "@/lib/workspace/modules";
 import { digest } from "./protocol/signing";
 import { IntegrationError } from "./protocol/contract";
 import { lectioRequest } from "./client";
-import { assertVerifiedLectioActor } from "./identity";
+import { confirmedMatches } from "./identity";
 import { can } from "@/lib/auth/policy";
 import { settleDisconnect } from "./disconnect-ack";
 
@@ -33,7 +33,7 @@ export async function syncLectioPlanning() {
       const people = await tx.select({ id: user.id, remoteId: lectioUserLinks.remoteUserId }).from(lectioUserLinks)
         .innerJoin(user, and(eq(user.id, lectioUserLinks.userId), eq(user.isActive, true)))
         .innerJoin(projectMembers, and(eq(projectMembers.userId, user.id), eq(projectMembers.projectId, link.projectId)))
-        .where(eq(lectioUserLinks.connectionId, con.id)).orderBy(user.id);
+        .where(confirmedMatches(con.id)).orderBy(user.id);
       const identityFingerprint = digest(JSON.stringify(people));
       const [identity] = await tx.select().from(lectioOperations).where(and(eq(lectioOperations.connectionId, con.id), eq(lectioOperations.direction, "out"), eq(lectioOperations.operationId, `identity-${link.id}`)));
       if (identity?.fingerprint !== identityFingerprint) {
@@ -71,11 +71,10 @@ export async function syncLectioPlanning() {
           const [current] = await tx.select().from(lectioOperations).where(eq(lectioOperations.id, operation.id));
           if (current?.state !== "pending") return false;
           const body = current.payload.body as { actorId?: string; assigneeId?: string };
-          const matches = await tx.select().from(lectioUserLinks).where(eq(lectioUserLinks.connectionId, con.id));
+          const matches = await tx.select().from(lectioUserLinks).where(confirmedMatches(con.id));
           const actor = matches.find(match => match.id === current.payload.actorMatchId && match.remoteUserId === body.actorId);
           const assignee = !body.assigneeId || matches.some(match => match.id === current.payload.assigneeMatchId && match.remoteUserId === body.assigneeId);
           if (!actor || !assignee) throw new IntegrationError("identity_changed", "A teammate match changed. Review and request this work again.", 409);
-          await assertVerifiedLectioActor(tx, con.origin, actor.userId, actor.remoteUserId);
           const [link] = await tx.select().from(lectioProjectLinks).where(eq(lectioProjectLinks.id, String(current.payload.linkId)));
           if (!link?.projectId || link.state !== "active") throw new IntegrationError("identity_changed", "This project was disconnected.", 409);
           const [person] = await tx.select().from(user).where(eq(user.id, actor.userId)).for("share");

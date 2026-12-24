@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveStatus } from "./save-status";
+
 import { useState, useTransition } from "react";
 import { Brain, MailCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +18,7 @@ export function EmailTaskPreferences({
   learningEnabled: boolean;
 }) {
   const [values, setValues] = useState({ suggestionsEnabled, learningEnabled });
+  const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function update(patch: Partial<typeof values>) {
@@ -25,7 +28,9 @@ export function EmailTaskPreferences({
     startTransition(async () => {
       try {
         await updateEmailTaskPreferences(next);
+        setSaved(true);
       } catch (error) {
+        setSaved(false);
         setValues(previous);
         toast.error(error instanceof Error ? error.message : "Could not save email assistant settings.");
       }
@@ -59,6 +64,7 @@ export function EmailTaskPreferences({
           disabled={pending}
           onChange={(checked) => update({ learningEnabled: checked })}
         />
+        <SaveStatus pending={pending} saved={saved} />
       </CardContent>
     </Card>
   );

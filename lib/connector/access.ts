@@ -1,5 +1,7 @@
 import "server-only";
 
+import { effectivePermissions } from "./permissions";
+
 import { and, eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
@@ -50,5 +52,5 @@ export async function checkConnectorAccess(input: {
     .limit(1);
   if (!consent) return { ok: false, reason: "disconnected" };
 
-  return { ok: true, userId: row.id, consentId: consent.id, connectedAt: consent.connectedAt.toISOString(), permissions: consent.permissions ?? [], revision: consent.revision };
+  return { ok: true, userId: row.id, consentId: consent.id, connectedAt: consent.connectedAt.toISOString(), permissions: effectivePermissions(consent.permissions ?? []), revision: consent.revision };
 }

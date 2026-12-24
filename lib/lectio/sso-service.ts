@@ -46,7 +46,6 @@ export async function resolveSsoIdentity(input: { connectionId: string; issuer: 
     const [byLocal] = await tx.select().from(lectioUserLinks).where(and(eq(lectioUserLinks.connectionId, con.id), eq(lectioUserLinks.userId, local.id)));
     const [byRemote] = await tx.select().from(lectioUserLinks).where(and(eq(lectioUserLinks.connectionId, con.id), eq(lectioUserLinks.remoteUserId, input.subject)));
     if ((byLocal && byLocal.remoteUserId !== input.subject) || (byRemote && byRemote.userId !== local.id)) throw new IntegrationError("identity_conflict", "An administrator must correct the existing person match before linking sign-in.", 409);
-    if (!byLocal) await tx.insert(lectioUserLinks).values({ connectionId: con.id, userId: local.id, remoteUserId: input.subject, remoteName: local.name, confirmedBy: local.id });
     return { identity, user: local };
   });
 }

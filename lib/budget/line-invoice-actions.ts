@@ -3,7 +3,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { db } from "@/lib/db";
 import { invoices, mouPayments, projects } from "@/lib/db/schema";
 import { getBudgetData } from "./queries";

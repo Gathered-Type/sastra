@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 
 import { aiStructuredUsage } from "@/lib/ai/openrouter";
 import { assertWorkspaceAiBudget, recordAiUsage } from "@/lib/ai/usage";
@@ -12,6 +12,7 @@ import {
   assistantLessons,
   assistantMessages,
   assistantPendingActions,
+  assistantPersonalReminders,
   assistantReflectionRuns,
   assistantTraceEvents,
   assistantTraceRuns,
@@ -163,6 +164,12 @@ function evidenceBreakdown(evidence: Evidence[]): Record<string, number> {
 }
 
 async function collectEvidence(start: Date, end: Date): Promise<Evidence[]> {
+  // Reminder text and reminder lookups are private to the owner.
+  const shareable = sql`not exists (
+    select 1 from ${assistantPersonalReminders}
+    where ${assistantPersonalReminders.deliveredMessageId} = ${assistantMessages.id}
+  ) and coalesce(${assistantMessages.toolName}, '') <> 'list_personal_reminders'
+    and not coalesce(${assistantMessages.toolCalls} @> '[{"function":{"name":"create_personal_reminder"}}]'::jsonb, false)`;
   const [transcript, feedback, failures, inefficient, declined] = await Promise.all([
     db
       .select({
@@ -175,6 +182,7 @@ async function collectEvidence(start: Date, end: Date): Promise<Evidence[]> {
       .from(assistantMessages)
       .where(
         and(
+          shareable,
           gte(assistantMessages.createdAt, start),
           lte(assistantMessages.createdAt, end)
         )
@@ -193,6 +201,7 @@ async function collectEvidence(start: Date, end: Date): Promise<Evidence[]> {
       .innerJoin(assistantMessages, eq(assistantMessages.id, assistantFeedback.messageId))
       .where(
         and(
+          shareable,
           eq(assistantFeedback.rating, -1),
           gte(assistantFeedback.createdAt, start),
           lte(assistantFeedback.createdAt, end)

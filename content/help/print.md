@@ -2,9 +2,9 @@
 title: "Print runs, printer quote requests & quotes"
 category: "Publishing"
 roles: [manager, admin]
-keywords: [mark wire sent, undo wire sent, undo receipt, printer received, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, planning note, unpriced quantities, copy counts, printing steps, guided setup, guided print run, set up a print run, what to do next printing, prices waiting for review, hide steps, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, same specs as, reuse book specs, copy book specifications, print estimate size, book details, English page count, book size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, confirm printer paid, confirm payment in my work, publishing, print defaults and printer contacts, active runs, request printer quotes, source page count, full payment, consolidate payments, wrong wire amount, print, print run, reprint, previous print, historical print, old print, collapse print run, show print details, old quote, legacy quote, copy specs, apply specs, measurement unit, millimetres, millimeters, mm, inches, trim size, rfq, quote request, printer, printing coordinator, payment task, payment confirmation task, quantity, tier, total price, price per copy, quote learning, document learning, printing in five steps, print steps, first print run, walk me through printing, how to print, recommended balance, economic elbow, sell-through, lowest cost per copy, total cost, cost per copy, incremental cost, comparison, wire, finance, funding received, printer paid, deposit, balance, proof, proof attachment, proof download, proof files, printer waiting for approval, proofing status, suggested project update, invoice, deposit invoice, final invoice, invoice attachment, attachment preview, preview invoice, estimate vs actual, accept quote, accepted, collapse quotes, hide other quotes, show other quotes, reopen quote, un-accept, unaccept, reject quote, reverse acceptance, ai email draft, generated sign-off, learns from edits, email style, draft tone, awaiting payment, wire requested, run status, print correspondence, printer email, email thread, open thread, view thread, missing price, per copy price, cover pdf, book pdf, artwork not a quote, file note, attachment note, payment follow up, awaiting payment confirmation, confirm printer received payment]
+keywords: [get printer quote, check printer request, printer and copies, project guide, plan printing and delivery, check shipping, shipping details, handling fee, estimated freight, packed volume, use shipping in budget, mark wire sent, undo wire sent, undo receipt, printer received, add quote with AI, paste quote, reuse quote, similar book prices, reused printing estimate, AI quote intake, planning note, unpriced quantities, copy counts, printing steps, guided setup, guided print run, set up a print run, what to do next printing, prices waiting for review, hide steps, forwarded printer quote, forward quote to project email, use forwarded quote for budget, from print run, same specs as, reuse book specs, copy book specifications, print estimate size, book details, English page count, book size, English PDF, preliminary print estimate, budget estimate request, estimated printing cost, confirm printer paid, confirm payment in my work, publishing, print defaults and printer contacts, active runs, request printer quotes, source page count, full payment, consolidate payments, wrong wire amount, print, print run, reprint, previous print, historical print, old print, collapse print run, show print details, old quote, legacy quote, copy specs, apply specs, measurement unit, millimetres, millimeters, mm, inches, trim size, rfq, quote request, printer, printing coordinator, payment task, payment confirmation task, quantity, tier, total price, price per copy, quote learning, document learning, printing in five steps, print steps, first print run, walk me through printing, how to print, recommended balance, economic elbow, sell-through, lowest cost per copy, total cost, cost per copy, incremental cost, comparison, wire, finance, funding received, printer paid, deposit, balance, proof, proof attachment, proof download, proof files, printer waiting for approval, proofing status, suggested project update, invoice, deposit invoice, final invoice, invoice attachment, attachment preview, preview invoice, estimate vs actual, accept quote, accepted, collapse quotes, hide other quotes, show other quotes, reopen quote, un-accept, unaccept, reject quote, reverse acceptance, ai email draft, generated sign-off, learns from edits, email style, draft tone, awaiting payment, wire requested, run status, print correspondence, printer email, email thread, open thread, view thread, missing price, per copy price, cover pdf, book pdf, artwork not a quote, file note, attachment note, payment follow up, awaiting payment confirmation, confirm printer received payment]
 order: 70
-summary: "Request print estimates, review and accept quotes, draft wire requests for one payment or the full deposit and balance, record wires sent and received, and track proofs."
+summary: "Plan printing and delivery with Project guide, compare costs, request estimates, review quotes, draft wire requests, record payments and track proofs."
 ---
 
 Open the project’s **Print** tab. Status, the next unpaid payment, proof, funding
@@ -35,6 +35,25 @@ deactivates its example; managers can also disable or remove examples in
 **Settings ▸ Document learning**. Learning never accepts a quote automatically.
 
 ## Early printer estimates for a budget
+
+From **Overview**, choose **Get printer quote** under **Project funding**.
+You can also choose **Request estimate** in Budget or Print.
+
+1. **Printer and copies**. Choose a printer, check the page count and enter
+   the quantities to price. Separate quantities with commas.
+2. **Book details**. Check the size, paper and binding. You can reuse the
+   details of another book.
+3. **Review**. Check the printer, quantities and book details. Attach a PDF
+   if needed. Choose **Prepare email for review** to save a draft.
+
+You decide when to send the email. Asking for a price places no order.
+If a request already exists, **Check printer request** takes you to it.
+
+Choose **Project guide** → **Plan printing and delivery** to pick up from
+the current quote. For a book with a selected estimate, **Check shipping**
+opens the shipping review. **Help me do it** prepares a question for the
+assistant. It can show the breakdown and offer to add missing shipping to
+the main budget for approval. Review reprint costs separately on the reprint.
 
 For an unpriced note such as “1,000 or 2,000 copies, same specs as The Orchard
 Atlas,” **Read quote with AI** fills **Request estimate** with both quantities.
@@ -90,6 +109,21 @@ an attached quote PDF become suggestions. You can also use **Add quote from text
 or PDF** on the request. Review the source email, specifications, flagged fields,
 copy count, total, and currency, then choose **Use for budget estimate**. The total
 must be in the budget currency; Sastra does not convert currencies.
+
+For books, each quantity shows printing, freight, office handling and the
+estimated total. **Edit print price** lets you correct the copies, price or
+currency before selection. Open **Shipping details** to enter packed volume,
+use a freight quote or mark freight as included or left out. A blank office
+handling fee uses the workspace default. Enter zero to waive it.
+If Sastra needs more details to estimate freight, you can choose **Use
+printing only** and add shipping later.
+
+**Shipping preview** shows what shipping would cost. **Use for budget estimate**
+applies the printing price and the displayed shipping to the working budget.
+If you already selected the quantity, choose **Review shipping** at the top
+to jump to it, then **Use shipping in budget**. You can also **Save shipping
+for this quantity** on an alternative without selecting it. The same estimates
+appear under **Budget → Quotation**.
 
 The selected price updates the main Print / Ship budget line as an **estimate**.
 It creates no order, payment schedule, or actual spend. A later reviewed quote
@@ -279,6 +313,10 @@ an invoice PDF or photo**; AI extracts the quantity and pricing for your review 
 it is never auto-accepted. Files that can't be parsed show under **extraction
 issues** with a retry.
 
+Sastra does not look for prices in an emailed file that is plainly not a quote,
+such as a whole book or a file over 30 pages. If it skipped a real quote, upload
+the file yourself. Sastra always reads a file you choose.
+
 File extraction and retries require a completed upload that the manager can
 currently open. Donation-import files cannot be used as print quote sources.
 
@@ -292,9 +330,12 @@ tier, it is recovered from the email text and flagged so you can confirm it — 
 tier never goes missing or lands with a quantity but no cost. Attachments that
 are the **book, a cover, or a print proof** are not turned into quotes.
 
-Captured email keeps one active suggestion for each quote stage and quantity
-tier. For an ordinary reply, quote extraction reads only the sender's newest
-message above the quoted history, so a proof update cannot refresh prices copied
+Each email thread keeps its own suggestion for each quote stage and quantity
+on a print run. Two threads can quote the same number of copies at different
+prices without replacing each other.
+
+For an ordinary reply, Sastra reads only the sender's newest message above
+the quoted history, so a proof update cannot refresh prices copied
 from an older email. A deliberate forwarded quote still reads the forwarded
 content. Repeated current figures refresh the active suggestion instead of
 adding another row, even if one copy was labeled a quote and another a generic

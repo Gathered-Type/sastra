@@ -63,6 +63,12 @@ export const aiUsageSettings = pgTable("ai_usage_settings", {
   /** Fast typed pre-judgments (TypeSafe Jev). Opt-in per deployment. */
   typesafeEnabled: boolean("typesafe_enabled").notNull().default(false),
   /**
+   * Let the assistant read chat, including direct messages, on behalf of the
+   * people in each conversation. Off until an admin turns it on, so a team
+   * can be told first.
+   */
+  assistantChatEnabled: boolean("assistant_chat_enabled").notNull().default(false),
+  /**
    * Admin-entered OpenRouter key, sealed with `lib/crypto/secret-box`. Takes
    * precedence over `OPENROUTER_API_KEY`; never returned to the browser.
    */

@@ -32,6 +32,9 @@ describe("navigation permissions and preserved destinations", () => {
     }
     expect(settingsNavigation(access).flatMap(group => group.items).some(item => item.access === "super_admin")).toBe(Boolean(access.isSuperAdmin));
     expect(appNavigation(access).flatMap(group => group.items).some(item => item.access === "super_admin")).toBe(false);
+    // Every role reaches the assistant, and its badge, beside their daily work.
+    expect(appNavigation(access)[0]).toEqual(expect.objectContaining({ label: "Daily work" }));
+    expect(appNavigation(access)[0].items.map(item => item.href)).toEqual(["/dashboard", "/tasks", "/projects", "/assistant"]);
   });
   it("keeps Schedule and Workload selected inside Team planning without prefix collisions", () => {
     const planning = appNavigation({ canManage: true, isAdmin: false }).flatMap(group => group.items).find(item => item.href === "/overview")!;

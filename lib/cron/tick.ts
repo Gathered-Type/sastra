@@ -44,8 +44,8 @@ export type TickStore = {
 export type TickOptions = {
   /** Restrict to these job names (legacy per-job routes). */
   only?: string[];
-  /** Run the selected jobs even when they are not due. */
-  force?: boolean;
+  /** Force all selected jobs, or just one named job on a legacy schedule. */
+  force?: boolean | string;
   now?: Date;
 };
 
@@ -94,7 +94,7 @@ export async function runCronTick<Ctx extends CronJobContext>(
     }
     const state = runs.get(job.name);
     const ctx = makeContext({ now, lastRunAt: state?.lastRunAt ?? null });
-    if (!options.force) {
+    if (options.force !== true && options.force !== job.name) {
       const dueAt = await job.nextDue(ctx);
       if (!dueAt || dueAt.getTime() > now.getTime()) {
         report.skipped.push({

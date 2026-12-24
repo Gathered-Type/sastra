@@ -2,9 +2,11 @@ import { getWorkspaceSettings } from "@/lib/workspace/queries";
 import { moduleEnabled } from "@/lib/workspace/modules";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Archive, ArrowRight, ChevronLeft, Layers3, Settings2 } from "lucide-react";
+import { Archive, ArrowRight, ChevronDown, ChevronLeft, Layers3, Settings2 } from "lucide-react";
 
+import { ProjectGuide } from "@/components/guidance/project-guide";
 import { ProjectActions } from "@/components/projects/project-actions";
+import { ProjectSearch } from "@/components/projects/project-search";
 import { ProjectWorkspaceFrame } from "@/components/projects/project-workspace-frame";
 import { PageHero } from "@/components/cockpit";
 import { getProjectHeader } from "@/lib/projects/queries";
@@ -77,7 +79,9 @@ export default async function ProjectWorkspaceLayout({
     <ProjectTitleProvider initialTitle={project.title}>
       <ProjectWorkspaceFrame>
       <PageHero
-        className="project-header !p-3 [&_h1]:text-xl md:[&_h1]:text-2xl"
+        // Sized by the header itself: with the sidebar open, a laptop can leave the
+        // title no room beside the buttons, so they move below it.
+        className="project-header @container !p-3 [&_h1]:text-xl md:[&_h1]:text-2xl @max-4xl:[&>div:nth-child(2)]:flex-col @max-4xl:[&>div:nth-child(2)]:items-stretch @max-4xl:[&>div:nth-child(2)>div]:w-full"
         eyebrow={
           <Link
             href="/projects"
@@ -90,8 +94,21 @@ export default async function ProjectWorkspaceLayout({
         }
         title={<ProjectTitleHeading projectSlug={slug} canEdit={isManager} />}
         actions={
-          isManager ? (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className={cn(
+            "grid w-full gap-2 @4xl:flex @4xl:w-auto @4xl:items-center",
+            isManager ? "grid-cols-3" : "grid-cols-[1fr_auto]"
+          )}>
+            <ProjectSearch
+              className={isManager ? "@max-4xl:col-span-3" : undefined}
+              key={`search:${project.id}`}
+              slug={slug}
+              kind={project.kind}
+              canEditProject={isManager}
+              canEditBudget={can(session?.user, "budget.edit")}
+              lectioEnabled={lectioEnabled}
+            />
+            <ProjectGuide key={project.id} projectId={project.id} title={project.title} />
+            {isManager ? <>
               <ProjectActions>
               {project.status !== "proposal" &&
               project.status !== "completed" &&
@@ -113,10 +130,10 @@ export default async function ProjectWorkspaceLayout({
                 size="sm"
               >
                 <Settings2 className="size-4" />
-                Project settings
+                <span><span className="@max-4xl:sr-only">Project </span><span className="@max-4xl:capitalize">settings</span></span>
               </Button>
-            </div>
-          ) : null
+            </> : null}
+          </div>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -136,8 +153,11 @@ export default async function ProjectWorkspaceLayout({
               {activeReprint ? `Reprint · ${due.text}` : due.text}
             </span>
           ) : null}
-          <details className="project-secondary group w-full">
-            <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-muted-foreground">Project details</summary>
+          <details className="project-secondary group -mt-1 w-full not-open:-mb-2">
+            <summary className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+              Project details
+              <ChevronDown aria-hidden className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
             <div className="mt-2 flex flex-wrap items-center gap-2">
           {project.kind ? (
             <span className="rounded-full border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">

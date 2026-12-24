@@ -46,8 +46,15 @@ export function describeReprocessResult(
       : null,
   ].filter((label): label is string => !!label);
 
-  if (threadResults.length || printResults.length) {
+  const relinkNotice = result.quoteRelinkBlocked
+    ? "Some printer quotes stayed on the previous project. Check the project links and review the prices in Print."
+    : null;
+  if (threadResults.length || printResults.length || result.quotesMoved || relinkNotice) {
     const locations = [
+      result.quotesMoved
+        ? `Moved ${countLabel(result.quotesMoved, "printer quote suggestion")} to the linked project's Print tab.`
+        : null,
+      relinkNotice,
       threadResults.length
         ? `${joinLabels(threadResults)} in the thread review area above.`
         : null,
@@ -58,7 +65,7 @@ export function describeReprocessResult(
     return {
       title: `${subject} reprocessed`,
       description: locations.join(" "),
-      tone: "success",
+      tone: relinkNotice ? "info" : "success",
       destination: threadResults.length ? "thread-review" : "project-print",
     };
   }

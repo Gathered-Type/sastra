@@ -1,8 +1,8 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { activityLog, lectioOperations, lectioProjectLinks, lectioTaskLinks, lectioUserLinks, notifications, projectManagers, projects, tasks, user, workspaceSettings } from "@/lib/db/schema";
+import { activityLog, lectioOperations, lectioProjectLinks, lectioTaskLinks, notifications, projectManagers, projects, tasks, workspaceSettings } from "@/lib/db/schema";
 import { can } from "@/lib/auth/policy";
-import { assertVerifiedLectioActor } from "./identity";
+import { matchedLectioActor } from "./identity";
 import type { IntegrationTransaction, LectioConnection } from "./endpoint";
 import { identifier, integer, IntegrationError, object } from "./protocol/contract";
 import { canonicalJson, digest } from "./protocol/signing";
@@ -38,11 +38,8 @@ async function scheduleContext(tx: IntegrationTransaction, connection: LectioCon
   const body = object(input), remoteProjectId = identifier(body.projectId), actorId = identifier(body.actorId), generation = integer(body.generation, 1);
   const [link] = await tx.select().from(lectioProjectLinks).where(and(eq(lectioProjectLinks.connectionId, connection.id), eq(lectioProjectLinks.remoteProjectId, remoteProjectId))).for("update");
   if (!link?.projectId || link.state !== "active" || link.generation !== generation) throw new IntegrationError("link_inactive", "Reconnect this project before editing its schedule.", 409);
-  const [person] = await tx.select({ id: user.id, role: user.role, active: user.isActive, bot: user.isBot }).from(lectioUserLinks)
-    .innerJoin(user, eq(user.id, lectioUserLinks.userId))
-    .where(and(eq(lectioUserLinks.connectionId, connection.id), eq(lectioUserLinks.remoteUserId, actorId))).for("share", { of: user });
-  if (!person?.active || person.bot) throw new IntegrationError("identity_required", "Ask an administrator to match your accounts in Sastra Settings → Lectio.", 403);
-  await assertVerifiedLectioActor(tx, connection.origin, person.id, actorId);
+  const person = await matchedLectioActor(tx, connection.id, actorId);
+  if (!person) throw new IntegrationError("identity_required", "Ask an administrator to match your accounts in Sastra Settings → Lectio.", 403);
   if (!can(person.role, "project.edit")) {
     const [grant] = await tx.select({ id: projectManagers.id }).from(projectManagers)
       .where(and(eq(projectManagers.projectId, link.projectId), eq(projectManagers.userId, person.id))).for("share");

@@ -176,3 +176,44 @@ export function reviewQuotationPrintOptions(
     return { ...source, partnerAmountCents: option.partnerAmountCents };
   });
 }
+
+/** Suggest only unassigned amounts. Keep the fee inside the remaining ask.
+ * Print quantities are alternatives, so leave that choice to the person reviewing a partial ask. */
+export function suggestedProposalAmounts(
+  available: [string, number][],
+  gapCents: number | null,
+  fee: PartnerFeeSchedule | null | undefined,
+  printOptions: PartnerPrintOption[],
+): Record<string, string> {
+  const lines = available.filter(([, cents]) => cents > 0);
+  const total = lines.reduce((sum, [, cents]) => sum + cents, 0);
+  if (printOptions.length) {
+    const printing = new Set(printOptions.map(option => option.sourceQuoteId));
+    const base = lines.reduce((sum, [id, cents]) => printing.has(id) ? sum : sum + cents, 0);
+    const prices = lines.filter(([id]) => printing.has(id)).map(([id, cents]) =>
+      base + cents + partnerFeeCents(fee, base + cents, id));
+    if (gapCents !== null && prices.length && Math.min(...prices) > gapCents) return {};
+    if (prices.length) return Object.fromEntries(lines.map(([id, cents]) => [id, (cents / 100).toFixed(2)]));
+  }
+  let limit = total;
+  if (gapCents !== null && gapCents < total + partnerFeeCents(fee, total)) {
+    let low = 0;
+    // Fees are rounded per quotation. Find the largest subtotal that still fits.
+    while (low < limit) {
+      const mid = Math.ceil((low + limit) / 2);
+      if (mid + partnerFeeCents(fee, mid) <= gapCents) low = mid;
+      else limit = mid - 1;
+    }
+  }
+  // Round the running share so the last line absorbs any fractional cents.
+  let cumulative = 0;
+  let used = 0;
+  const amounts: Record<string, string> = {};
+  for (const [id, cents] of lines) {
+    cumulative += cents;
+    const next = Math.round((cumulative / total) * limit);
+    if (next > used) amounts[id] = ((next - used) / 100).toFixed(2);
+    used = next;
+  }
+  return amounts;
+}

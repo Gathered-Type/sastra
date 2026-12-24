@@ -1,5 +1,7 @@
 import "server-only";
 
+import { effectivePermissions } from "./permissions";
+
 import { sql, and, desc, eq, gt, lte, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { connectorActions as actions, connectorGrants as grants, oauthClient, oauthConsent } from "@/lib/db/schema";
@@ -26,12 +28,12 @@ export async function ownConnectorSettings(userId: string) {
     connections: connections.map(row => ({
       id: row.id, name: row.name?.trim().slice(0, 80) || "Unnamed assistant",
       hosts: [...new Set(row.redirects.map(redirectHost).filter(Boolean))].join(", "),
-      connected: row.connected.toISOString(), permissions: row.permissions ?? [], revision: row.revision,
+      connected: row.connected.toISOString(), permissions: effectivePermissions(row.permissions ?? []), revision: row.revision,
     })),
     requests: [...pending, ...recent].map(row => ({
       id: row.id, consentId: row.consentId, title: isOperation(row.operation) ? operations[row.operation].title : "Unknown request",
-      upload: row.operation === "project_file" || (row.operation === "direct_message" && row.hasAttachment),
-      sends: row.operation === "direct_message" || row.operation === "channel_message" || row.operation === "draft_email",
+      upload: row.operation === "project_file" || row.hasAttachment,
+      sends: row.operation === "direct_message" || row.operation === "channel_message" || row.operation === "draft_email" || row.operation === "send_invoice",
       status: actionStatus(row), preview: row.preview, created: row.createdAt.toISOString(), expires: row.expiresAt.toISOString(),
       channelId: row.operation === "channel_message" ? row.channelId : null,
     })),

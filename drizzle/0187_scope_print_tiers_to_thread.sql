@@ -1,0 +1,2 @@
+DROP INDEX "print_quotes_suggested_tier_uq";--> statement-breakpoint
+CREATE UNIQUE INDEX "print_quotes_suggested_tier_uq" ON "print_quotes" USING btree ("run_id",(coalesce("source_thread_id"::text, '')),(case when "kind" in ('quote', 'invoice') then 'quote_or_invoice' else "kind" end),"quantity_cps") WHERE "print_quotes"."review_status" = 'suggested' and "print_quotes"."quantity_cps" is not null;

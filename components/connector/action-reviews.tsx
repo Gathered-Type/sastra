@@ -9,7 +9,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { connectorPermissions, permissionKeys } from "@/lib/connector/permissions";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { groupEnabled, groups, methodFor, methods, type Method, type Permission } from "@/lib/connector/permissions";
 import { submitConnectorDecision, submitConnectorPermissions } from "@/lib/connector/review-actions";
 import type { OwnSettings } from "@/lib/connector/reviews";
 import { cn } from "@/lib/utils";
@@ -29,15 +30,29 @@ function DateTime({ iso }: { iso: string }) {
 }
 
 function Permissions({ connection }: { connection: Connection }) {
-  const [permissions, setPermissions] = useState(connection.permissions);
+  const initial = groups.filter(g => groupEnabled(g, connection.permissions));
+  const [enabled, setEnabled] = useState(initial);
+  const original = initial.length ? methodFor(connection.permissions) : "buttons";
+  const [method, setMethod] = useState<Method>(original);
+  const [automatic, setAutomatic] = useState(connection.permissions.includes("personal"));
   const [pending, start] = useTransition();
   const router = useRouter();
-  const dirty = permissionKeys.some(k => permissions.includes(k) !== connection.permissions.includes(k));
+  const dirty = groups.some(g => enabled.includes(g) !== initial.includes(g)) ||
+    (enabled.length > 0 && method !== original) || automatic !== connection.permissions.includes("personal");
+  const permissions: Permission[] = enabled.flatMap(g => [...g.keys, ...(method === "sastra" ? [] : g.buttons)]);
+  if (permissions.includes("projects")) {
+    if (automatic) permissions.push("personal");
+    if (method === "replies") {
+      for (const key of ["chatProjectCreation", "chatTaskCreation"] as const) {
+        if (method !== original || connection.permissions.includes(key)) permissions.push(key);
+      }
+    }
+  }
   function save() {
     start(async () => {
       try {
         const result = await submitConnectorPermissions({ consentId: connection.id, revision: connection.revision,
-          permissions: permissionKeys.filter(key => permissions.includes(key)) });
+          permissions });
         if (result.error) toast.error(result.error);
         else toast.success("Permissions saved. Refresh the tools in your assistant.");
       } catch { toast.error("Could not confirm the change. Check your permissions again."); }
@@ -45,14 +60,14 @@ function Permissions({ connection }: { connection: Connection }) {
     });
   }
 
-  const count = connection.permissions.length;
+  const count = initial.length;
   return <Collapsible className="@container rounded-xl border bg-card">
     <CollapsibleTrigger className="group flex w-full cursor-pointer flex-col gap-3 rounded-xl p-4 text-left
       outline-none focus-visible:ring-2 focus-visible:ring-ring @lg:flex-row @lg:items-center @lg:justify-between">
       <span className="min-w-0">
         <Identity connection={connection} />
         <span className="mt-1 block text-sm font-medium">
-          {dirty ? "Unsaved changes" : count === 0 ? "Read-only" : count === 1 ? "1 permission enabled" : count + " permissions enabled"}
+          {dirty ? "Unsaved changes" : count === 0 ? "Read-only" : count === 1 ? "1 group enabled" : count + " groups enabled"}
         </span>
       </span>
       <span className={cn(buttonVariants({ variant: "outline" }), "min-h-11 gap-2 group-hover:bg-muted")}>
@@ -63,25 +78,40 @@ function Permissions({ connection }: { connection: Connection }) {
       </span>
     </CollapsibleTrigger>
     <CollapsiblePanel className="divide-y border-t px-4">
-      {permissionKeys.map(key => {
-        const [label, description] = connectorPermissions[key];
-        const id = "permission-" + connection.id + "-" + key;
-        return <div key={key} className="flex items-center justify-between gap-4 py-3">
-          <div className="space-y-1">
-            <Label htmlFor={id}>{label}</Label>
-            <p id={id + "-help"} className="text-sm text-muted-foreground">{description}</p>
+      {groups.map(group => {
+        const id = "permission-" + connection.id + "-" + group.keys[0];
+        return <div key={id} className="flex items-center justify-between gap-4 py-3">
+          <div className="min-w-0 space-y-1">
+            <Label htmlFor={id}>{group.label}</Label>
+            <p id={id + "-help"} className="max-w-prose text-sm text-muted-foreground">{group.detail}</p>
           </div>
-          <Switch id={id} aria-label={label} aria-describedby={id + "-help"}
-            disabled={pending || (key === "inlineChat" && !permissions.includes("chat")) ||
-              (key === "inlineUploads" && !permissions.includes("uploads")) ||
-              (key === "inlineDirect" && !permissions.includes("direct"))}
-            checked={permissions.includes(key)} onCheckedChange={checked =>
-              setPermissions(old => checked ? [...old, key] : old.filter(k => k !== key && !(key === "chat" && k === "inlineChat")
-                && !(key === "direct" && k === "inlineDirect") && !(key === "uploads" && k === "inlineUploads")))} />
+          <Switch id={id} aria-label={group.label} aria-describedby={id + "-help"} disabled={pending}
+            checked={enabled.includes(group)} onCheckedChange={checked =>
+              setEnabled(old => checked ? [...old, group] : old.filter(g => g !== group))} />
         </div>;
       })}
+      {enabled.length > 0 && <div className="space-y-2 py-4">
+        <Label htmlFor={"method-" + connection.id}>How you approve</Label>
+        <Select<Method> value={method} disabled={pending} onValueChange={v => v && setMethod(v)}>
+          <SelectTrigger id={"method-" + connection.id} className="min-h-11 w-full max-w-md">
+            <SelectValue>{methods[method]}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>{(Object.keys(methods) as Method[]).map(key =>
+            <SelectItem key={key} value={key}>{methods[key]}</SelectItem>)}</SelectContent>
+        </Select>
+        <p className="max-w-prose text-sm text-muted-foreground">{method === "sastra" ? "Open the Sastra link to review each request." :
+          method === "buttons" ? "Use a trusted app that waits for your click. The Sastra review link is always available." :
+          !permissions.includes("projects") ? "Replies require Projects and tasks. Changes in the other groups need a click." :
+          "The assistant can submit a reply for " + (permissions.includes("chatProjectCreation") && permissions.includes("chatTaskCreation")
+            ? "new projects and tasks" : permissions.includes("chatTaskCreation") ? "new tasks only" : "new projects only") +
+          ". Sastra cannot verify who typed it. Other changes need a click."}</p>
+        {automatic && permissions.includes("projects") && <Button variant="outline" type="button" disabled={pending}
+          onClick={() => setAutomatic(false)}>Stop automatic personal tasks</Button>}
+      </div>}
       <div className="space-y-3 py-4">
-        <p className="text-sm text-muted-foreground">Enabling uploads or private messages, or changing where you review requests, keeps pending requests. Other permission changes cancel them. Turn off every option to return to read-only access.</p>
+        <p className="text-sm text-muted-foreground">{initial.some(g => !enabled.includes(g)) ?
+          "Removing access cancels pending requests for this assistant." :
+          "Each change needs approval. Turn off all groups for read-only access."}</p>
         <Button type="button" disabled={!dirty || pending} onClick={save} data-agent-confirm="Changes the actions this assistant can request or perform">
           {pending ? "Saving…" : "Save permissions"}
         </Button>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireUser } from "@/lib/auth/guards";
+import { requireUser } from "@/lib/auth/operation-actor";
 import { db } from "@/lib/db";
 import { dictionaryTerms } from "@/lib/db/schema";
 

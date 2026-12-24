@@ -28,6 +28,7 @@ import {
   sponsorshipReceipts,
   sponsorshipReceiptAllocations,
 } from "@/lib/db/schema";
+import { invalidateProjectUpdateReviews, scheduleProjectUpdateReview } from "@/lib/projects/update-review";
 import { parseDonationTable } from "./csv";
 import {
   buildDonationCsvProposal,
@@ -543,6 +544,7 @@ async function replaceDonationAllocations(input: {
               )
           ).map((row) => ({ ...row, answered: row.status === "accepted" }));
 
+    const fundingProjectIds = new Set(oldAllocations.filter(row => row.fundingReceiptId).map(row => row.projectId));
     for (const allocation of input.allocations) {
       const sponsorReceiptId = allocation.invoiceId ? sponsorReceiptByInvoice.get(allocation.invoiceId) : null;
       if (sponsorReceiptId) {
@@ -551,6 +553,7 @@ async function replaceDonationAllocations(input: {
           amount: money(allocation.amount), note: allocation.note ?? null, createdBy: input.actorId });
         continue;
       }
+      fundingProjectIds.add(allocation.projectId);
       const [receipt] = await tx
         .insert(fundingReceipts)
         .values({
@@ -657,8 +660,9 @@ async function replaceDonationAllocations(input: {
       reason: input.reason,
       actorId: input.actorId,
     });
+    const reviewProjectIds = await invalidateProjectUpdateReviews(tx, [...fundingProjectIds]);
     return {
-      affectedProjectIds, affectedGroupIds,
+      affectedProjectIds, affectedGroupIds, reviewProjectIds,
       affectedSeriesIds: seriesPlan?.ids ?? [], seriesProjectSlugs: seriesPlan?.affectedSlugs ?? [],
       sponsorshipIds: invoicePlan.invoices.map(row => row.sponsorshipId).filter((id): id is string => Boolean(id)),
     };
@@ -667,6 +671,7 @@ async function replaceDonationAllocations(input: {
     throw error;
   });
   if ("error" in result) return { error: result.error };
+  scheduleProjectUpdateReview(result.reviewProjectIds);
   await revalidateDonationData(result.affectedProjectIds, result.affectedGroupIds);
   if (result.affectedSeriesIds.length) revalidateBookSeries(result.affectedSeriesIds, result.seriesProjectSlugs);
   revalidatePath("/sponsorships");
@@ -697,7 +702,7 @@ export async function confirmDonationMouPaymentMatch(
   if (!parsed.success) return { error: "This match is no longer valid. Refresh the page and try again." };
 
   try {
-    const projectId = await db.transaction(async (tx) => {
+    const { projectId, reviewProjectIds } = await db.transaction(async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext(${`donation-mou:${parsed.data.allocationId}`}))`
       );
@@ -740,7 +745,7 @@ export async function confirmDonationMouPaymentMatch(
         match.currentPaymentId === parsed.data.paymentId &&
         match.paymentReceiptId === match.receiptId
       ) {
-        return match.allocationProjectId;
+        return { projectId: match.allocationProjectId, reviewProjectIds: [] };
       }
       if (match.currentPaymentId) {
         throw new Error("This donation is already linked to an expected payment.");
@@ -864,9 +869,11 @@ export async function confirmDonationMouPaymentMatch(
           : `Different amount confirmed from Budget. Scheduled ${match.paymentCurrency} ${match.paymentAmount}; received ${match.receiptCurrency} ${match.receiptAmount}; difference ${money(differenceCents / 100)}. ${parsed.data.differenceReason}`,
         actorId: user.id,
       });
-      return match.allocationProjectId;
+      const reviewProjectIds = await invalidateProjectUpdateReviews(tx, [match.allocationProjectId]);
+      return { projectId: match.allocationProjectId, reviewProjectIds };
     });
 
+    scheduleProjectUpdateReview(reviewProjectIds);
     await revalidateDonationData([projectId]);
     return {};
   } catch (error) {

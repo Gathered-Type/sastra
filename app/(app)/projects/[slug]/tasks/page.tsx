@@ -6,9 +6,9 @@ import { Sparkles } from "lucide-react";
 import { hasProjectCapability } from "@/lib/auth/project-access";
 import { getSession } from "@/lib/auth/guards";
 import {
-  getProjectBySlug,
+  getTaskBoardProject,
   listAssignableUsers,
-  listProjects,
+  listProjectOptions,
 } from "@/lib/projects/queries";
 import { listPrintRuns } from "@/lib/print/queries";
 import {
@@ -24,7 +24,6 @@ import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { RecurringList } from "@/components/tasks/recurring-list";
 import { cn } from "@/lib/utils";
 import { projectUnitTerms } from "@/lib/projects/kinds";
-import { projectOptionLabel } from "@/lib/projects/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +36,10 @@ export default async function ProjectTasksPage({
 }) {
   const { slug } = await params;
   const query = await searchParams;
-  const data = await getProjectBySlug(slug);
+  const data = await getTaskBoardProject(slug);
   if (!data) notFound();
 
-  const printRuns = await listPrintRuns(data.project.id);
+  const [printRuns, session] = await Promise.all([listPrintRuns(data.project.id), getSession()]);
   const requestedRun =
     typeof query.run === "string" && query.run !== "all" ? query.run : null;
   const activeReprint =
@@ -58,26 +57,22 @@ export default async function ProjectTasksPage({
         : activeReprint;
   const selectedRunId = selectedRun?.id;
 
-  const [taskRows, users, projects, edges, recurring] = await Promise.all([
+  const [taskRows, users, projects, edges, recurring, isManager] = await Promise.all([
     getProjectTasks(data.project.id, selectedRunId),
     listAssignableUsers(),
-    listProjects(),
+    listProjectOptions(),
     getProjectDependencyEdges(data.project.id),
     listRecurringTasks(data.project.id),
+    session ? hasProjectCapability(session.user, data.project.id, "tasks.manage") : false,
   ]);
 
   const depsByTask: Record<string, string[]> = {};
-  const blockedTaskIds: string[] = [];
+  const blockedTaskIds = new Set<string>();
   for (const e of edges) {
     (depsByTask[e.taskId] ??= []).push(e.dependsOnTaskId);
-    if (e.blockedByStatus !== "done" && !blockedTaskIds.includes(e.taskId)) {
-      blockedTaskIds.push(e.taskId);
-    }
+    if (e.blockedByStatus !== "done") blockedTaskIds.add(e.taskId);
   }
 
-  const session = await getSession();
-  const isManager =
-    !!session && await hasProjectCapability(session.user, data.project.id, "tasks.manage");
   const generateHref = `/projects/${slug}/tasks/generate`;
   const unitTerms = projectUnitTerms(data.project.kind);
 
@@ -110,7 +105,7 @@ export default async function ProjectTasksPage({
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {!selectedRun ? (
-                <Link href={generateHref} className={buttonVariants()}>
+                <Link href={generateHref} className={buttonVariants({ size: "sm" })}>
                   <Sparkles className="size-4" />
                   Set up task plan with AI
                 </Link>
@@ -120,7 +115,7 @@ export default async function ProjectTasksPage({
                 projectId={data.project.id}
                 printRunId={selectedRunId ?? null}
                 projectDriveFolderId={data.project.driveFolderId}
-                phases={data.phases.map((p) => ({ id: p.id, name: p.name }))}
+                phases={data.phases}
                 assignees={users.map((u) => ({ id: u.id, name: u.name }))}
                 triggerLabel="Add task"
               />
@@ -161,14 +156,11 @@ export default async function ProjectTasksPage({
         projectId={data.project.id}
         printRunId={selectedRunId ?? null}
         projectDriveFolderId={data.project.driveFolderId}
-        phases={data.phases.map((p) => ({ id: p.id, name: p.name }))}
+        phases={data.phases}
         assignees={users.map((u) => ({ id: u.id, name: u.name }))}
-        projects={projects.map((project) => ({
-          id: project.id,
-          name: projectOptionLabel(project),
-        }))}
+        projects={projects}
         depsByTask={depsByTask}
-        blockedTaskIds={blockedTaskIds}
+        blockedTaskIds={[...blockedTaskIds]}
         currentUserId={session?.user.id ?? ""}
         canManage={isManager}
       />

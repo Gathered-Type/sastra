@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { looksLikeEmailRightsDocument } from "./rights-review";
+import { isStandalonePaymentDocument, looksLikeEmailRightsDocument } from "./rights-review";
 
 describe("email rights document candidate gate", () => {
   it("accepts signed agreements and payment receipts", () => {
@@ -20,6 +20,19 @@ describe("email rights document candidate gate", () => {
         mimeType: "application/pdf",
       })
     ).toBe(true);
+  });
+
+  it("avoids a second extraction on receipts while keeping potential agreements", () => {
+    const receipt = {
+      subject: "Re: Payment",
+      fileName: "payment_receipt_42.pdf",
+      bodyText: "Paid.\n\nOn Tuesday Alex wrote:\n> Please send an agreement.",
+    };
+    expect(isStandalonePaymentDocument(receipt)).toBe(true);
+    expect(looksLikeEmailRightsDocument({ ...receipt, mimeType: "application/pdf" })).toBe(true);
+    expect(isStandalonePaymentDocument({ ...receipt, bodyText: "See attached grant schedule" })).toBe(false);
+    expect(isStandalonePaymentDocument({ ...receipt, fileName: "signed_MoU_receipt.pdf" })).toBe(false);
+    expect(isStandalonePaymentDocument({ ...receipt, fileName: "scan.pdf" })).toBe(false);
   });
 
   it("rejects ordinary PDFs and non-PDF attachments", () => {

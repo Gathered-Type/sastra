@@ -52,6 +52,14 @@ export const MODEL_CATALOG: CatalogModel[] = [
     vision: true,
     notes: "Fast, 1M context. Rates shown for prompts up to 100K; above that, $0.50/$2.50 per 1M.",
   },
+  {
+    slug: "openai/gpt-6-luna",
+    label: "GPT-6 Luna",
+    tier: "cheap",
+    inPrice: 0.1,
+    outPrice: 0.5,
+    notes: "Accurate short summaries and chat follow-through in our tests.",
+  },
   // ── Balanced ──
   {
     slug: "google/gemini-3.8-flash",
@@ -172,7 +180,14 @@ export const TASK_META: Record<string, TaskMeta> = {
     label: "Daily project update review",
     description:
       "Compares new project status updates with tasks, blockers, budget, rights, and deadlines to suggest manager follow-ups.",
-    recommended: "openai/gpt-5.4-mini",
+    recommended: "openai/gpt-6-luna",
+    order: 4,
+  },
+  chat_follow_through: {
+    label: "Chat follow-through",
+    description:
+      "Reads new chat and direct messages for questions with no answer and work with no task, for each person's morning summary. Runs only when chat reading is turned on.",
+    recommended: "openai/gpt-6-luna",
     order: 4,
   },
   email_project_signal: {

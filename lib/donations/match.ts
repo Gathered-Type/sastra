@@ -120,20 +120,14 @@ function exactSubset(
   return best;
 }
 
-export function titleMatchesNotes(title: string, notes: string | null): boolean {
-  const normalizedTitle = normalizeDonationText(title);
-  const normalizedNotes = normalizeDonationText(notes ?? "");
-  if (!normalizedTitle || !normalizedNotes) return false;
-  if (normalizedNotes.includes(normalizedTitle)) return true;
-  const useful = normalizedTitle
-    .split(" ")
-    .filter((token) => token.length >= 4);
-  if (useful.length < 2) return false;
-  const hits = useful.filter((token) => normalizedNotes.includes(token)).length;
-  return hits >= 2 && hits / useful.length >= 0.5;
+function matchTitlesInNote(notes: string | null) {
+  const note = ` ${normalizeDonationText(notes ?? "")} `;
+  return (title: string) => {
+    const name = normalizeDonationText(title);
+    return Boolean(name && note.includes(` ${name} `));
+  };
 }
 
-/** A series suggestion needs the whole title. Partial word matches can name a different series. */
 export function buildSeriesDonationSuggestion(input: {
   notes: string | null;
   series: { id: string; name: string }[];
@@ -141,12 +135,7 @@ export function buildSeriesDonationSuggestion(input: {
   projectTitles: string[];
   hasPaymentMatch: boolean;
 }): DonationSeriesSuggestion | undefined {
-  const normalized = normalizeDonationText(input.notes ?? "");
-  const note = ` ${normalized} `;
-  const namesInNote = (title: string) => {
-    const name = normalizeDonationText(title);
-    return Boolean(normalized && name && note.includes(` ${name} `));
-  };
+  const namesInNote = matchTitlesInNote(input.notes);
   const namedSeries = input.series.filter(series => namesInNote(series.name));
   const match = input.campaignMatch ?? (namedSeries.length === 1 ? namedSeries[0] : undefined);
   if (!match) return undefined;
@@ -156,7 +145,7 @@ export function buildSeriesDonationSuggestion(input: {
     source: input.campaignMatch ? "campaign" : "note",
     evidence: input.campaignMatch?.label,
     conflict: input.hasPaymentMatch || namedSeries.some(series => series.id !== match.id)
-      || input.projectTitles.some(title => namesInNote(title) || Boolean(input.campaignMatch && titleMatchesNotes(title, input.notes))),
+      || input.projectTitles.some(namesInNote),
   };
 }
 
@@ -188,6 +177,22 @@ function chooseExactPayment(
     return match.confidence === "strong" ? match : {
       ...match,
       evidence: ["Only one unpaid expected payment matches this amount and currency.", ...match.evidence],
+    };
+  }
+  const first = matches[0].allocations[0];
+  const projectPayments = matches.flatMap(({ allocations }) => {
+    const [payment] = allocations;
+    return allocations.length === 1 && payment.projectId === first.projectId &&
+      !payment.sharedMouGroupId && payment.mouPaymentId ? [payment.mouPaymentId] : [];
+  });
+  if (projectPayments.length === matches.length) {
+    return {
+      confidence: "possible",
+      summary: `${first.projectTitle} · ${projectPayments.length} matching expected payments`,
+      evidence: [],
+      allocations: [{ ...first, key: `project-${first.projectId}`, mouPaymentId: null, evidence: [] }],
+      candidateProjectIds: [first.projectId],
+      expectedPaymentIds: projectPayments,
     };
   }
   return {
@@ -236,8 +241,9 @@ export function buildDonationSuggestion(input: {
   }
   const invoiceMatch = donation.currency ? matchDonationInvoices({ ...donation, currency: donation.currency }, input.invoices ?? []) : null;
   if (invoiceMatch) return invoiceMatch;
+  const namesInNote = matchTitlesInNote(donation.notes);
   const noteProjects = projects.filter((project) =>
-    titleMatchesNotes(project.title, donation.notes)
+    namesInNote(project.title)
   );
   // An exact amount is useful even when no funding partner was saved. Keep
   // identity-backed matches stronger, and never select a tied payment by order.
@@ -245,7 +251,7 @@ export function buildDonationSuggestion(input: {
     (row) => row.amountCents > 0 && row.amountCents === donation.amountCents
   ).map((exact) => {
     const donorMatches = partyMatches(donation.donor, exact.counterparty);
-    const noteMatches = titleMatchesNotes(exact.projectTitle, donation.notes);
+    const noteMatches = namesInNote(exact.projectTitle);
     const evidence = [
       ...(donorMatches ? ["Donor matches the expected payment’s funding partner."] : []),
       ...(noteMatches ? ["Donation note matches the project title."] : []),
@@ -282,8 +288,8 @@ export function buildDonationSuggestion(input: {
       shared.members.some((member) => member.allocationCents <= 0)
     ) continue;
     const donorMatches = partyMatches(donation.donor, shared.counterparty ?? shared.groupName);
-    const noteMatches = titleMatchesNotes(shared.groupName, donation.notes) ||
-      shared.members.some((member) => titleMatchesNotes(member.projectTitle, donation.notes));
+    const noteMatches = namesInNote(shared.groupName) ||
+      shared.members.some((member) => namesInNote(member.projectTitle));
     const allocated = allocateByWeights(donation.amountCents, shared.members);
     exactPayments.push({
       strength: Number(donorMatches) + Number(noteMatches),

@@ -49,6 +49,18 @@ export const assistantMessages = pgTable(
   (t) => [index("assistant_messages_user_idx").on(t.userId, t.id)]
 );
 
+/**
+ * How far a person has seen their own assistant conversation. The Assistant
+ * menu badge counts the assistant's messages after this message.
+ */
+export const assistantReads = pgTable("assistant_reads", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lastReadMessageId: uuid("last_read_message_id"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 /** Write tool-calls the model proposed, held for explicit user approval. */
 export const assistantPendingActions = pgTable(
   "assistant_pending_actions",
@@ -315,13 +327,15 @@ export const assistantSettings = pgTable("assistant_settings", {
     .default("workspace"),
   // Local "HH:MM"; null means the start of the workspace work day.
   morningSummaryTime: text("morning_summary_time"),
+  teammatePace: integer("teammate_pace").notNull().default(0),
+  weeklyReview: boolean("weekly_review").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 /**
  * One morning summary the assistant posted into a person's conversation.
- * `items` is what the card links to; `itemKeys` lets the next summary tell
- * new work from work it already mentioned, so it can stay quiet.
+ * `items` is what the card links to. It also tells the next summary what the
+ * person already knows, so it can fold that away or stay quiet.
  */
 export const assistantMorningSummaries = pgTable(
   "assistant_morning_summaries",

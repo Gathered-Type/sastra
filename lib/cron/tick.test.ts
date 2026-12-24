@@ -120,6 +120,14 @@ describe("runCronTick", () => {
     expect(report.nextDueAt).toBe(now.toISOString());
   });
 
+  it("forces only the requested legacy job and runs companions only when due", async () => {
+    const later = new Date(now.getTime() + 60_000);
+    const { store, acquired } = memoryStore();
+    await runCronTick([job("mail", later), job("index", now), job("reminder", later)], store,
+      identity, { now, only: ["mail", "index", "reminder"], force: "mail" });
+    expect(acquired).toEqual(["mail", "index"]);
+  });
+
   it("passes the last completed run to the job context", async () => {
     const lastRunAt = new Date(now.getTime() - 60_000);
     const { store } = memoryStore({ ticker: { lastRunAt } });

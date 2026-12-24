@@ -3,13 +3,30 @@ import { expect, expectNoHorizontalOverflow, test, usefulWorkMeasures } from "./
 test.describe("home", () => {
   // Protects the point of streaming Home: tasks must be there and usable
   // without waiting on the setup checklist or the manager review list.
-  test("tasks are visible and open for editing", async ({ page }) => {
+  test("tasks open for editing and allow mentions in comments", async ({ page, hasTouch }) => {
     await page.goto("/dashboard");
     const task = page.getByText("Browser test task", { exact: false }).first();
     await expect(task).toBeVisible();
     await expect.poll(async () => (await usefulWorkMeasures(page))["dashboard-tasks-ready"]).toBeGreaterThan(0);
     await task.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("dialog").getByLabel("Title", { exact: true })).toBeEditable();
+
+    const comment = page.getByPlaceholder("Write a comment");
+    await comment.fill("Please review @brow");
+    const suggestion = page
+      .getByRole("listbox", { name: "Mention suggestions" })
+      .getByRole("option", { name: /Browser Tester/ });
+    if (hasTouch) await suggestion.tap();
+    else await suggestion.click();
+    await expect(comment).toHaveValue("Please review @Browser Tester ");
+    await expect(comment).toBeFocused();
+
+    // Dismissing another suggestion must not close the task and lose the draft.
+    await comment.pressSequentially("@");
+    await expect(suggestion).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(suggestion).toBeHidden();
+    await expect(comment).toHaveValue("Please review @Browser Tester @");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expectNoHorizontalOverflow(page);

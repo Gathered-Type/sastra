@@ -57,4 +57,5 @@ it("keeps native browser dialogs out of application components", () => {
  }
  walk("components"); walk("app");
  expect(found).toEqual([]);
-});
+ // Parses every component and page; a busy check runner needs more than the default 5 s.
+}, 15_000);

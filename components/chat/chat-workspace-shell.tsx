@@ -58,7 +58,6 @@ export function ChatWorkspaceShell({
               "hidden h-full min-h-0 overflow-y-auto overscroll-contain pr-1 lg:block"
           )}
         >
-          {!activeChannelId ? <div className="mb-4 lg:hidden"><h1 className="font-heading text-2xl font-semibold">Chat</h1><p className="text-sm text-muted-foreground">Choose a teammate, team channel, or project conversation.</p></div> : null}
           <ChannelList
             currentUserId={currentUserId}
             channels={sidebar.channels}

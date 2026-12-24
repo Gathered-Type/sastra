@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth/guards";
+import { requireRole } from "@/lib/auth/operation-actor";
 import { db } from "@/lib/db";
 import { partnerContacts, partners } from "@/lib/db/schema";
 import { findOrCreatePartnerContact } from "./find-or-create";

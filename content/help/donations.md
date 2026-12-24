@@ -2,9 +2,9 @@
 title: "Donation imports & project funding"
 category: "Publishing"
 roles: [admin]
-keywords: [link received funding, match recorded donation, donations, search donations, search by amount, dollar amount, proposal match, promised donation, partner answer, link to proposal, expected payment, bulk review, confirm duplicates, mark duplicates, mark all as duplicates, undo duplicate, select donations, keep many unallocated, donation csv, import donations, monthly donations, csv format, new csv format, set up csv format, csv columns, column mapping, saved csv formats, forget format, fund manager export, donation detail, suggest with ai, donor, received funding, project funding, unallocated donation, full amount, use remaining, split donation, multiple projects, duplicate donation, import history, donation match, mou payment, apply donation to mou, link payment, amount difference, overpayment, different amount, reconcile donation, invoice match, budget match, security check, passkey, email code, retention, sensitive columns, source purge, sent invoice, sponsorship invoice, posted, saved project links, edit allocations]
+keywords: [link received funding, match recorded donation, donations, search donations, search by amount, dollar amount, proposal match, promised donation, partner answer, link to proposal, expected payment, bulk review, confirm duplicates, mark duplicates, mark all as duplicates, undo duplicate, select donations, keep many unallocated, donation csv, import donations, monthly donations, csv format, new csv format, set up csv format, csv columns, column mapping, saved csv formats, forget format, fund manager export, donation detail, suggest with ai, donor, received funding, project funding, unallocated donation, full amount, use remaining, split donation, multiple projects, duplicate donation, import history, donation match, mou payment, apply donation to mou, link payment, amount difference, overpayment, different amount, reconcile donation, invoice match, budget match, security check, passkey, email code, retention, sensitive columns, source purge, sent invoice, sponsorship invoice, posted, saved project links, edit allocations, AI summary]
 order: 62
-summary: "Admins import donation CSV files, search by donor or amount, match donations to invoices and project payments, and review saved funding links."
+summary: "Admins import donation CSV files, search by donor or amount, choose matching expected payments, and review saved funding links."
 ---
 
 The **Donations** page is an admin-only workspace for money received through an
@@ -128,8 +128,12 @@ shows which saved format read each file.
 
 ## Review a suggested match
 
-Select a row under **Needs review**. Sastra may suggest a project or several
-projects using:
+Click or tap a row to open its details. Check the donor, date, and amount at
+the top of the panel. When the list fits beside the panel, Sastra highlights
+the open donation. On smaller screens, choose **Back to donations** to
+return to the same list and keep your search and filters.
+
+Sastra may suggest a project or several projects using:
 
 1. sent invoices with matching recipients, invoice numbers, currency, and unpaid balances;
 2. sponsorship invoice lines, including invoices covering several books;
@@ -138,19 +142,25 @@ projects using:
 5. a proposal sent to the donor, when the partner answered that they will give
    a donation or the proposal is still waiting for an answer;
 6. the donor's saved funding-partner name;
-7. project titles found in the donation note; and
+7. full project titles found in the donation note; and
 8. earlier allocations confirmed for the same donor.
 
 An exact unpaid expected payment can suggest the project even when no funding
 partner name is saved. Sastra fills in the project, amount, and payment link
 when only one payment matches the amount and currency. This comes before weaker
 suggestions from earlier donations or unanswered proposals. A matching donor
-name or project title in the note provides stronger evidence. A project named
-in the note takes priority over an unrelated amount-only match.
+name or full project title in the note provides stronger evidence. Sastra looks
+for the title as a phrase and ignores differences in case and punctuation.
+A project named in the note takes priority over an unrelated amount-only match.
 
 When several expected payments match, Sastra uses the donor name and project
-titles in the note to narrow the choices. If they remain tied, review the
-project links and enter the amounts. Sastra does not choose the first payment.
+titles in the note to narrow the choices. If several expected payments still
+match on one project, Sastra fills in the project and amount. Each payment
+option shows its amount. Compare milestones, dates, and invoice numbers where
+available. Choose an expected payment to mark it received when you confirm, or
+choose **Post to project only** to record the donation without linking a
+payment. If several projects still match, review the project links and enter
+the amounts.
 Shared MoU matches keep their reviewed project split. A payment's own saved
 partner name takes priority over the project's default funding partner.
 
@@ -269,6 +279,11 @@ change the import record. Admins correct imported allocations from the
 
 A linked expected payment is also marked received. Matched invoices are marked
 received when their full balance is paid.
+
+If AI is configured, posting or correcting a project donation refreshes the
+**AI summary** on the latest status update. Linking a posted donation to an
+expected payment or proposal also refreshes the summary. The donation saves
+first and the summary appears on the project Overview when ready.
 
 For a posted allocation linked only to the project, an admin can choose
 **Link to expected payment** beneath its receipt in **Budget → Cash flow**.

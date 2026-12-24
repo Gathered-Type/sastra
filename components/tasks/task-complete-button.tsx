@@ -62,9 +62,9 @@ export function TaskCompleteButton({
             key="seal"
             aria-hidden
             className="pointer-events-none absolute inset-0 rounded-full border-2 border-success"
-            initial={{ scale: 0.55, opacity: 0.5 }}
-            animate={{ scale: 1.6, opacity: 0 }}
-            transition={{ duration: 0.5, ease: EASE }}
+            initial={{ scale: 0.9, opacity: 0.5 }}
+            animate={{ scale: 1.25, opacity: 0 }}
+            transition={{ duration: 0.28, ease: EASE }}
             onAnimationComplete={() => setSealing(false)}
           />
         ) : null}
@@ -73,17 +73,17 @@ export function TaskCompleteButton({
       {showCheck ? (
         <motion.span
           className="text-success"
-          initial={reduce ? false : { scale: 0.5 }}
+          initial={reduce || !sealing ? false : { scale: 0.9 }}
           animate={{ scale: 1 }}
           transition={POP}
         >
           <CheckCircle2 className="size-5" />
         </motion.span>
       ) : hoverPreview ? (
-        <>
-          <Circle className="size-5 group-hover/complete:hidden group-focus-visible/complete:hidden" />
-          <CheckCircle2 className="hidden size-5 group-hover/complete:block group-focus-visible/complete:block" />
-        </>
+        <span className="relative size-5">
+          <Circle className="size-5 transition-opacity duration-100 group-hover/complete:opacity-0 group-focus-visible/complete:opacity-0" />
+          <CheckCircle2 className="absolute inset-0 size-5 opacity-0 transition-opacity duration-100 group-hover/complete:opacity-100 group-focus-visible/complete:opacity-100" />
+        </span>
       ) : (
         <Circle className="size-5" />
       )}

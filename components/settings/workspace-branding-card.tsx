@@ -161,7 +161,7 @@ export function WorkspaceBrandingCard({
             ) : null}
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">Logo changes apply immediately. Save the other details with Save workspace settings.</p>
+        <p className="text-xs text-muted-foreground">Logo changes apply immediately. For all other changes on this form, choose <strong>Save workspace settings</strong>.</p>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">

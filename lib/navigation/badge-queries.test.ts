@@ -39,7 +39,7 @@ beforeEach(() => {
         resolve(table === "tasks" ? [
           { status: "todo", assignedTo: "me", dueDate: "2037-06-22" },
           { status: "todo", assignedTo: "me", dueDate: "2037-06-23" },
-        ] : [{ count: table === "chat_channels" ? 7 : 1 }]);
+        ] : [{ count: table === "chat_channels" ? 7 : table === "assistant_messages" ? 2 : 1 }]);
       },
     };
     return query;
@@ -49,7 +49,7 @@ beforeEach(() => {
 describe("personal badge queries", () => {
   it("uses workspace-local today, the reviewable queue, only due manager follow-ups, and replies owed", async () => {
     expect(await getNavigationBadgeCounts({ id: "me", role: "manager" }, "America/Vancouver", now)).toEqual({
-      dueTasks: 1, taskSuggestions: 1, followUps: 3, chat: 7, standups: 1, correspondence: 4,
+      dueTasks: 1, taskSuggestions: 1, followUps: 3, chat: 7, standups: 1, correspondence: 4, assistant: 2,
     });
     expect(mocks.replies).toHaveBeenCalledWith("me", now);
     expect(mocks.suggestions).toHaveBeenCalledWith("me");
@@ -76,6 +76,16 @@ describe("personal badge queries", () => {
     expect(chat.sql).toContain('from "project_people"');
     expect(chat.sql).toContain('"project_people"."project_id" = "chat_channels"."project_id"');
     expect(chat.params).toEqual(expect.arrayContaining(["me", "standup", "project", "completed", "cancelled", "general"]));
+  });
+
+  it("counts only unread assistant messages in the viewer's own conversation", async () => {
+    await getNavigationBadgeCounts({ id: "me", role: "member" }, "UTC", now);
+    const assistant = captured.get("assistant_messages")!;
+    expect(assistant.sql).toContain('"assistant_messages"."user_id" =');
+    expect(assistant.sql).toContain('"assistant_messages"."role" =');
+    expect(assistant.sql).toContain(`"assistant_messages"."content" ~ '\\S'`);
+    expect(assistant.sql).toMatch(/"assistant_messages"."id" > coalesce\(\s*\(select "assistant_reads"."last_read_message_id" from "assistant_reads" where "assistant_reads"."user_id" = \$4\)/);
+    expect(assistant.params).toEqual(["me", "assistant", "awaiting_approval", "me"]);
   });
 
   it("counts only the viewer's open, active, answerable standups on the standup-local date", async () => {

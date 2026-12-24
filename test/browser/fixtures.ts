@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type Fixtures = {
+  chatReads: Record<string, { channelId: string; notificationTitle: string }>;
   wiki: Record<string, { path: string; fileId: string; videoId: string }>;
   projectSlug: string;
   generalChannelId: string;

@@ -27,6 +27,7 @@ export function appNavigation(access: Access): NavigationGroup[] {
       { href: "/dashboard", label: "Home", icon: "home" },
       { href: "/tasks", label: "My Work", icon: "tasks" },
       { href: "/projects", label: "Projects", icon: "projects" },
+      { href: "/assistant", label: "Assistant", icon: "assistant" },
     ] },
     { label: "Team", items: [
       { href: "/chat", label: "Chat", icon: "chat" },
@@ -40,7 +41,6 @@ export function appNavigation(access: Access): NavigationGroup[] {
     ] },
     { label: "Workspace", items: [
       { href: "/wiki", label: "Wiki", icon: "wiki" },
-      { href: "/assistant", label: "Assistant", icon: "assistant" },
       { href: "/settings", label: "Settings", icon: "settings" },
       { href: "/help", label: "Help", icon: "help" },
     ] },

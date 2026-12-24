@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -11,6 +13,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 
 import type {
@@ -342,6 +345,8 @@ export const emailMessages = pgTable(
     // Attempts cap retries so a failing model call cannot loop forever.
     replyReviewedAt: timestamp("reply_reviewed_at"),
     replyReviewAttempts: integer("reply_review_attempts").notNull().default(0),
+    // Content edits requeue this message via the email-search migration trigger.
+    searchIndexDirty: boolean("search_index_dirty").notNull().default(true),
     sentAt: timestamp("sent_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -349,7 +354,43 @@ export const emailMessages = pgTable(
     index("email_messages_thread_idx").on(t.threadId, t.sentAt),
     index("email_messages_attributed_idx").on(t.attributedUserId),
     index("email_messages_reply_review_idx").on(t.replyReviewedAt, t.sentAt),
+    index("email_messages_search_backfill_idx")
+      .on(sql`coalesce(${t.sentAt}, ${t.createdAt}) desc`, t.id)
+      .where(sql`${t.searchIndexDirty}`),
   ]
+);
+
+/** Disposable search data. Authorization comes from the source correspondence. */
+export const emailSearch = pgTable(
+  "email_search",
+  {
+    messageId: uuid("message_id").primaryKey()
+      .references(() => emailMessages.id, { onDelete: "cascade" }),
+    subject: text("subject").notNull(),
+    authoredText: text("authored_text").notNull(),
+    historyText: text("history_text").notNull(),
+    historyKind: text("history_kind").$type<"quoted" | "forwarded">(),
+    contentHash: text("content_hash").notNull(),
+    embedding: vector("embedding", { dimensions: 1024 }),
+    embeddingModel: text("embedding_model"),
+    embeddingStatus: text("embedding_status")
+      .$type<"pending" | "ready" | "skipped" | "failed">().notNull(),
+    embeddingAttempts: integer("embedding_attempts").notNull().default(0),
+    nextEmbeddingAttemptAt: timestamp("next_embedding_attempt_at"),
+  },
+  (t) => [
+    index("email_search_authored_fts_idx").using(
+      "gin",
+      sql`to_tsvector('simple', ${t.subject} || ' ' || ${t.authoredText})`,
+    ),
+    index("email_search_embedding_queue_idx")
+      .on(t.nextEmbeddingAttemptAt, t.messageId)
+      .where(sql`${t.embeddingStatus} in ('pending', 'failed')`),
+    check("email_search_text_bounds", sql`
+      length(${t.subject}) <= 1000 and length(${t.authoredText}) <= 12000
+      and length(${t.historyText}) <= 12000
+    `),
+  ],
 );
 
 /**
@@ -673,3 +714,9 @@ export const correspondenceMailboxSettings = pgTable("correspondence_mailbox_set
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/** Manager-reviewed links to captured mail. Never copy a private email into task fields. */
+export const taskEmailSources = pgTable("task_email_sources", {
+  taskId: uuid("task_id").primaryKey().references(() => tasks.id, { onDelete: "cascade" }),
+  messageId: uuid("message_id").notNull().references(() => emailMessages.id, { onDelete: "cascade" }),
+}, (t) => [index("task_email_sources_message_idx").on(t.messageId)]);

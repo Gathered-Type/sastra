@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   container:
-    needs: verify
+    # Independent of verify. Hosted runners can build while checks run.
     # Drafts are validated when marked ready for review. In a private
     # working copy the merged result reruns only `verify`: the pull
     # request already ran this job on the same change.
@@ -43,7 +43,8 @@ jobs:
           load: true
           tags: sastra:ci
           cache-from: type=gha,scope=container-smoke
-          cache-to: type=gha,scope=container-smoke,mode=max
+          # Publish reusable layers from main. PR caches are local to one merge ref.
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=container-smoke,mode=max' || '' }}
       - name: Start the production image as self-hosted and cloud instances
         env:
           DATABASE_URL: postgres://sastra:smoke-only@localhost:5432/sastra_container
@@ -99,7 +100,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       - name: Migrate twice, preserve admin edits, and exercise HNSW search
         run: pnpm db:smoke
@@ -121,7 +122,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
 
       - run: pnpm install --frozen-lockfile
 
@@ -162,7 +163,7 @@ jobs:
         run: pnpm typecheck
 
       - name: Lint
-        run: pnpm lint
+        run: pnpm lint:ci
 
       - name: Test
         run: pnpm test
@@ -206,7 +207,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
 
       - run: pnpm install --frozen-lockfile
 
@@ -219,9 +220,10 @@ jobs:
       - name: Browser regressions (Chromium and WebKit)
         run: pnpm test:browser
 
-      # Informational only: absolute timings depend on the runner, so this
-      # never fails the build on a slow number. It reports, it does not gate.
+      # Keep all browser regressions on PRs. Run timings on demand or on
+      # main when the browser job runs there.
       - name: Performance report
+        if: github.event_name != 'pull_request'
         continue-on-error: true
         env:
           SASTRA_BROWSER_REUSE_BUILD: "true"
@@ -229,14 +231,14 @@ jobs:
         run: pnpm test:browser:performance
 
       - name: Show performance report
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         run: |
           if [ -f "$RUNNER_TEMP/browser-performance/performance.md" ]; then
             cat "$RUNNER_TEMP/browser-performance/performance.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         with:
           name: browser-performance
           path: ${{ runner.temp }}/browser-performance/performance.*

@@ -14,7 +14,7 @@ export const suppliedFile = z.strictObject({
 const inlineLimit = 512 * 1024;
 // Binary-capable clients can send a layout image without a public URL.
 // Keep the decoded buffer and its larger JSON representation bounded.
-const directBinaryLimit = 7 * 1024 * 1024;
+export const directBinaryLimit = 7 * 1024 * 1024;
 export const generatedFile = z.strictObject({
   project, requestKey, fileName, encoding: z.enum(["utf8", "base64"]),
   content: z.string().min(1).max(4 * Math.ceil(inlineLimit / 3)),
@@ -59,7 +59,9 @@ async function download(raw: string) {
 }
 
 export async function readUpload(input: z.infer<typeof suppliedFile> | z.infer<typeof generatedFile> |
-  z.infer<typeof suppliedDirectFile> | z.infer<typeof generatedDirectFile>) {
+  z.infer<typeof suppliedDirectFile> | z.infer<typeof generatedDirectFile> |
+  (z.infer<typeof generatedFile> & { slot: "license" | "mou" }) |
+  (Pick<z.infer<typeof generatedFile>, "fileName" | "content" | "encoding"> & { binary: boolean })) {
   const name = ("file" in input ? input.file.file_name || input.fileName : input.fileName)?.trim().normalize("NFC");
   if (!name || name.startsWith(".") || name.length > 200 || !/\.[a-z0-9]+$/i.test(name) ||
     /[\\/<>:"|?*\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name)) {
@@ -74,9 +76,9 @@ export async function readUpload(input: z.infer<typeof suppliedFile> | z.infer<t
   } else {
     if (input.encoding === "utf8" && !mime.startsWith("text/")) throw new RequestError("Use base64 for binary files.");
     bytes = Buffer.from(input.content, input.encoding);
-    const directBinary = "recipientId" in input && input.encoding === "base64";
+    const directBinary = ("recipientId" in input || "slot" in input || ("binary" in input && input.binary)) && input.encoding === "base64";
     if (bytes.length > (directBinary ? directBinaryLimit : inlineLimit)) {
-      throw new RequestError(directBinary ? "Private binary files are limited to 7 MB." : "Direct file contents are limited to 512 KB.");
+      throw new RequestError(directBinary ? "Binary attachments are limited to 7 MB." : "Direct file contents are limited to 512 KB.");
     }
     if (input.encoding === "base64" && bytes.toString("base64") !== input.content) throw new RequestError("Invalid base64.");
   }

@@ -45,7 +45,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TaskCompleteButton } from "@/components/tasks/task-complete-button";
-import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
+import { TaskDetailDialog } from "@/components/tasks/task-detail";
 import { TaskAttachmentShortcut } from "@/components/tasks/task-attachment-shortcut";
 import { Button } from "@/components/ui/button";
 import {
@@ -173,6 +173,7 @@ export function MyWorkHub({
   blockedByTaskId,
   initialView,
   initialTaskId,
+  initialSearch = "",
   initialEmailSuggestions,
   initialEmailSuggestionId,
   initialEmailTaskRules,
@@ -194,6 +195,7 @@ export function MyWorkHub({
   blockedByTaskId: Record<string, string>;
   initialView: MyWorkView;
   initialTaskId: string | null;
+  initialSearch?: string;
   initialEmailSuggestions: EmailTaskSuggestionRow[];
   initialEmailSuggestionId: string | null;
   initialEmailTaskRules: EmailTaskRuleRow[];
@@ -213,8 +215,15 @@ export function MyWorkHub({
   const { activeTimer, setActiveTimer } = useActiveTimer();
   const [pending, startTransition] = useTransition();
   const [tasks, setTasks] = usePropState(initialTasks);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchScope, setSearchScope] = useTaskSearchScope(currentUserId);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [savedSearchScope, saveSearchScope] = useTaskSearchScope(currentUserId);
+  // A search opened from a project covers every project, whatever was last used here.
+  const [linkedSearch, setLinkedSearch] = useState(initialSearch !== "");
+  const searchScope = linkedSearch ? "all" : savedSearchScope;
+  const setSearchScope = (next: TaskSearchScope) => {
+    setLinkedSearch(false);
+    saveSearchScope(next);
+  };
   const searching = searchQuery.trim().length > 0;
   const otherTasks = useOtherTaskSearch(searchQuery, initialTasks);
   useNavigationBadgeAdjustment("dueTasks",
@@ -500,6 +509,10 @@ export function MyWorkHub({
           query={searchQuery}
           scope={searchScope}
           onScopeChange={setSearchScope}
+          onClear={() => {
+            setSearchQuery("");
+            document.getElementById("task-search")?.focus();
+          }}
           tasks={tasks}
           other={otherTasks}
           todayIso={todayIso}

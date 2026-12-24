@@ -64,8 +64,6 @@ import { offerToLearnTerms } from "@/components/tasks/learn-terms";
 import { TaskTimeSection } from "@/components/tasks/task-time-section";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -105,7 +103,7 @@ function saveErrorMessage(error: unknown) {
 }
 
 type TaskDetailDialogProps = {
-  task: TaskRow | null;
+  task: TaskRow;
   assignees: Option[];
   projects?: Option[];
   currentUserId: string;
@@ -115,15 +113,7 @@ type TaskDetailDialogProps = {
   onOptimisticDelete?: () => (() => void) | undefined;
 };
 
-/** Full task editor: fields, reassignment, status, and comments. */
-export function TaskDetailDialog(props: TaskDetailDialogProps) {
-  if (!props.task) return null;
-  return (
-    <TaskDetailDialogContent key={props.task.id} {...props} task={props.task} />
-  );
-}
-
-function TaskDetailDialogContent({
+export default function TaskDetailDialogContent({
   task,
   assignees,
   projects = [],
@@ -132,7 +122,7 @@ function TaskDetailDialogContent({
   onClose,
   onOptimisticUpdate,
   onOptimisticDelete,
-}: TaskDetailDialogProps & { task: TaskRow }) {
+}: TaskDetailDialogProps) {
   const { canManageProject, canManageWorkspace } = useProjectManagement(task.projectId, providedCanManage);
   const canManage = isSourceControlledTask(task) && !task.lectioManaged ? canManageWorkspace : canManageProject;
   const canEditTask = canManage || task.assignedTo === currentUserId || (!task.assignedTo && task.createdBy === currentUserId);
@@ -506,13 +496,7 @@ function TaskDetailDialogContent({
   }
 
   return (
-    <Dialog
-      open={!!task}
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
-    >
-      <DialogContent className="grid min-w-0 max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[min(56rem,calc(100vw-3rem))] xl:max-w-[60rem]">
+    <>
         <DialogHeader className="border-b bg-muted/30 px-5 py-4 sm:px-6">
           <DialogTitle>{isApprovalTask ? t.approvalQuotationId ? "Review proposal" : "Review budget" : "Task details"}</DialogTitle>
           {t.sourceRecurringTaskId ? (
@@ -728,6 +712,12 @@ function TaskDetailDialogContent({
             </div>
 
             <aside className="grid min-w-0 content-start gap-4">
+              {canManageWorkspace && t.hasEmailSource ? (
+                <a href={`/correspondence?task=${t.id}`}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted">
+                  <MailCheck className="size-4" /> View source email
+                </a>
+              ) : null}
               {t.sourceEmailSuggestionId ? (
                 <section className="rounded-lg border border-primary/25 bg-primary/[0.045] p-4 shadow-xs">
                   <div className="flex items-start gap-3">
@@ -735,7 +725,7 @@ function TaskDetailDialogContent({
                       <MailCheck className="size-4" />
                     </span>
                     <div className="min-w-0 space-y-1">
-                      <h3 className="text-sm font-semibold">Created from a forwarded email</h3>
+                      <h3 className="text-sm font-semibold">Created from email</h3>
                       <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
                         {t.sourceEmailSubject || "Forwarded email"}
                         {t.sourceEmailSender ? ` · ${t.sourceEmailSender}` : ""}
@@ -756,7 +746,7 @@ function TaskDetailDialogContent({
                     ) : null}
                     {canManageWorkspace && t.sourceEmailThreadId ? (
                       <a
-                        href={`/correspondence/${t.sourceEmailThreadId}`}
+                        href={`/correspondence?task=${t.id}`}
                         className="inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium hover:bg-muted"
                       >
                         View correspondence
@@ -1063,7 +1053,6 @@ function TaskDetailDialogContent({
             <Button variant="outline" onClick={onClose}>Close</Button>
           )}
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }

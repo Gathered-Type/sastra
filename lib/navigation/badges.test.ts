@@ -31,11 +31,12 @@ describe("menu badge meaning", () => {
     ], "me", beforeDue, zone)).toBe(1);
   });
 
-  it("explains the work breakdown without duplicating chat or standup counts", () => {
-    const counts = { dueTasks: 2, taskSuggestions: 1, followUps: 3, chat: 7, standups: 1, correspondence: 4 };
+  it("explains the work breakdown without duplicating chat, standup or assistant counts", () => {
+    const counts = { dueTasks: 2, taskSuggestions: 1, followUps: 3, chat: 7, standups: 1, correspondence: 4, assistant: 2 };
     expect(navigationBadgeFor("/tasks", counts)).toEqual({ count: 6, description: "2 tasks due or overdue, 1 task suggestion to review, 3 email replies and follow-ups" });
     expect(navigationBadgeFor("/chat", counts)).toEqual({ count: 7, description: "7 unread messages" });
     expect(navigationBadgeFor("/standups", counts)).toEqual({ count: 1, description: "1 check-in waiting for you" });
+    expect(navigationBadgeFor("/assistant", counts)).toEqual({ count: 2, description: "2 unread messages" });
     expect(navigationBadgeFor("/correspondence", counts)).toEqual({ count: 4, description: "4 email threads with shared reviews or unassigned follow-ups", href: "/correspondence?bucket=review" });
     for (const href of ["/dashboard", "/projects", "/settings"]) {
       expect(navigationBadgeFor(href, counts)).toBeNull();

@@ -1,7 +1,10 @@
 "use client";
 
+import { SaveStatus } from "./save-status";
+
+import { toast } from "sonner";
 import { Mail } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 
 import {
   setEmailPreference,
@@ -40,7 +43,7 @@ const DELIVERY_OPTIONS: Array<{
   {
     mode: "immediate",
     label: "Immediate",
-    description: "Send one email for every notification as soon as the worker runs.",
+    description: "Send each notification in its own email right away.",
   },
 ];
 
@@ -113,22 +116,34 @@ export function NotificationPrefs({
   const delivery = useOptimisticAction<DeliveryState, Partial<DeliveryState>>({
     state: initialDelivery,
     update: updateDelivery,
+    getKey: change => change.mode ? "frequency" : "time",
   });
 
+  const [saved, setSaved] = useState(false);
+  const feedback = {
+    onSuccess: () => setSaved(true),
+    onError: () => setSaved(false),
+  };
   const updateCategory = (category: "workflow" | "standup", value: boolean) => {
     const mutation = category === "workflow" ? workflow : standup;
     mutation.run(value, () => setEmailPreference(category, value), {
+      ...feedback,
       errorMessage: "Could not save the email preference.",
     });
   };
 
+  const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const frequencyLabel = useId();
   const updateSchedule = (next: Partial<DeliveryState>) => {
     const optimistic = updateDelivery(delivery.state, next);
     delivery.run(
       next,
       () => updateEmailDeliverySettings(optimistic),
-      { errorMessage: "Could not save the email schedule." }
+      {
+        ...feedback,
+        errorMessage: "Could not save the email schedule.",
+        reconcile: (result, current) => result.ok && result.data ? result.data : current,
+      }
     );
   };
 
@@ -136,17 +151,20 @@ export function NotificationPrefs({
     <Card>
       <CardContent className="space-y-5 py-4">
         <div>
-          <p className="flex items-center gap-1.5 text-sm font-medium">
-            <Mail className="size-4" />
-            Notification email
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <p className="flex items-center gap-1.5 text-sm font-medium">
+              <Mail aria-hidden className="size-4" /> Notification email
+            </p>
+            <SaveStatus pending={delivery.pending || standup.pending || workflow.pending} saved={saved && timeDraft === null} />
+          </div>
           <p className="text-sm text-muted-foreground">
-            In-app and push notifications stay immediate. Essential account and
-            explicitly sent operational email always bypass this schedule.
+            Choose how often you get email updates. This schedule doesn’t affect
+            in-app alerts, push notifications, account emails or messages people send directly.
           </p>
         </div>
 
-        <fieldset className="space-y-2" disabled={delivery.pending}>
+        {/* A click on a frequency also blurs the time field. Keep that click available while the time saves. */}
+        <fieldset className="space-y-2" disabled={delivery.isPending("frequency")}>
           <legend id={frequencyLabel} className="text-sm font-medium">Email frequency</legend>
           <RadioGroup
             aria-labelledby={frequencyLabel}
@@ -181,14 +199,26 @@ export function NotificationPrefs({
             <Input
               id="email-digest-time"
               type="time"
-              value={minutesToTime(delivery.state.digestTimeMinutes)}
+              value={timeDraft ?? minutesToTime(delivery.state.digestTimeMinutes)}
               disabled={delivery.pending}
-              onChange={(event) =>
-                updateSchedule({ digestTimeMinutes: timeToMinutes(event.target.value) })
-              }
+              onValueChange={setTimeDraft}
+              onKeyDown={event => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") setTimeDraft(null);
+              }}
+              onBlur={event => {
+                setTimeDraft(null);
+                const input = event.currentTarget;
+                if (!input.value || !input.validity.valid) {
+                  toast.error("Enter a complete time. Your previous digest time was kept.");
+                  return;
+                }
+                const digestTimeMinutes = timeToMinutes(input.value);
+                if (digestTimeMinutes !== delivery.state.digestTimeMinutes) updateSchedule({ digestTimeMinutes });
+              }}
             />
             <p className="text-xs text-muted-foreground">
-              Monday–Friday in {timezone}. Weekend updates wait until Monday.
+              Monday–Friday in {timezone}. Changes save when you leave the field.
             </p>
           </div>
         ) : null}

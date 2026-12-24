@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import type { MyTaskRow } from "@/lib/tasks/queries";
-import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog";
+import { TaskDetailDialog } from "@/components/tasks/task-detail";
 import {
   WorkloadBoard,
   type WorkloadPerson,
