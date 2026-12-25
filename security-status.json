@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "Gathered-Type/sastra",
+  "checkedAt": "2026-12-25T17:51:07.805Z",
+  "refs": {
+    "main": {
+      "status": "failed",
+      "checkedAt": "2026-12-25T17:51:05Z",
+      "commit": "f731df283bc9b09b611051a0a90b4a94e988e70e"
+    },
+    "v0.9.4": {
+      "status": "failed",
+      "checkedAt": "2026-12-25T17:51:06Z",
+      "commit": "b389b0f8a4e8d62632b2cf29988c901d56c022b9"
+    },
+    "v0.9.3": {
+      "status": "failed",
+      "checkedAt": "2026-12-25T17:51:07Z",
+      "commit": "4b4fb7ea892a94b03fefcd402b1ff404f5bc8980"
+    },
+    "v0.9.2": {
+      "status": "failed",
+      "checkedAt": "2026-12-25T17:51:07Z",
+      "commit": "1035323c7a0e076a97d7e3ce5006fa482452772a"
+    }
+  },
+  "latestRelease": "v0.9.4"
+}
